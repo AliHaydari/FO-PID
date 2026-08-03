@@ -13,7 +13,7 @@ Plan: docs/PLAN.md   |   Tasks: docs/tasks/
 | T06 | Process inspectors    | DONE    | 2026-08-03  |
 | T07 | Diagnostics           | DONE    | 2026-08-03  |
 | T08 | Remediation           | DONE    | 2026-08-03  |
-| T09 | WinUI shell           | PENDING |             |
+| T09 | WinUI shell           | DONE    | 2026-08-03  |
 | T10 | Localization settings | PENDING |             |
 | T11 | Port check page       | PENDING |             |
 | T12 | Remaining pages       | PENDING |             |
@@ -174,13 +174,44 @@ Total tests: 1
 Notes: Remediation/ — IRemediationExecutor + RemediationExecutor (all 11 §9 IDs), ProtectedProcesses guards enforced in executor (PID 4/self/parent/elevated). Reporting/PlainTextReportWriter. CoreServiceRegistration.AddFuPidCore. 6 guard/report tests + 1 live notepad kill integration test.
 
 ## T09 — WinUI shell
-Status: PENDING
-Verify command:
+Status: DONE
+Verify command: `dotnet build FU-PID.sln -c Debug -p:Platform=x64` then launch `FuPid.exe`, UI Automation navigate all four pages
 Raw output:
 ```
-(paste here)
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  FuPid.Core -> E:\Workspaces\Xperimental\FU-PID\src\FuPid.Core\bin\Debug\net10.0-windows\FuPid.Core.dll
+  FuPid.Core.Tests -> E:\Workspaces\Xperimental\FU-PID\tests\FuPid.Core.Tests\bin\Debug\net10.0-windows\FuPid.Core.Tests.dll
+E:\Workspaces\Xperimental\FU-PID\src\FuPid.App\Localization\StubLocalizer.cs(13,47): warning CS0067: The event 'StubLocalizer.PropertyChanged' is never used [E:\Workspaces\Xperimental\FU-PID\src\FuPid.App\FuPid.App.csproj]
+  FuPid.App -> E:\Workspaces\Xperimental\FU-PID\src\FuPid.App\bin\x64\Debug\net10.0-windows10.0.19041.0\FuPid.dll
+
+Build succeeded.
+
+E:\Workspaces\Xperimental\FU-PID\src\FuPid.App\Localization\StubLocalizer.cs(13,47): warning CS0067: The event 'StubLocalizer.PropertyChanged' is never used [E:\Workspaces\Xperimental\FU-PID\src\FuPid.App\FuPid.App.csproj]
+    1 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:02.16
+BUILD_EXIT_CODE=0
+=== Launch + UI Automation ===
+PROCESS_ALIVE=True
+WINDOW_NAME=WinUI Desktop
+WINDOW_CLASS=WinUIDesktopWin32WindowClass
+BADGE_TEXT=Standard user - click to elevate
+NAV Port Check => Select
+NAV All Ports => Select
+NAV Range Scan => Select
+NAV Settings => Select
+MATCHING_NAMES:
+All Ports
+Port Check
+Range Scan
+Settings
+PROCESS_KILLED=True
+=== Elevation cross-check ===
+IsInRole(Administrator)=False
 ```
-Notes:
+Notes: MainWindow — MicaBackdrop, custom title bar, elevation badge, NavigationView (Port Check \uE774, All Ports \uE71D, Range Scan \uE721, Settings). Views/: 4 placeholder pages. DI: AddFuPidCore + AddFuPidApp (StubLocalizer until T10). FlowDirection bind ready. Badge observed as non-admin (matches shell elevation state).
 
 ## T10 — Localization settings
 Status: PENDING

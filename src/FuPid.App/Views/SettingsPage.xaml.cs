@@ -1,0 +1,11 @@
+using FuPid.App.Localization;
+using Microsoft.UI.Xaml.Controls;
+
+namespace FuPid.App.Views;
+
+public sealed partial class SettingsPage : Page
+{
+    public ILocalizer Loc { get; } = App.GetService<ILocalizer>();
+
+    public SettingsPage() => InitializeComponent();
+}
