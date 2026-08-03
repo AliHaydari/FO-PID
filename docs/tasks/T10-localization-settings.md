@@ -2,7 +2,7 @@
 
 ## Goal
 
-`Localizer`, both `Strings` tables (~120 keys × 2), `JsonSettingsStore`, `FavoritesStore`.
+Binding-based `Localizer`, both `Strings` tables (~120 keys × 2), `JsonSettingsStore`, `FavoritesStore`.
 
 ## Spec sections to read
 
@@ -10,10 +10,11 @@
 
 ## Files to create
 
-- `src/FuPid.App/Localization/Localizer.cs`
-- `src/FuPid.App/Localization/Strings.en.resx` + `Strings.fa.resx`
-- `src/FuPid.App/Settings/JsonSettingsStore.cs`
-- `src/FuPid.App/Settings/FavoritesStore.cs`
+- `src/FuPid.App/Localization/AppLanguage.cs`
+- `src/FuPid.App/Localization/ILocalizer.cs` / `Localizer.cs` (binding-based indexer, §11 — not `.resw`/`.resx`)
+- `src/FuPid.App/Localization/Strings.cs` (two `Dictionary<string,string>` tables: `En`, `Fa`)
+- `src/FuPid.App/Services/ISettingsStore.cs` / `JsonSettingsStore.cs`
+- `src/FuPid.App/Services/IFavoritesStore.cs` / `FavoritesStore.cs`
 - Key-parity test
 
 ## Verify command
