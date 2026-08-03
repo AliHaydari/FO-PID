@@ -40,9 +40,15 @@ public sealed partial class ProcessRowViewModel : ObservableObject
 
     public bool CanEndTask => !Process.IsProtected;
 
-    public bool HasStoppableServices => Process.Services.Any(s => s.CanStop);
+    public bool HasServices => Process.Services.Count > 0;
 
-    public IReadOnlyList<ServiceInfo> Services => Process.Services;
+    public string ServiceBadgesText =>
+        string.Join(" · ", Process.Services.Select(s => s.DisplayName));
+
+    public IReadOnlyList<ServiceInfo> StoppableServices =>
+        Process.Services.Where(s => s.CanStop).ToList();
+
+    public bool HasStoppableServices => StoppableServices.Count > 0;
 
     public string EndTaskLabel => _localizer["PortCheck.Action.EndTask"];
 

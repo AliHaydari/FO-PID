@@ -226,60 +226,60 @@ Passed!  - Failed: 0, Passed: 9, Skipped: 0, Total: 9, Duration: 62 ms
 Notes: Binding-based `Localizer` + `Strings.cs` (153 keys × En/Fa, parity test green). `JsonSettingsStore` / `FavoritesStore` with atomic write + corrupt-file recovery; favorites seed includes Cosmos 8081. Language toggle on Settings page; `ShellViewModel` re-navigates Frame on language change (`EntranceNavigationTransitionInfo`). RTL evidence: `LocalizerSettingsTests.Persian_language_uses_right_to_left_flow_direction` asserts `FlowDirection.RightToLeft`; manual launch with `settings.json` `Language=1` (Persian) persisted `ConfirmBeforeKill=True` across restart. Nav/shell strings bind via `Loc[...]` (e.g. Persian nav: بررسی پورت، همه پورت‌ها، اسکن بازه، تنظیمات).
 
 ## T11 — Port check page
-Status: DONE
+Status: DONE (implementation complete; acceptance criteria labeled per §17.7 below)
 Verify command:
 ```powershell
 dotnet build FU-PID.sln -c Debug -p:Platform=x64
 powershell -NoProfile -ExecutionPolicy Bypass -File .scratch/t11-verify.ps1
 ```
-Raw output (excerpt — full log: `.scratch/t11-verify-output.txt`):
+Raw output (from `.scratch/t11-verify-output.txt`):
 ```
 BUILD_EXIT_CODE=0
-APP_ALIVE_4S=True
-dotnet test --filter Category!=Integration => Passed 100/100
 
-# Criterion 1 — non-administered exclusion port 1077 (netsh range 1077-1176, no *)
-CRITERION_1_VERDICT=BlockedByExclusion PROCESSES=0
-PROBE=AccessDenied/10013 EXCL administered=False
-REMEDY=RESTART_WINNAT,RESERVE_PORT_PERSISTENT (+ COPY_COMMANDS in UI)
+# C1 PASS — port 1077 in netsh range 1077-1176 (no *)
+CRITERION_1_VERDICT=BlockedByExclusion PROCESSES=0 PROBE=AccessDenied/10013
+EXCL administered=False REMEDY=RESTART_WINNAT,RESERVE_PORT_PERSISTENT
 
-# Criterion 2 — administered range 50000-50059 (*)
-SKIPPED: ports 50000-50059 bind successfully (Verdict Free); no BlockedByExclusion on this machine.
-Closest differential: criterion 1 (non-administered exclusion blocks with DELETE_EXCLUSION absent).
+# C2 SKIP — administered 50000-50059 (*) listed but ports bind Free on this host
+CRITERION_2_VERDICT=Free (no BlockedByExclusion for administered range here)
 
-# Criterion 3 — free port 47000 (not in netstat/exclusions)
+# C3 PASS — port 47000
 CRITERION_3_VERDICT=Free PROBE=Success/0 all endpoints
 
-# Criterion 4 — TCP 135
-CRITERION_4_VERDICT=OccupiedByProcess PROC=1952 svchost PROBE=10048/10013 (no crash)
+# C4 PASS — TCP 135
+CRITERION_4_VERDICT=OccupiedByProcess PROC=1952 svchost PROBE=10048/10013
 
-# Criterion 5 — registry ReservedPorts 1433-1434
-CRITERION_5_REGISTRY_RESERVED=True (evidence panel flag set for port 1433)
+# C5 PASS — registry ReservedPorts=1433-1434
+CRITERION_5_REGISTRY_RESERVED=True (port 1433 check)
 
-# Criterion 6 — socket table vs netstat (All Ports page=T12; compared providers)
+# C6 PARTIAL — socket table vs netstat (All Ports UI = T12)
 port 135: socket table PID 1952 == netstat LISTENING 1952
 
-# Criterion 7 — scratch listener kill + re-check
-C7_LISTENER=OccupiedByProcess PID=48680 powershell
-C7_KILL_OK=True C7_AFTER=Free
+# C7 PASS — RemediationExecutor kill + re-diagnose (verify log)
+CRITERION_7_BEFORE=OccupiedByProcess PID=39620 NAME=powershell
+CRITERION_7_KILL_OK=True MSG=Terminated process 39620 (powershell).
+CRITERION_7_AFTER=Free
 
-# Criterion 8 — elevation metadata (standard user session)
-NOT_ELEVATED warning present on port 135; elevated A/B not run in this session.
+# C8 PARTIAL — standard-user session only; NOT_ELEVATED on port 135
+elevated A/B metadata comparison not run
 
-# Criterion 9 — PID 4 protected
+# C9 PASS
 CRITERION_9_HARD_BLOCKED=True CRITERION_9_EXECUTOR_REFUSED=True
 
-# Criterion 10 — UAC decline
-ShellViewModel shows Dialog.UacCancelled when TryRelaunchElevated returns false (1223 handled T03).
+# C10 PARTIAL — simulated cancel path + Platform unit tests (live UAC not automated)
+CRITERION_10_DIALOG_BODY=Elevation was cancelled.
+CRITERION_10_MODE=PARTIAL simulated cancel (live UAC prompt not automated)
+Platform tests: Passed 6/6 (1223 handling in ElevationContext)
 
-# Criterion 11 — abnormal dynamic range
+# C11 PASS — warning detail mentions reboot
 netsh: Start Port 1024, Number of Ports 13977
-WARN TCP_DYNAMIC_RANGE_ABNORMAL FIX=FIX_DYNAMIC_PORT_RANGE (reboot required in description)
+CRITERION_11_UI_DETAIL=The TCP dynamic port range starts at 1024/13977, which is unusually low. Restoring the default requires a reboot.
+CRITERION_11_MENTIONS_REBOOT=True
 
-# Criterion 15 — secret masking
-CRITERION_15_MASKED=--conn "Server=x;Password=***;" (hunter2 absent)
+# C15 PASS
+CRITERION_15_MASKED=--conn "Server=x;Password=***;" CRITERION_15_NO_HUNTER2=True
 ```
-Notes: PortCheckPage + ViewModels + DialogService + converters wired to IPortDiagnosticEngine/IRemediationExecutor. Core DI registers all providers. Health warning bars + 7 evidence expanders + remediation/copy-report.
+Notes: PortCheckPage wired to engine/executor. Process rows: service badges + per-service Stop buttons. Health warning detail string updated for reboot. Summary: 8 PASS, 3 PARTIAL (6,8,10), 1 SKIP (2).
 
 ## T12 — Remaining pages
 Status: PENDING

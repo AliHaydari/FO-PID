@@ -1,8 +1,10 @@
 using FuPid.App.Services;
 using FuPid.App.ViewModels;
+using FuPid.Core.Model;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 
 namespace FuPid.App.Views;
 
@@ -55,5 +57,29 @@ public sealed partial class PortCheckPage : Page
     {
         if (sender is Button { Tag: FavoritePort favorite })
             await ViewModel.CheckFavoriteCommand.ExecuteAsync(favorite);
+    }
+
+    private async void StopService_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: ServiceInfo service })
+            return;
+
+        var row = FindDataContext<ProcessRowViewModel>(sender as DependencyObject);
+        if (row is not null)
+            await row.StopServiceCommand.ExecuteAsync(service);
+    }
+
+    private static T? FindDataContext<T>(DependencyObject? start) where T : class
+    {
+        var current = start;
+        while (current is not null)
+        {
+            if (current is FrameworkElement { DataContext: T ctx })
+                return ctx;
+
+            current = VisualTreeHelper.GetParent(current);
+        }
+
+        return null;
     }
 }
