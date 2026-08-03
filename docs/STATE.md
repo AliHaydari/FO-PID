@@ -7,7 +7,7 @@ Plan: docs/PLAN.md   |   Tasks: docs/tasks/
 | T00 | Spike + harness       | DONE    | 2026-08-03  |
 | T01 | Solution scaffold     | DONE    | 2026-08-03  |
 | T02 | Model                 | DONE    | 2026-08-03  |
-| T03 | Platform              | PENDING |             |
+| T03 | Platform              | DONE    | 2026-08-03  |
 | T04 | Parsers               | PENDING |             |
 | T05 | Native sockets        | PENDING |             |
 | T06 | Process inspectors    | PENDING |             |
@@ -83,13 +83,18 @@ BUILD_EXIT_CODE=0
 Notes: All 15 Model files per §5 — 4 enums (PortProtocol, PortVerdict, TcpConnState, RemediationRisk) and 11 records with verbatim signatures. Namespace `FuPid.Core.Model`.
 
 ## T03 — Platform
-Status: PENDING
-Verify command:
+Status: DONE
+Verify command: `dotnet test tests\FuPid.Core.Tests\FuPid.Core.Tests.csproj --filter "FullyQualifiedName~Platform"`
 Raw output:
 ```
-(paste here)
+  FuPid.Core -> E:\Workspaces\Xperimental\FU-PID\src\FuPid.Core\bin\Debug\net10.0-windows\FuPid.Core.dll
+  FuPid.Core.Tests -> E:\Workspaces\Xperimental\FU-PID\tests\FuPid.Core.Tests\bin\Debug\net10.0-windows\FuPid.Core.Tests.dll
+Test run for E:\Workspaces\Xperimental\FU-PID\tests\FuPid.Core.Tests\bin\Debug\net10.0-windows\FuPid.Core.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:     6, Skipped:     0, Total:     6, Duration: 687 ms - FuPid.Core.Tests.dll (net10.0)
 ```
-Notes:
+Notes: Platform/ — ProcessRunner, NetshRunner, ElevationContext per §7.11–§7.12. Concurrent stdout/stderr reads, UTF8 encoding, timeout Kill(true), UAC 1223 → OperationCanceledException (elevated) / false (TryRelaunchElevated). 6 Platform tests including live netsh dynamicport.
 
 ## T04 — Parsers
 Status: PENDING
