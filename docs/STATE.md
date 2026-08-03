@@ -9,7 +9,7 @@ Plan: docs/PLAN.md   |   Tasks: docs/tasks/
 | T02 | Model                 | DONE    | 2026-08-03  |
 | T03 | Platform              | DONE    | 2026-08-03  |
 | T04 | Parsers               | DONE    | 2026-08-03  |
-| T05 | Native sockets        | PENDING |             |
+| T05 | Native sockets        | DONE    | 2026-08-03  |
 | T06 | Process inspectors    | PENDING |             |
 | T07 | Diagnostics           | PENDING |             |
 | T08 | Remediation           | PENDING |             |
@@ -110,13 +110,17 @@ Passed!  - Failed:     0, Passed:    26, Skipped:     0, Total:    26, Duration:
 Notes: Parsing/ — 5 pure parsers + UrlPortExtractor per §7.5–§7.10. Fixtures/RawOutput.cs Fixtures A–F verbatim from §1.3. InternalsVisibleTo for tests. 26 parser tests including 22-range, empty-portproxy, localized-header assertions.
 
 ## T05 — Native sockets
-Status: PENDING
-Verify command:
+Status: DONE
+Verify command: `dotnet test tests\FuPid.Core.Tests\FuPid.Core.Tests.csproj --filter "FullyQualifiedName~Native|FullyQualifiedName~Socket"`
 Raw output:
 ```
-(paste here)
+  FuPid.Core -> E:\Workspaces\Xperimental\FU-PID\src\FuPid.Core\bin\Debug\net10.0-windows\FuPid.Core.dll
+  FuPid.Core.Tests -> E:\Workspaces\Xperimental\FU-PID\tests\FuPid.Core.Tests\bin\Debug\net10.0-windows\FuPid.Core.Tests.dll
+Test run for E:\Workspaces\Xperimental\FU-PID\tests\FuPid.Core.Tests\bin\Debug\net10.0-windows\FuPid.Core.Tests.dll (.NETCoreApp,Version=v10.0)
+
+Passed!  - Failed:     0, Passed:    15, Skipped:     0, Total:    15, Duration: 38 ms - FuPid.Core.Tests.dll (net10.0)
 ```
-Notes:
+Notes: Native/ — IpHlpApi P/Invoke (4 tables, retry loop, DecodePort byte-swap). Providers/ — SocketTableProvider, SocketProbe per §7.1–§7.2. 15 tests: DecodePort round-trip ×8 ports, naive no-swap fails 8283 (23328), socket table live listeners, probe bind/free/in-use.
 
 ## T06 — Process inspectors
 Status: PENDING
