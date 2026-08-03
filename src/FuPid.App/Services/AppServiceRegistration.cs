@@ -11,9 +11,13 @@ public static class AppServiceRegistration
         services.AddSingleton<ISettingsStore, JsonSettingsStore>();
         services.AddSingleton<IFavoritesStore, FavoritesStore>();
         services.AddSingleton<ILocalizer, Localizer>();
+        services.AddSingleton<PortCheckNavigationState>();
+        services.AddSingleton<IThemeService, ThemeService>();
         services.AddSingleton<IDialogService, DialogService>();
-        services.AddTransient<ShellViewModel>();
+        services.AddSingleton<ShellViewModel>();
         services.AddTransient<PortCheckViewModel>();
+        services.AddTransient<AllPortsViewModel>();
+        services.AddTransient<RangeScanViewModel>();
         services.AddTransient<SettingsViewModel>();
         return services;
     }

@@ -11,15 +11,18 @@ public partial class SettingsViewModel : ObservableObject
     private readonly ILocalizer _localizer;
     private readonly ISettingsStore _settingsStore;
     private readonly IElevationContext _elevation;
+    private readonly IThemeService _themeService;
 
     public SettingsViewModel(
         ILocalizer localizer,
         ISettingsStore settingsStore,
-        IElevationContext elevation)
+        IElevationContext elevation,
+        IThemeService themeService)
     {
         _localizer = localizer;
         _settingsStore = settingsStore;
         _elevation = elevation;
+        _themeService = themeService;
 
         var settings = _settingsStore.Load();
         _selectedLanguage = settings.Language;
@@ -125,9 +128,18 @@ public partial class SettingsViewModel : ObservableObject
         PersistSettings();
     }
 
-    partial void OnSelectedThemeChanged(AppTheme value) => PersistSettings();
+    partial void OnSelectedThemeChanged(AppTheme value)
+    {
+        _themeService.Apply(value);
+        PersistSettings();
+    }
 
-    partial void OnAlwaysRunAsAdministratorChanged(bool value) => PersistSettings();
+    partial void OnAlwaysRunAsAdministratorChanged(bool value)
+    {
+        PersistSettings();
+        if (value && !_elevation.IsElevated)
+            _elevation.TryRelaunchElevated(null);
+    }
 
     partial void OnConfirmBeforeKillChanged(bool value) => PersistSettings();
 

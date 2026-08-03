@@ -1,0 +1,309 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using FuPid.App.Localization;
+using FuPid.App.Services;
+using FuPid.Core.Model;
+using FuPid.Core.Providers;
+using Microsoft.UI.Xaml;
+
+namespace FuPid.App.ViewModels;
+
+public partial class RangeScanViewModel : ObservableObject
+{
+    private const int DeepProbeMaxPorts = 2000;
+
+    private readonly ISocketTableProvider _socketTable;
+    private readonly IExcludedPortRangeProvider _exclusions;
+    private readonly ISocketProbe _probe;
+    private readonly ShellViewModel _shell;
+    private readonly ILocalizer _localizer;
+    private CancellationTokenSource? _scanCts;
+
+    public RangeScanViewModel(
+        ISocketTableProvider socketTable,
+        IExcludedPortRangeProvider exclusions,
+        ISocketProbe probe,
+        ShellViewModel shell,
+        ILocalizer localizer)
+    {
+        _socketTable = socketTable;
+        _exclusions = exclusions;
+        _probe = probe;
+        _shell = shell;
+        _localizer = localizer;
+
+        Results = new ObservableCollection<RangeScanResultViewModel>();
+        _localizer.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is "" or nameof(ILocalizer.Language))
+                RefreshLocalizedProperties();
+        };
+    }
+
+    public ILocalizer Loc => _localizer;
+
+    public FlowDirection FlowDirection => _localizer.FlowDirection;
+
+    public ObservableCollection<RangeScanResultViewModel> Results { get; }
+
+    [ObservableProperty]
+    private double _fromPort = 1000;
+
+    [ObservableProperty]
+    private double _toPort = 1999;
+
+    [ObservableProperty]
+    private int _protocolIndex;
+
+    [ObservableProperty]
+    private bool _deepProbe;
+
+    [ObservableProperty]
+    private bool _isScanning;
+
+    [ObservableProperty]
+    private double _progress;
+
+    [ObservableProperty]
+    private string _summaryText = string.Empty;
+
+    [ObservableProperty]
+    private bool _hasResults;
+
+    [ObservableProperty]
+    private string? _deepProbeCapWarning;
+
+    public string Title => _localizer["RangeScan.Title"];
+
+    public string FromLabel => _localizer["RangeScan.From"];
+
+    public string ToLabel => _localizer["RangeScan.To"];
+
+    public string ProtocolLabel => _localizer["RangeScan.Protocol"];
+
+    public string TcpLabel => _localizer["PortCheck.Protocol.Tcp"];
+
+    public string UdpLabel => _localizer["PortCheck.Protocol.Udp"];
+
+    public string ScanLabel => _localizer["RangeScan.Scan"];
+
+    public string CancelLabel => _localizer["RangeScan.Cancel"];
+
+    public string DeepProbeLabel => _localizer["RangeScan.DeepProbe"];
+
+    public string DeepProbeWarning => _localizer["RangeScan.DeepProbeWarning"];
+
+    public bool CanScan => !IsScanning;
+
+    public bool CanCancel => IsScanning;
+
+    public PortProtocol SelectedProtocol =>
+        ProtocolIndex == 1 ? PortProtocol.Udp : PortProtocol.Tcp;
+
+    partial void OnIsScanningChanged(bool value)
+    {
+        OnPropertyChanged(nameof(CanScan));
+        OnPropertyChanged(nameof(CanCancel));
+    }
+
+    partial void OnDeepProbeChanged(bool value) => UpdateDeepProbeCapWarning();
+
+    partial void OnFromPortChanged(double value) => UpdateDeepProbeCapWarning();
+
+    partial void OnToPortChanged(double value) => UpdateDeepProbeCapWarning();
+
+    [RelayCommand]
+    private async Task ScanAsync()
+    {
+        var from = (int)Math.Clamp(Math.Round(FromPort), 1, 65535);
+        var to = (int)Math.Clamp(Math.Round(ToPort), 1, 65535);
+        if (from > to)
+            (from, to) = (to, from);
+
+        FromPort = from;
+        ToPort = to;
+
+        if (DeepProbe && to - from + 1 > DeepProbeMaxPorts)
+            to = from + DeepProbeMaxPorts - 1;
+
+        _scanCts?.Cancel();
+        _scanCts = new CancellationTokenSource();
+        var ct = _scanCts.Token;
+
+        try
+        {
+            IsScanning = true;
+            Progress = 0;
+            Results.Clear();
+            HasResults = false;
+            SummaryText = string.Empty;
+
+            var protocol = SelectedProtocol;
+            var sockets = _socketTable.GetAll();
+            var exclusions = await _exclusions.GetAllAsync(ct);
+
+            var occupied = sockets
+                .Where(s => s.Protocol == protocol && s.LocalPort >= from && s.LocalPort <= to)
+                .Select(s => s.LocalPort)
+                .ToHashSet();
+
+            var excluded = new HashSet<int>();
+            foreach (var range in exclusions.Where(e => e.Protocol == protocol))
+            {
+                var start = Math.Max(from, range.StartPort);
+                var end = Math.Min(to, range.EndPort);
+                for (var p = start; p <= end; p++)
+                    excluded.Add(p);
+            }
+
+            var total = to - from + 1;
+            var freeCount = 0;
+            var occupiedCount = 0;
+            var excludedCount = 0;
+            var resultBag = new List<RangeScanResultViewModel>(total);
+
+            if (!DeepProbe)
+            {
+                for (var p = from; p <= to; p++)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var status = ClassifyPort(p, occupied, excluded);
+                    resultBag.Add(CreateResult(p, status));
+                    switch (status)
+                    {
+                        case RangeScanStatus.Free: freeCount++; break;
+                        case RangeScanStatus.Occupied: occupiedCount++; break;
+                        default: excludedCount++; break;
+                    }
+
+                    Progress = (p - from + 1) * 100.0 / total;
+                }
+            }
+            else
+            {
+                var ports = Enumerable.Range(from, total).ToArray();
+                var completed = 0;
+                await Parallel.ForEachAsync(
+                    ports,
+                    new ParallelOptions { MaxDegreeOfParallelism = 32, CancellationToken = ct },
+                    (p, token) =>
+                    {
+                        var status = ClassifyPort(p, occupied, excluded);
+                        if (status == RangeScanStatus.Free)
+                        {
+                            var probes = _probe.ProbeAll(p, protocol);
+                            if (probes.Any(pr => !pr.Succeeded))
+                                status = RangeScanStatus.Occupied;
+                        }
+
+                        lock (resultBag)
+                        {
+                            resultBag.Add(CreateResult(p, status));
+                            completed++;
+                            Progress = completed * 100.0 / total;
+                        }
+
+                        return ValueTask.CompletedTask;
+                    });
+
+                foreach (var item in resultBag)
+                {
+                    switch (item.Status)
+                    {
+                        case RangeScanStatus.Free: freeCount++; break;
+                        case RangeScanStatus.Occupied: occupiedCount++; break;
+                        default: excludedCount++; break;
+                    }
+                }
+            }
+
+            foreach (var item in resultBag.OrderBy(r => r.Port))
+                Results.Add(item);
+
+            SummaryText = _localizer.Format(
+                "RangeScan.Summary",
+                freeCount,
+                occupiedCount,
+                excludedCount);
+            HasResults = true;
+            Progress = 100;
+        }
+        catch (OperationCanceledException)
+        {
+            // Leave partial results visible.
+        }
+        finally
+        {
+            IsScanning = false;
+        }
+    }
+
+    [RelayCommand]
+    private void CancelScan()
+    {
+        _scanCts?.Cancel();
+    }
+
+    [RelayCommand]
+    private void OpenPortCheck(RangeScanResultViewModel result) =>
+        _shell.NavigateToPortCheck(result.Port, SelectedProtocol);
+
+    private RangeScanStatus ClassifyPort(int port, HashSet<int> occupied, HashSet<int> excluded)
+    {
+        if (excluded.Contains(port))
+            return RangeScanStatus.Excluded;
+        if (occupied.Contains(port))
+            return RangeScanStatus.Occupied;
+        return RangeScanStatus.Free;
+    }
+
+    private RangeScanResultViewModel CreateResult(int port, RangeScanStatus status)
+    {
+        var text = status switch
+        {
+            RangeScanStatus.Occupied => _localizer["RangeScan.Status.Occupied"],
+            RangeScanStatus.Excluded => _localizer["RangeScan.Status.Excluded"],
+            _ => _localizer["RangeScan.Status.Free"],
+        };
+        return new RangeScanResultViewModel(port, status, text);
+    }
+
+    private void UpdateDeepProbeCapWarning()
+    {
+        if (!DeepProbe)
+        {
+            DeepProbeCapWarning = null;
+            return;
+        }
+
+        var from = (int)Math.Clamp(Math.Round(FromPort), 1, 65535);
+        var to = (int)Math.Clamp(Math.Round(ToPort), 1, 65535);
+        var count = Math.Abs(to - from) + 1;
+        DeepProbeCapWarning = count > DeepProbeMaxPorts
+            ? _localizer["RangeScan.DeepProbeWarning"]
+            : _localizer["RangeScan.DeepProbeWarning"];
+    }
+
+    private void RefreshLocalizedProperties()
+    {
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(FromLabel));
+        OnPropertyChanged(nameof(ToLabel));
+        OnPropertyChanged(nameof(ProtocolLabel));
+        OnPropertyChanged(nameof(TcpLabel));
+        OnPropertyChanged(nameof(UdpLabel));
+        OnPropertyChanged(nameof(ScanLabel));
+        OnPropertyChanged(nameof(CancelLabel));
+        OnPropertyChanged(nameof(DeepProbeLabel));
+        OnPropertyChanged(nameof(DeepProbeWarning));
+
+        if (HasResults)
+        {
+            var free = Results.Count(r => r.Status == RangeScanStatus.Free);
+            var occupied = Results.Count(r => r.Status == RangeScanStatus.Occupied);
+            var excluded = Results.Count(r => r.Status == RangeScanStatus.Excluded);
+            SummaryText = _localizer.Format("RangeScan.Summary", free, occupied, excluded);
+        }
+    }
+}

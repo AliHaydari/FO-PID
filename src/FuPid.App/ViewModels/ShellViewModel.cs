@@ -2,6 +2,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FuPid.App.Localization;
 using FuPid.App.Services;
+using FuPid.App.Views;
+using FuPid.Core.Model;
 using FuPid.Core.Platform;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
@@ -13,17 +15,20 @@ public partial class ShellViewModel : ObservableObject
 {
     private readonly IElevationContext _elevation;
     private readonly IDialogService _dialogService;
+    private readonly PortCheckNavigationState _portCheckNav;
     private readonly ILocalizer _localizer;
     private Type? _currentPageType;
 
     public ShellViewModel(
         ILocalizer loc,
         IElevationContext elevation,
-        IDialogService dialogService)
+        IDialogService dialogService,
+        PortCheckNavigationState portCheckNav)
     {
         Loc = loc;
         _elevation = elevation;
         _dialogService = dialogService;
+        _portCheckNav = portCheckNav;
         _localizer = loc;
         Loc.PropertyChanged += OnLocalizerPropertyChanged;
     }
@@ -56,7 +61,17 @@ public partial class ShellViewModel : ObservableObject
 
     public event Action<Type>? RequestFrameNavigation;
 
+    public event Action<string>? RequestNavSelection;
+
     public void SetCurrentPage(Type pageType) => _currentPageType = pageType;
+
+    public void NavigateToPortCheck(int port, PortProtocol protocol)
+    {
+        _portCheckNav.Set(port, protocol);
+        SetCurrentPage(typeof(PortCheckPage));
+        RequestNavSelection?.Invoke("PortCheck");
+        RequestFrameNavigation?.Invoke(typeof(PortCheckPage));
+    }
 
     [RelayCommand(CanExecute = nameof(CanRequestElevation))]
     private async Task RequestElevationAsync()

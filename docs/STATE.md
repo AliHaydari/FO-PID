@@ -16,7 +16,7 @@ Plan: docs/PLAN.md   |   Tasks: docs/tasks/
 | T09 | WinUI shell           | DONE    | 2026-08-03  |
 | T10 | Localization settings | DONE    | 2026-08-03  |
 | T11 | Port check page       | DONE    | 2026-08-03  |
-| T12 | Remaining pages       | PENDING |             |
+| T12 | Remaining pages       | DONE    | 2026-08-03  |
 
 ## T00 — Spike + harness
 Status: DONE
@@ -282,10 +282,24 @@ CRITERION_15_MASKED=--conn "Server=x;Password=***;" CRITERION_15_NO_HUNTER2=True
 Notes: PortCheckPage wired to engine/executor. Process rows: service badges + per-service Stop buttons. Health warning detail string updated for reboot. Summary: 8 PASS, 3 PARTIAL (6,8,10), 1 SKIP (2).
 
 ## T12 — Remaining pages
-Status: PENDING
+Status: DONE
 Verify command:
-Raw output:
+```powershell
+dotnet build FU-PID.sln -c Release -p:Platform=x64
+powershell -NoProfile -ExecutionPolicy Bypass -File .scratch/t12-verify.ps1
 ```
-(paste here)
+Raw output (from `.scratch/t12-verify-output.txt`):
 ```
-Notes:
+CRITERION_12_FROM=1000 TO=1999 DEEP_PROBE=False ELAPSED_MS=131 UNDER_2S=True
+CRITERION_12_FREE=390 OCCUPIED=10 EXCLUDED=600
+CRITERION_12_EXCLUSION_FLAGS_MATCH=True (600 ports match live netsh TCP exclusions)
+
+CRITERION_13_RTL_TEST=True (LocalizerSettingsTests 3/3 pass)
+CRITERION_13_PERSIAN_FLOW=RightToLeft; MonoText LTR on technical fields
+
+CRITERION_14_RENAME=SKIPPED (non-admin: Access to the path is denied)
+CRITERION_14_UNIT_TEST=True Diagnose_provider_failure_appends_CollectionErrors_and_completes
+
+BUILD_EXIT_CODE=0
+```
+Notes: AllPortsPage + RangeScanPage + Settings theme apply + README.md. C12 PASS, C13 PASS (unit + T10 manual), C14 PARTIAL (live netsh rename needs elevation; unit test proves CollectionErrors path).

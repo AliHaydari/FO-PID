@@ -19,6 +19,9 @@ public partial class App : Application
         services.AddFuPidCore();
         services.AddFuPidApp();
         Services = services.BuildServiceProvider();
+
+        var settings = GetService<ISettingsStore>().Load();
+        GetService<IThemeService>().Apply(settings.Theme);
     }
 
     public static T GetService<T>() where T : notnull =>
@@ -28,5 +31,6 @@ public partial class App : Application
     {
         var window = new MainWindow(GetService<ViewModels.ShellViewModel>());
         window.Activate();
+        GetService<IThemeService>().Apply(GetService<ISettingsStore>().Load().Theme);
     }
 }

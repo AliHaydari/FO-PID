@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Navigation;
 
 namespace FuPid.App.Views;
 
@@ -18,6 +19,12 @@ public sealed partial class PortCheckPage : Page
         Loaded += OnLoaded;
     }
 
+    protected override void OnNavigatedTo(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        TryConsumeNavigationRequest();
+    }
+
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         App.GetService<IDialogService>().SetXamlRoot(XamlRoot);
@@ -28,6 +35,19 @@ public sealed partial class PortCheckPage : Page
             if (args.PropertyName is nameof(PortCheckViewModel.Diagnosis) or nameof(PortCheckViewModel.HasDiagnosis))
                 UpdateVerdictCard();
         };
+
+        TryConsumeNavigationRequest();
+    }
+
+    private void TryConsumeNavigationRequest()
+    {
+        var nav = App.GetService<PortCheckNavigationState>();
+        if (!nav.TryConsume(out var port, out var protocol))
+            return;
+
+        ViewModel.PortValue = port;
+        ViewModel.SelectedProtocolIndex = protocol == PortProtocol.Udp ? 1 : 0;
+        _ = ViewModel.CheckCommand.ExecuteAsync(null);
     }
 
     private void UpdateVerdictCard()

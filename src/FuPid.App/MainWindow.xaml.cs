@@ -29,8 +29,10 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
 
         ViewModel.RequestFrameNavigation += OnRequestFrameNavigation;
+        ViewModel.RequestNavSelection += OnRequestNavSelection;
 
         App.GetService<IDialogService>().SetXamlRoot(Content.XamlRoot);
+        App.GetService<IThemeService>().RegisterRoot((FrameworkElement)Content);
 
         SystemBackdrop = new MicaBackdrop();
         ExtendsContentIntoTitleBar = true;
@@ -52,6 +54,18 @@ public sealed partial class MainWindow : Window
 
     private void OnRequestFrameNavigation(Type pageType) =>
         ContentFrame.Navigate(pageType, null, new EntranceNavigationTransitionInfo());
+
+    private void OnRequestNavSelection(string tag)
+    {
+        foreach (var item in NavView.MenuItems)
+        {
+            if (item is NavigationViewItem navItem && (string?)navItem.Tag == tag)
+            {
+                NavView.SelectedItem = navItem;
+                return;
+            }
+        }
+    }
 
     private void NavView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
