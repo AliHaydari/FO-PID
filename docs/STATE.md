@@ -12,7 +12,7 @@ Plan: docs/PLAN.md   |   Tasks: docs/tasks/
 | T05 | Native sockets        | DONE    | 2026-08-03  |
 | T06 | Process inspectors    | DONE    | 2026-08-03  |
 | T07 | Diagnostics           | DONE    | 2026-08-03  |
-| T08 | Remediation           | PENDING |             |
+| T08 | Remediation           | DONE    | 2026-08-03  |
 | T09 | WinUI shell           | PENDING |             |
 | T10 | Localization settings | PENDING |             |
 | T11 | Port check page       | PENDING |             |
@@ -149,13 +149,29 @@ Passed!  - Failed:     0, Passed:    17, Skipped:     0, Total:    17, Duration:
 Notes: Diagnostics/ — PortDiagnosticEngine (§6.2 top-down verdict table, TIME_WAIT nuance, 10048 elevation note), RemediationPlanner (§9 IDs), SystemHealthChecker (§6.3 warnings). Providers/ — ExcludedPortRange, DynamicPortRange, ReservedPorts, HttpSys, UrlAcl, PortProxy (thin I/O over parsers/Platform). Fakes for all I* providers. 17 tests: 8 decision rows, 3 nuances, 3 planner rules, provider-failure + TCP_DYNAMIC_RANGE_ABNORMAL.
 
 ## T08 — Remediation
-Status: PENDING
-Verify command:
+Status: DONE
+Verify command: `dotnet test tests\FuPid.Core.Tests\FuPid.Core.Tests.csproj --filter "FullyQualifiedName~Remediation|FullyQualifiedName~Report"`
 Raw output:
 ```
-(paste here)
+  FuPid.Core -> E:\Workspaces\Xperimental\FU-PID\src\FuPid.Core\bin\Debug\net10.0-windows\FuPid.Core.dll
+  FuPid.Core.Tests -> E:\Workspaces\Xperimental\FU-PID\tests\FuPid.Core.Tests\bin\Debug\net10.0-windows\FuPid.Core.Tests.dll
+Test run for E:\Workspaces\Xperimental\FU-PID\tests\FuPid.Core.Tests\bin\Debug\net10.0-windows\FuPid.Core.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:    11, Skipped:     0, Total:    11, Duration: 823 ms - FuPid.Core.Tests.dll (net10.0)
 ```
-Notes:
+Kill evidence (RemediationExecutorKillTests — spawn notepad.exe, KILL_PROCESS, assert HasExited):
+```
+Test run for E:\Workspaces\Xperimental\FU-PID\tests\FuPid.Core.Tests\bin\Debug\net10.0-windows\FuPid.Core.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+  Passed FuPid.Core.Tests.Remediation.RemediationExecutorKillTests.ExecuteAsync_kill_process_terminates_spawned_notepad [862 ms]
+
+Test Run Successful.
+Total tests: 1
+     Passed: 1
+ Total time: 1.5657 Seconds
+```
+Notes: Remediation/ — IRemediationExecutor + RemediationExecutor (all 11 §9 IDs), ProtectedProcesses guards enforced in executor (PID 4/self/parent/elevated). Reporting/PlainTextReportWriter. CoreServiceRegistration.AddFuPidCore. 6 guard/report tests + 1 live notepad kill integration test.
 
 ## T09 — WinUI shell
 Status: PENDING
