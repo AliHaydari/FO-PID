@@ -10,7 +10,7 @@ Plan: docs/PLAN.md   |   Tasks: docs/tasks/
 | T03 | Platform              | DONE    | 2026-08-03  |
 | T04 | Parsers               | DONE    | 2026-08-03  |
 | T05 | Native sockets        | DONE    | 2026-08-03  |
-| T06 | Process inspectors    | PENDING |             |
+| T06 | Process inspectors    | DONE    | 2026-08-03  |
 | T07 | Diagnostics           | PENDING |             |
 | T08 | Remediation           | PENDING |             |
 | T09 | WinUI shell           | PENDING |             |
@@ -123,13 +123,17 @@ Passed!  - Failed:     0, Passed:    15, Skipped:     0, Total:    15, Duration:
 Notes: Native/ — IpHlpApi P/Invoke (4 tables, retry loop, DecodePort byte-swap). Providers/ — SocketTableProvider, SocketProbe per §7.1–§7.2. 15 tests: DecodePort round-trip ×8 ports, naive no-swap fails 8283 (23328), socket table live listeners, probe bind/free/in-use.
 
 ## T06 — Process inspectors
-Status: PENDING
-Verify command:
+Status: DONE
+Verify command: `dotnet test tests\FuPid.Core.Tests\FuPid.Core.Tests.csproj --filter "FullyQualifiedName~Process|FullyQualifiedName~Service|FullyQualifiedName~Safety|FullyQualifiedName~Mask"`
 Raw output:
 ```
-(paste here)
+  FuPid.Core -> E:\Workspaces\Xperimental\FU-PID\src\FuPid.Core\bin\Debug\net10.0-windows\FuPid.Core.dll
+  FuPid.Core.Tests -> E:\Workspaces\Xperimental\FU-PID\tests\FuPid.Core.Tests\bin\Debug\net10.0-windows\FuPid.Core.Tests.dll
+Test run for E:\Workspaces\Xperimental\FU-PID\tests\FuPid.Core.Tests\bin\Debug\net10.0-windows\FuPid.Core.Tests.dll (.NETCoreApp,Version=v10.0)
+
+Passed!  - Failed:     0, Passed:    25, Skipped:     0, Total:    25, Duration: 2 s - FuPid.Core.Tests.dll (net10.0)
 ```
-Notes:
+Notes: Native/ProcessNative.cs (QueryFullProcessImageNameW, token elevation). Providers/ ProcessInspector (batched WMI, §13 masking), ServiceInspector (5s cache, Win32_Service). Remediation/ProtectedProcesses per §8 exact lists. 25 tests: own-path/command-line/elevation, masking hunter2 absent, IsHardBlocked(4,System) true.
 
 ## T07 — Diagnostics
 Status: PENDING
