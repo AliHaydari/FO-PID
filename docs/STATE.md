@@ -5,7 +5,7 @@ Plan: docs/PLAN.md   |   Tasks: docs/tasks/
 | ID  | Work order            | Status  | Verified at |
 |-----|-----------------------|---------|-------------|
 | T00 | Spike + harness       | DONE    | 2026-08-03  |
-| T01 | Solution scaffold     | PENDING |             |
+| T01 | Solution scaffold     | DONE    | 2026-08-03  |
 | T02 | Model                 | PENDING |             |
 | T03 | Platform              | PENDING |             |
 | T04 | Parsers               | PENDING |             |
@@ -43,13 +43,24 @@ VERIFY_EXIT_CODE=0
 Notes: §14.4 fallback rung **0** (first config worked). Working csproj shape: TFM `net10.0-windows10.0.19041.0`, `TargetPlatformMinVersion` `10.0.17763.0`, `WindowsPackageType=None`, `Microsoft.WindowsAppSDK` `1.8.260710003`, `Microsoft.Windows.SDK.BuildTools` `10.0.26100.8249`. Do **not** add a manual `Program.cs` — WinUI SDK generates the entry point. Spike deleted after recording.
 
 ## T01 — Solution scaffold
-Status: PENDING
-Verify command:
+Status: DONE
+Verify command: `dotnet build FU-PID.sln -c Debug`
 Raw output:
 ```
-(paste here)
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  FuPid.Core -> E:\Workspaces\Xperimental\FU-PID\src\FuPid.Core\bin\Debug\net10.0-windows\FuPid.Core.dll
+  FuPid.Core.Tests -> E:\Workspaces\Xperimental\FU-PID\tests\FuPid.Core.Tests\bin\Debug\net10.0-windows\FuPid.Core.Tests.dll
+  FuPid.App -> E:\Workspaces\Xperimental\FU-PID\src\FuPid.App\bin\x64\Debug\net10.0-windows10.0.19041.0\FuPid.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:07.86
+BUILD_EXIT_CODE=0
 ```
-Notes:
+Notes: §14.2 csproj used exactly. Minimal WinUI shell (App.xaml, MainWindow.xaml, app.manifest §14.3, placeholder appicon.ico). No manual Program.cs. Core has System.Management + DI 10.0.10 only; no WinUI refs.
 
 ## T02 — Model
 Status: PENDING
