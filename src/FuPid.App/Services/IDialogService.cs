@@ -1,6 +1,16 @@
+using Microsoft.UI.Xaml;
+
 namespace FuPid.App.Services;
 
 public interface IDialogService
 {
-    Task<bool> ShowConfirmationAsync(string title, string body);
+    void SetXamlRoot(XamlRoot xamlRoot);
+
+    Task<bool> ShowConfirmationAsync(string title, string body, string confirmLabel, string closeLabel);
+
+    Task<bool> ShowRemediationAsync(RemediationDialogRequest request);
+
+    Task ShowMessageAsync(string title, string body, string closeLabel);
+
+    Task<string?> PromptTextAsync(string title, string body, string defaultText, string confirmLabel, string closeLabel);
 }

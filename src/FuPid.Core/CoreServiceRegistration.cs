@@ -15,8 +15,17 @@ public static class CoreServiceRegistration
         services.AddSingleton<IElevationContext, ElevationContext>();
         services.AddSingleton<IServiceInspector, ServiceInspector>();
         services.AddSingleton<IProcessInspector, ProcessInspector>();
+        services.AddSingleton<ISocketProbe, SocketProbe>();
+        services.AddSingleton<ISocketTableProvider, SocketTableProvider>();
+        services.AddSingleton<IExcludedPortRangeProvider, ExcludedPortRangeProvider>();
+        services.AddSingleton<IDynamicPortRangeProvider, DynamicPortRangeProvider>();
+        services.AddSingleton<IReservedPortsProvider, ReservedPortsProvider>();
+        services.AddSingleton<IHttpSysInspector, HttpSysInspector>();
+        services.AddSingleton<IUrlAclProvider, UrlAclProvider>();
+        services.AddSingleton<IPortProxyProvider, PortProxyProvider>();
         services.AddSingleton<RemediationPlanner>();
         services.AddSingleton<SystemHealthChecker>();
+        services.AddSingleton<IPortDiagnosticEngine, PortDiagnosticEngine>();
         services.AddSingleton<IRemediationExecutor, RemediationExecutor>();
         return services;
     }

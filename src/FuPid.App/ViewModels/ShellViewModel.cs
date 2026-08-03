@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FuPid.App.Localization;
+using FuPid.App.Services;
 using FuPid.Core.Platform;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
@@ -11,12 +12,19 @@ namespace FuPid.App.ViewModels;
 public partial class ShellViewModel : ObservableObject
 {
     private readonly IElevationContext _elevation;
+    private readonly IDialogService _dialogService;
+    private readonly ILocalizer _localizer;
     private Type? _currentPageType;
 
-    public ShellViewModel(ILocalizer loc, IElevationContext elevation)
+    public ShellViewModel(
+        ILocalizer loc,
+        IElevationContext elevation,
+        IDialogService dialogService)
     {
         Loc = loc;
         _elevation = elevation;
+        _dialogService = dialogService;
+        _localizer = loc;
         Loc.PropertyChanged += OnLocalizerPropertyChanged;
     }
 
@@ -51,7 +59,17 @@ public partial class ShellViewModel : ObservableObject
     public void SetCurrentPage(Type pageType) => _currentPageType = pageType;
 
     [RelayCommand(CanExecute = nameof(CanRequestElevation))]
-    private void RequestElevation() => _elevation.TryRelaunchElevated(null);
+    private async Task RequestElevationAsync()
+    {
+        var launched = _elevation.TryRelaunchElevated(null);
+        if (!launched)
+        {
+            await _dialogService.ShowMessageAsync(
+                _localizer["Remediation.RelaunchElevated.Title"],
+                _localizer["Dialog.UacCancelled"],
+                _localizer["Dialog.Close"]);
+        }
+    }
 
     private bool CanRequestElevation() => !IsElevated;
 

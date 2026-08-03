@@ -1,3 +1,4 @@
+using FuPid.App.Services;
 using FuPid.App.ViewModels;
 using FuPid.App.Views;
 using Microsoft.UI;
@@ -28,6 +29,8 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
 
         ViewModel.RequestFrameNavigation += OnRequestFrameNavigation;
+
+        App.GetService<IDialogService>().SetXamlRoot(Content.XamlRoot);
 
         SystemBackdrop = new MicaBackdrop();
         ExtendsContentIntoTitleBar = true;

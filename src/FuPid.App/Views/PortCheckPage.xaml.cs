@@ -1,13 +1,59 @@
-using FuPid.App.Localization;
+using FuPid.App.Services;
+using FuPid.App.ViewModels;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 
 namespace FuPid.App.Views;
 
 public sealed partial class PortCheckPage : Page
 {
-    public ILocalizer Loc { get; } = App.GetService<ILocalizer>();
+    public PortCheckViewModel ViewModel { get; } = App.GetService<PortCheckViewModel>();
 
-    public string Title => Loc["PortCheck.Title"];
+    public PortCheckPage()
+    {
+        InitializeComponent();
+        Loaded += OnLoaded;
+    }
 
-    public PortCheckPage() => InitializeComponent();
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        App.GetService<IDialogService>().SetXamlRoot(XamlRoot);
+        PortBox.Focus(FocusState.Programmatic);
+        PortBox.KeyDown += OnPortBoxKeyDown;
+        ViewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName is nameof(PortCheckViewModel.Diagnosis) or nameof(PortCheckViewModel.HasDiagnosis))
+                UpdateVerdictCard();
+        };
+    }
+
+    private void UpdateVerdictCard()
+    {
+        if (ViewModel.Diagnosis is null)
+            return;
+
+        var brushConverter = (Converters.VerdictToBrushConverter)Resources["VerdictToBrush"];
+        var glyphConverter = (Converters.VerdictToGlyphConverter)Resources["VerdictToGlyph"];
+        VerdictCard.Background = (Microsoft.UI.Xaml.Media.Brush)brushConverter.Convert(
+            ViewModel.Diagnosis.Verdict, typeof(Microsoft.UI.Xaml.Media.Brush), null!, string.Empty);
+        VerdictIcon.Glyph = (string)glyphConverter.Convert(
+            ViewModel.Diagnosis.Verdict, typeof(string), null!, string.Empty);
+    }
+
+    private void OnPortBoxKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Enter)
+        {
+            if (ViewModel.CheckCommand.CanExecute(null))
+                _ = ViewModel.CheckCommand.ExecuteAsync(null);
+            e.Handled = true;
+        }
+    }
+
+    private async void FavoriteChip_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: FavoritePort favorite })
+            await ViewModel.CheckFavoriteCommand.ExecuteAsync(favorite);
+    }
 }

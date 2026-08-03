@@ -13,6 +13,7 @@ public static class AppServiceRegistration
         services.AddSingleton<ILocalizer, Localizer>();
         services.AddSingleton<IDialogService, DialogService>();
         services.AddTransient<ShellViewModel>();
+        services.AddTransient<PortCheckViewModel>();
         services.AddTransient<SettingsViewModel>();
         return services;
     }
