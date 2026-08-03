@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Grid FlowDirection="{x:Bind Loc.FlowDirection, Mode=OneWay}">
         <TextBlock
-            Text="Range Scan"
+            Text="{x:Bind Title, Mode=OneWay}"
             HorizontalAlignment="Center"
             VerticalAlignment="Center"
             Style="{StaticResource SubtitleTextBlockStyle}" />

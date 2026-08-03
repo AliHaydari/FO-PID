@@ -5,6 +5,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using Windows.Graphics;
 using WinRT.Interop;
 
@@ -26,6 +27,8 @@ public sealed partial class MainWindow : Window
         ViewModel = viewModel;
         InitializeComponent();
 
+        ViewModel.RequestFrameNavigation += OnRequestFrameNavigation;
+
         SystemBackdrop = new MicaBackdrop();
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
@@ -41,14 +44,17 @@ public sealed partial class MainWindow : Window
     {
         Activated -= OnActivated;
         NavView.SelectedItem = NavView.MenuItems[0];
-        ContentFrame.Navigate(typeof(PortCheckPage));
+        NavigateTo(typeof(PortCheckPage));
     }
+
+    private void OnRequestFrameNavigation(Type pageType) =>
+        ContentFrame.Navigate(pageType, null, new EntranceNavigationTransitionInfo());
 
     private void NavView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
         if (args.IsSettingsSelected)
         {
-            ContentFrame.Navigate(typeof(SettingsPage));
+            NavigateTo(typeof(SettingsPage));
             return;
         }
 
@@ -65,7 +71,13 @@ public sealed partial class MainWindow : Window
         };
 
         if (pageType is not null && ContentFrame.CurrentSourcePageType != pageType)
-            ContentFrame.Navigate(pageType);
+            NavigateTo(pageType);
+    }
+
+    private void NavigateTo(Type pageType)
+    {
+        ViewModel.SetCurrentPage(pageType);
+        ContentFrame.Navigate(pageType);
     }
 
     private void OnSizeChanged(object sender, WindowSizeChangedEventArgs args)

@@ -15,7 +15,7 @@
             Background="Transparent"
             Padding="16,0,140,0">
             <TextBlock
-                Text="FU-PID"
+                Text="{x:Bind ViewModel.AppTitleText, Mode=OneWay}"
                 VerticalAlignment="Center"
                 Style="{StaticResource CaptionTextBlockStyle}" />
             <Button
@@ -38,17 +38,17 @@
             PaneDisplayMode="Left"
             SelectionChanged="NavView_SelectionChanged">
             <NavigationView.MenuItems>
-                <NavigationViewItem Content="Port Check" Tag="PortCheck">
+                <NavigationViewItem Content="{x:Bind ViewModel.NavPortCheckText, Mode=OneWay}" Tag="PortCheck">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE774;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="All Ports" Tag="AllPorts">
+                <NavigationViewItem Content="{x:Bind ViewModel.NavAllPortsText, Mode=OneWay}" Tag="AllPorts">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE71D;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="Range Scan" Tag="RangeScan">
+                <NavigationViewItem Content="{x:Bind ViewModel.NavRangeScanText, Mode=OneWay}" Tag="RangeScan">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE721;" />
                     </NavigationViewItem.Icon>

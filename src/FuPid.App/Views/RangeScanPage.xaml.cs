@@ -7,5 +7,7 @@ public sealed partial class RangeScanPage : Page
 {
     public ILocalizer Loc { get; } = App.GetService<ILocalizer>();
 
+    public string Title => Loc["RangeScan.Title"];
+
     public RangeScanPage() => InitializeComponent();
 }

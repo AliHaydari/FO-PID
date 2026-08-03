@@ -8,8 +8,12 @@ public static class AppServiceRegistration
 {
     public static IServiceCollection AddFuPidApp(this IServiceCollection services)
     {
-        services.AddSingleton<ILocalizer, StubLocalizer>();
+        services.AddSingleton<ISettingsStore, JsonSettingsStore>();
+        services.AddSingleton<IFavoritesStore, FavoritesStore>();
+        services.AddSingleton<ILocalizer, Localizer>();
+        services.AddSingleton<IDialogService, DialogService>();
         services.AddTransient<ShellViewModel>();
+        services.AddTransient<SettingsViewModel>();
         return services;
     }
 }

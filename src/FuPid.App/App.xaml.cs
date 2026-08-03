@@ -13,6 +13,8 @@ public partial class App : Application
     {
         InitializeComponent();
 
+        AppDataPaths.EnsureRootDirectory();
+
         var services = new ServiceCollection();
         services.AddFuPidCore();
         services.AddFuPidApp();

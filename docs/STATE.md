@@ -214,13 +214,16 @@ IsInRole(Administrator)=False
 Notes: MainWindow — MicaBackdrop, custom title bar, elevation badge, NavigationView (Port Check \uE774, All Ports \uE71D, Range Scan \uE721, Settings). Views/: 4 placeholder pages. DI: AddFuPidCore + AddFuPidApp (StubLocalizer until T10). FlowDirection bind ready. Badge observed as non-admin (matches shell elevation state).
 
 ## T10 — Localization settings
-Status: PENDING
+Status: DONE
 Verify command:
+```powershell
+dotnet test tests\FuPid.Core.Tests\FuPid.Core.Tests.csproj --filter "FullyQualifiedName~Strings|FullyQualifiedName~Settings"
+```
 Raw output:
 ```
-(paste here)
+Passed!  - Failed: 0, Passed: 9, Skipped: 0, Total: 9, Duration: 62 ms
 ```
-Notes:
+Notes: Binding-based `Localizer` + `Strings.cs` (153 keys × En/Fa, parity test green). `JsonSettingsStore` / `FavoritesStore` with atomic write + corrupt-file recovery; favorites seed includes Cosmos 8081. Language toggle on Settings page; `ShellViewModel` re-navigates Frame on language change (`EntranceNavigationTransitionInfo`). RTL evidence: `LocalizerSettingsTests.Persian_language_uses_right_to_left_flow_direction` asserts `FlowDirection.RightToLeft`; manual launch with `settings.json` `Language=1` (Persian) persisted `ConfirmBeforeKill=True` across restart. Nav/shell strings bind via `Loc[...]` (e.g. Persian nav: بررسی پورت، همه پورت‌ها، اسکن بازه، تنظیمات).
 
 ## T11 — Port check page
 Status: PENDING
