@@ -12,7 +12,7 @@ WinUI shell: `App`, `MainWindow`, DI, `NavigationView`, 4 empty pages, Mica, ele
 
 - `src/FuPid.App/App.xaml` + code-behind
 - `src/FuPid.App/MainWindow.xaml` + code-behind
-- `src/FuPid.App/Pages/` (4 empty pages)
+- `src/FuPid.App/Views/` (4 empty pages)
 - `src/FuPid.App/app.manifest` (§14.3)
 - DI wiring
 

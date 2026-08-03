@@ -10,9 +10,9 @@
 
 ## Files to create
 
-- `src/FuPid.App/Pages/AllPortsPage.xaml`
-- `src/FuPid.App/Pages/RangeScanPage.xaml`
-- `src/FuPid.App/Pages/SettingsPage.xaml`
+- `src/FuPid.App/Views/AllPortsPage.xaml`
+- `src/FuPid.App/Views/RangeScanPage.xaml`
+- `src/FuPid.App/Views/SettingsPage.xaml`
 - `README.md` (screenshots, excluded-port explainer, netsh cheat-sheet)
 
 ## Verify command

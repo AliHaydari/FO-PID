@@ -10,7 +10,7 @@
 
 ## Files to create
 
-- `src/FuPid.App/Pages/PortCheckPage.xaml` + ViewModel
+- `src/FuPid.App/Views/PortCheckPage.xaml` + ViewModel
 - Dialogs per §10.6
 - Copy-report integration
 
