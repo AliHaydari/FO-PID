@@ -169,6 +169,7 @@ public static class Strings
         ["Dialog.ProtectedProcessWarning"] = "This is a protected system process. Proceed with extreme caution.",
         ["Dialog.RiskHigh"] = "High risk — read carefully before confirming.",
         ["Dialog.UacCancelled"] = "Elevation was cancelled.",
+        ["Dialog.UnexpectedError"] = "Unexpected error",
         ["Dialog.Error"] = "Error",
 
         // Common
@@ -345,6 +346,7 @@ public static class Strings
         ["Dialog.ProtectedProcessWarning"] = "این یک فرآیند محافظت‌شده سیستمی است. با احتیاط شدید ادامه دهید.",
         ["Dialog.RiskHigh"] = "ریسک بالا — قبل از تأیید با دقت بخوانید.",
         ["Dialog.UacCancelled"] = "ارتقا لغو شد.",
+        ["Dialog.UnexpectedError"] = "خطای غیرمنتظره",
         ["Dialog.Error"] = "خطا",
 
         // Common

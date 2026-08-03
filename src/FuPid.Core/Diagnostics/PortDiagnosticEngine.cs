@@ -64,28 +64,28 @@ public sealed class PortDiagnosticEngine : IPortDiagnosticEngine
 
         var probesTask = SafeCollectAsync(
             "Bind probe", () => Task.FromResult(_probe.ProbeAll(port, protocol)),
-            Array.Empty<BindProbeResult>(), errors, budgetCt);
+            Array.Empty<BindProbeResult>(), errors, ct);
         var socketsTask = SafeCollectAsync(
             "Socket table", () => Task.FromResult(_socketTable.GetAll()),
-            Array.Empty<SocketOwner>(), errors, budgetCt);
+            Array.Empty<SocketOwner>(), errors, ct);
         var exclusionsTask = SafeCollectAsync(
             "Excluded port ranges", () => _exclusions.GetAllAsync(budgetCt),
-            Array.Empty<ExcludedPortRange>(), errors, budgetCt);
+            Array.Empty<ExcludedPortRange>(), errors, ct);
         var dynamicTask = SafeCollectAsync(
             "Dynamic port ranges", () => _dynamicRanges.GetAllAsync(budgetCt),
-            Array.Empty<DynamicPortRange>(), errors, budgetCt);
+            Array.Empty<DynamicPortRange>(), errors, ct);
         var reservedTask = SafeCollectAsync(
             "Reserved ports", () => Task.FromResult(_reservedPorts.GetReservedRanges()),
-            Array.Empty<(int, int)>(), errors, budgetCt);
+            Array.Empty<(int, int)>(), errors, ct);
         var httpSysTask = SafeCollectAsync(
             "HTTP.SYS servicestate", () => _httpSys.GetRegistrationsAsync(budgetCt),
-            Array.Empty<HttpSysRegistration>(), errors, budgetCt);
+            Array.Empty<HttpSysRegistration>(), errors, ct);
         var urlAclTask = SafeCollectAsync(
             "URL ACL", () => _urlAcls.GetAllAsync(budgetCt),
-            Array.Empty<UrlAclEntry>(), errors, budgetCt);
+            Array.Empty<UrlAclEntry>(), errors, ct);
         var portProxyTask = SafeCollectAsync(
             "Port proxy", () => _portProxies.GetAllAsync(budgetCt),
-            Array.Empty<PortProxyEntry>(), errors, budgetCt);
+            Array.Empty<PortProxyEntry>(), errors, ct);
 
         await Task.WhenAll(
             probesTask, socketsTask, exclusionsTask, dynamicTask,
@@ -108,7 +108,7 @@ public sealed class PortDiagnosticEngine : IPortDiagnosticEngine
 
         var tcpDynamicV4 = dynamicRangeList.FirstOrDefault(r =>
             r.Protocol == PortProtocol.Tcp && !r.IsIPv6);
-        var isInsideDynamic = tcpDynamicV4?.Contains(port) == true;
+        var isInsideDynamic = protocol == PortProtocol.Tcp && tcpDynamicV4?.Contains(port) == true;
 
         var (verdict, verdictErrors, portWarnings) = DetermineVerdict(
             port, protocol, probes, portSockets, httpRegistrations,
@@ -223,13 +223,22 @@ public sealed class PortDiagnosticEngine : IPortDiagnosticEngine
         Func<Task<T>> action,
         T emptyOnError,
         List<string> errors,
-        CancellationToken ct)
+        CancellationToken userCt)
     {
         try
         {
             return await action();
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (OperationCanceledException) when (userCt.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (OperationCanceledException)
+        {
+            errors.Add($"{sourceName}: collection timed out.");
+            return emptyOnError;
+        }
+        catch (Exception ex)
         {
             errors.Add($"{sourceName}: {ex.Message}");
             return emptyOnError;

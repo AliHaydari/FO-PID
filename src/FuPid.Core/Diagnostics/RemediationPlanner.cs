@@ -1,4 +1,5 @@
 using FuPid.Core.Model;
+using FuPid.Core.Remediation;
 
 namespace FuPid.Core.Diagnostics;
 
@@ -49,6 +50,9 @@ public sealed class RemediationPlanner
             var stoppable = proc.Services.Where(s => s.CanStop).ToList();
             foreach (var svc in stoppable)
                 options.Add(CreateStopService(svc));
+
+            if (ProtectedProcesses.IsHardBlocked(proc.ProcessId, proc.Name, out _))
+                continue;
 
             options.Add(CreateKillProcess(proc, stoppable.Count > 0));
             options.Add(CreateKillProcessTree(proc));

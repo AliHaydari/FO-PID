@@ -9,11 +9,14 @@ public partial class App : Application
 {
     public static IServiceProvider Services { get; private set; } = null!;
 
+    public static MainWindow? MainWindow { get; private set; }
+
     public App()
     {
         InitializeComponent();
 
         AppDataPaths.EnsureRootDirectory();
+        UnhandledExceptionReporter.Register(this);
 
         var services = new ServiceCollection();
         services.AddFuPidCore();
@@ -29,8 +32,8 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        var window = new MainWindow(GetService<ViewModels.ShellViewModel>());
-        window.Activate();
+        MainWindow = new MainWindow(GetService<ViewModels.ShellViewModel>());
+        MainWindow.Activate();
         GetService<IThemeService>().Apply(GetService<ISettingsStore>().Load().Theme);
     }
 }

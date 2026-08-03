@@ -37,21 +37,44 @@ public sealed class RemediationExecutor : IRemediationExecutor
         RemediationOption option,
         PortDiagnosis diagnosis,
         CancellationToken ct) =>
-        option.Id switch
+        ExecuteCoreAsync(option, diagnosis, ct);
+
+    private async Task<RemediationResult> ExecuteCoreAsync(
+        RemediationOption option,
+        PortDiagnosis diagnosis,
+        CancellationToken ct)
+    {
+        try
         {
-            "KILL_PROCESS" => KillProcessAsync(option, entireTree: false, ct),
-            "KILL_PROCESS_TREE" => KillProcessAsync(option, entireTree: true, ct),
-            "STOP_SERVICE" => StopServiceAsync(option, ct),
-            "RESTART_WINNAT" => RunEquivalentCommandsAsync(option, ct),
-            "DELETE_EXCLUSION" => DeleteExclusionAsync(option, diagnosis, ct),
-            "RESERVE_PORT_PERSISTENT" => RunEquivalentCommandsAsync(option, ct),
-            "FIX_DYNAMIC_PORT_RANGE" => RunEquivalentCommandsAsync(option, ct),
-            "DELETE_URLACL" => DeleteUrlAclAsync(option, ct),
-            "DELETE_PORTPROXY" => DeletePortProxyAsync(option, ct),
-            "RELAUNCH_ELEVATED" => RelaunchElevatedAsync(),
-            "COPY_COMMANDS" => throw new NotSupportedException("COPY_COMMANDS is handled by the UI layer."),
-            _ => Task.FromResult(Fail($"Unknown remediation action '{option.Id}'."))
-        };
+            return option.Id switch
+            {
+                "KILL_PROCESS" => await KillProcessAsync(option, entireTree: false, ct),
+                "KILL_PROCESS_TREE" => await KillProcessAsync(option, entireTree: true, ct),
+                "STOP_SERVICE" => await StopServiceAsync(option, ct),
+                "RESTART_WINNAT" => await RunEquivalentCommandsAsync(option, ct),
+                "DELETE_EXCLUSION" => await DeleteExclusionAsync(option, diagnosis, ct),
+                "RESERVE_PORT_PERSISTENT" => await RunEquivalentCommandsAsync(option, ct),
+                "FIX_DYNAMIC_PORT_RANGE" => await RunEquivalentCommandsAsync(option, ct),
+                "DELETE_URLACL" => await DeleteUrlAclAsync(option, ct),
+                "DELETE_PORTPROXY" => await DeletePortProxyAsync(option, ct),
+                "RELAUNCH_ELEVATED" => await RelaunchElevatedAsync(),
+                "COPY_COMMANDS" => throw new NotSupportedException("COPY_COMMANDS is handled by the UI layer."),
+                _ => Fail($"Unknown remediation action '{option.Id}'.")
+            };
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (OperationCanceledException)
+        {
+            return Fail("Operation cancelled.");
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            return Fail("Operation cancelled.");
+        }
+    }
 
     private async Task<RemediationResult> KillProcessAsync(
         RemediationOption option,

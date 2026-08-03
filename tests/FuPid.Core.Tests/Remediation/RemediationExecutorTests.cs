@@ -117,6 +117,57 @@ public sealed class RemediationExecutorTests
         Assert.Equal("RELAUNCH_ELEVATED", result.SuggestedFollowUp?.Id);
     }
 
+    [Fact]
+    public async Task ExecuteAsync_kill_parent_process_is_refused()
+    {
+        const int parentPid = 424242;
+        var executor = CreateExecutor(
+            isElevated: true,
+            processInspector: new ParentAwareProcessInspector(parentPid));
+
+        var option = new RemediationOption(
+            "KILL_PROCESS",
+            "Remediation.KillProcess.Title",
+            "Remediation.KillProcess.Description",
+            $"PID {parentPid} (parent)",
+            RequiresElevation: false,
+            RequiresReboot: false,
+            RemediationRisk.High,
+            "Remediation.KillProcess.Confirm",
+            [$"taskkill /PID {parentPid}"]);
+
+        var result = await executor.ExecuteAsync(option, EmptyDiagnosis(), CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("parent", result.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_uac_declined_returns_friendly_cancellation()
+    {
+        var executor = new RemediationExecutor(
+            new UacDecliningProcessRunner(),
+            new StubNetshRunner(),
+            new StubElevationContext(isElevated: true),
+            new StubProcessInspector());
+
+        var option = new RemediationOption(
+            "RESTART_WINNAT",
+            "Remediation.RestartWinnat.Title",
+            "Remediation.RestartWinnat.Description",
+            null,
+            RequiresElevation: true,
+            RequiresReboot: false,
+            RemediationRisk.Medium,
+            "Remediation.RestartWinnat.Confirm",
+            ["net stop winnat", "net start winnat"]);
+
+        var result = await executor.ExecuteAsync(option, EmptyDiagnosis(), CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("cancel", result.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static RemediationExecutor CreateExecutor(
         bool isElevated,
         IProcessInspector? processInspector = null) =>
@@ -207,5 +258,71 @@ public sealed class RemediationExecutorTests
 
         public IReadOnlyList<ProcessInfo> GetMany(IEnumerable<int> processIds) =>
             processIds.Select(Get).ToList();
+    }
+
+    private sealed class ParentAwareProcessInspector : IProcessInspector
+    {
+        private readonly int _parentPid;
+
+        public ParentAwareProcessInspector(int parentPid) => _parentPid = parentPid;
+
+        public ProcessInfo Get(int processId)
+        {
+            if (processId == Environment.ProcessId)
+            {
+                return new ProcessInfo(
+                    processId,
+                    "fupid",
+                    null,
+                    null,
+                    null,
+                    null,
+                    false,
+                    null,
+                    null,
+                    _parentPid,
+                    false,
+                    null,
+                    false,
+                    null,
+                    []);
+            }
+
+            return new ProcessInfo(
+                processId,
+                "parent",
+                null,
+                null,
+                null,
+                null,
+                false,
+                null,
+                null,
+                null,
+                false,
+                null,
+                false,
+                null,
+                []);
+        }
+
+        public IReadOnlyList<ProcessInfo> GetMany(IEnumerable<int> processIds) =>
+            processIds.Select(Get).ToList();
+    }
+
+    private sealed class UacDecliningProcessRunner : IProcessRunner
+    {
+        public Task<CommandResult> RunAsync(
+            string fileName,
+            string arguments,
+            TimeSpan timeout,
+            bool elevate,
+            CancellationToken ct)
+        {
+            if (elevate)
+                throw new OperationCanceledException("UAC prompt declined.");
+
+            return Task.FromResult(new CommandResult(0, string.Empty, string.Empty, false));
+        }
     }
 }

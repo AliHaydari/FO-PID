@@ -11,5 +11,11 @@ public static class AppDataPaths
 
     public static string FavoritesFilePath => Path.Combine(RootDirectory, "favorites.json");
 
-    public static void EnsureRootDirectory() => Directory.CreateDirectory(RootDirectory);
+    public static string LogsDirectory => Path.Combine(RootDirectory, "logs");
+
+    public static void EnsureRootDirectory()
+    {
+        Directory.CreateDirectory(RootDirectory);
+        Directory.CreateDirectory(LogsDirectory);
+    }
 }

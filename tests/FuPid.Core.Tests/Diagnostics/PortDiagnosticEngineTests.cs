@@ -209,6 +209,18 @@ public sealed class PortDiagnosticEngineTests
   }
 
   [Fact]
+  public async Task Diagnose_collection_budget_timeout_appends_error_and_completes()
+  {
+    var h = new DiagnosticTestHarness();
+    h.Exclusions.SimulateBudgetTimeout = true;
+
+    var result = await h.CreateEngine().DiagnoseAsync(Port, PortProtocol.Tcp, CancellationToken.None);
+
+    Assert.Contains(result.CollectionErrors, e => e.Contains("Excluded port ranges"));
+    Assert.Equal(PortVerdict.Free, result.Verdict);
+  }
+
+  [Fact]
   public void SystemHealthChecker_abnormal_tcp_dynamic_range_emits_warning()
   {
     var checker = new SystemHealthChecker();
@@ -221,6 +233,36 @@ public sealed class PortDiagnosticEngineTests
 
     Assert.Contains(warnings, w => w.Id == "TCP_DYNAMIC_RANGE_ABNORMAL");
     Assert.Equal("FIX_DYNAMIC_PORT_RANGE", warnings.First(w => w.Id == "TCP_DYNAMIC_RANGE_ABNORMAL").Fix?.Id);
+  }
+
+  [Fact]
+  public void SystemHealthChecker_port_inside_dynamic_range_only_for_tcp()
+  {
+    var checker = new SystemHealthChecker();
+    var diagnosis = new PortDiagnosis(
+      Port,
+      PortProtocol.Udp,
+      PortVerdict.Free,
+      DateTimeOffset.UtcNow,
+      TimeSpan.Zero,
+      true,
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      false,
+      new DynamicPortRange(PortProtocol.Tcp, false, 49152, 16384),
+      true,
+      [],
+      [],
+      []);
+
+    var warnings = checker.Check(diagnosis, [], [], isElevated: true);
+
+    Assert.DoesNotContain(warnings, w => w.Id == "PORT_INSIDE_DYNAMIC_RANGE");
   }
 
   private static ProcessInfo MakeProcess(int pid, string name) =>

@@ -47,7 +47,9 @@ public sealed class SystemHealthChecker
                     ["net stop winnat", "net start winnat"])));
         }
 
-        if (diagnosis is not null && diagnosis.IsInsideDynamicRange)
+        if (diagnosis is not null
+            && diagnosis.Protocol == PortProtocol.Tcp
+            && diagnosis.IsInsideDynamicRange)
         {
             warnings.Add(new SystemHealthWarning(
                 "PORT_INSIDE_DYNAMIC_RANGE",

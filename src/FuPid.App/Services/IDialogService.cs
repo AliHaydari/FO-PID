@@ -12,5 +12,7 @@ public interface IDialogService
 
     Task ShowMessageAsync(string title, string body, string closeLabel);
 
+    Task ShowExceptionAsync(string title, string message, string copyLabel, string closeLabel);
+
     Task<string?> PromptTextAsync(string title, string body, string defaultText, string confirmLabel, string closeLabel);
 }

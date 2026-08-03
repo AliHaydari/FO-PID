@@ -57,6 +57,22 @@ public sealed class RemediationPlannerTests
     Assert.Contains(options, o => o.Id == "DELETE_EXCLUSION");
   }
 
+  [Fact]
+  public void Plan_hard_blocked_process_does_not_offer_kill()
+  {
+    var proc = new ProcessInfo(
+      4, "System", null, null, null, null, null, null, null, null, false, null, false, null, []);
+
+    var diagnosis = MakeDiagnosis(
+      PortVerdict.OccupiedByProcess,
+      processes: [proc]);
+
+    var options = _planner.Plan(diagnosis);
+
+    Assert.DoesNotContain(options, o => o.Id == "KILL_PROCESS");
+    Assert.DoesNotContain(options, o => o.Id == "KILL_PROCESS_TREE");
+  }
+
   private static PortDiagnosis MakeDiagnosis(
     PortVerdict verdict,
     int port = 8283,

@@ -45,6 +45,34 @@ public sealed class DialogService : IDialogService
         await dialog.ShowAsync();
     }
 
+    public async Task ShowExceptionAsync(string title, string message, string copyLabel, string closeLabel)
+    {
+        var dialog = CreateDialog(title, primary: null, closeLabel);
+        var messageBlock = new TextBlock
+        {
+            Text = message,
+            TextWrapping = TextWrapping.Wrap,
+            IsTextSelectionEnabled = true,
+            FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Cascadia Mono, Consolas"),
+            MaxHeight = 320,
+        };
+
+        var copyButton = new Button
+        {
+            Content = copyLabel,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        copyButton.Click += (_, _) => CopyToClipboard(message);
+
+        dialog.Content = new StackPanel
+        {
+            Spacing = 12,
+            Children = { messageBlock, copyButton },
+        };
+
+        await dialog.ShowAsync();
+    }
+
     public async Task<string?> PromptTextAsync(
         string title,
         string body,

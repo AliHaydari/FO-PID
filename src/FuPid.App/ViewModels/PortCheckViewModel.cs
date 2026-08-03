@@ -310,7 +310,7 @@ public partial class PortCheckViewModel : ObservableObject
         if (confirm)
         {
             var targetName = option.Argument ?? string.Empty;
-            var processName = Diagnosis.Processes.FirstOrDefault()?.Name;
+            var processName = ResolveRemediationTargetProcessName(option, Diagnosis);
             var showProtected = option.Id is "KILL_PROCESS" or "KILL_PROCESS_TREE"
                 && ProtectedProcesses.IsWarned(processName);
 
@@ -332,7 +332,19 @@ public partial class PortCheckViewModel : ObservableObject
         }
 
         var before = Diagnosis.Verdict;
-        var result = await _executor.ExecuteAsync(option, Diagnosis, CancellationToken.None);
+        RemediationResult result;
+        try
+        {
+            result = await _executor.ExecuteAsync(option, Diagnosis, CancellationToken.None);
+        }
+        catch (OperationCanceledException)
+        {
+            await _dialogService.ShowMessageAsync(
+                _localizer["Dialog.Error"],
+                _localizer["Dialog.UacCancelled"],
+                _localizer["Dialog.Close"]);
+            return;
+        }
 
         if (!result.Succeeded)
         {
@@ -565,4 +577,49 @@ public partial class PortCheckViewModel : ObservableObject
 
     public string ProbeResultText(BindProbeResult probe) =>
         probe.Succeeded ? "Succeeded" : probe.SocketErrorName;
+
+    private static string? ResolveRemediationTargetProcessName(
+        RemediationOption option,
+        PortDiagnosis? diagnosis)
+    {
+        if (option.Id is not ("KILL_PROCESS" or "KILL_PROCESS_TREE"))
+            return null;
+
+        var argument = option.Argument;
+        if (!string.IsNullOrEmpty(argument))
+        {
+            var openParen = argument.IndexOf('(');
+            var closeParen = argument.IndexOf(')');
+            if (openParen >= 0 && closeParen > openParen)
+                return argument[(openParen + 1)..closeParen];
+        }
+
+        if (TryParseRemediationPid(argument, out var pid))
+        {
+            var proc = diagnosis?.Processes.FirstOrDefault(p => p.ProcessId == pid);
+            if (!string.IsNullOrEmpty(proc?.Name))
+                return proc.Name;
+        }
+
+        return null;
+    }
+
+    private static bool TryParseRemediationPid(string? argument, out int pid)
+    {
+        pid = 0;
+        if (string.IsNullOrWhiteSpace(argument))
+            return false;
+
+        const string prefix = "PID ";
+        var start = argument.IndexOf(prefix, StringComparison.OrdinalIgnoreCase);
+        if (start < 0)
+            return false;
+
+        start += prefix.Length;
+        var end = start;
+        while (end < argument.Length && char.IsDigit(argument[end]))
+            end++;
+
+        return end > start && int.TryParse(argument[start..end], out pid);
+    }
 }
