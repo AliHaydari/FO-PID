@@ -10,15 +10,15 @@
 
 ## Files to create
 
-- `src/FuPid.Core/Providers/IProcessInspector.cs` / `ProcessInspector.cs` (secret masking per §13)
-- `src/FuPid.Core/Providers/IServiceInspector.cs` / `ServiceInspector.cs`
-- `src/FuPid.Core/Remediation/ProtectedProcesses.cs`
-- Tests under `tests/FuPid.Core.Tests/`
+- `src/FoPid.Core/Providers/IProcessInspector.cs` / `ProcessInspector.cs` (secret masking per §13)
+- `src/FoPid.Core/Providers/IServiceInspector.cs` / `ServiceInspector.cs`
+- `src/FoPid.Core/Remediation/ProtectedProcesses.cs`
+- Tests under `tests/FoPid.Core.Tests/`
 
 ## Verify command
 
 ```powershell
-dotnet test tests\FuPid.Core.Tests\FuPid.Core.Tests.csproj --filter "FullyQualifiedName~Process|FullyQualifiedName~Service|FullyQualifiedName~Safety|FullyQualifiedName~Mask"
+dotnet test tests\FoPid.Core.Tests\FoPid.Core.Tests.csproj --filter "FullyQualifiedName~Process|FullyQualifiedName~Service|FullyQualifiedName~Safety|FullyQualifiedName~Mask"
 ```
 
 ## Passes when

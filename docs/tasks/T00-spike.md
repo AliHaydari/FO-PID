@@ -17,8 +17,8 @@ WinUI-on-.NET-10 spike, then create `docs/PLAN.md`, `docs/STATE.md`, and all 13 
 ## Verify command
 
 ```powershell
-dotnet build spike\FuPid.Spike\FuPid.Spike.csproj -c Debug
-# then launch FuPid.Spike.exe, wait 5 s, confirm process alive, kill
+dotnet build spike\FoPid.Spike\FoPid.Spike.csproj -c Debug
+# then launch FoPid.Spike.exe, wait 5 s, confirm process alive, kill
 ```
 
 ## Passes when

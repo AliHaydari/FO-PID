@@ -10,17 +10,17 @@ Binding-based `Localizer`, both `Strings` tables (~120 keys × 2), `JsonSettings
 
 ## Files to create
 
-- `src/FuPid.App/Localization/AppLanguage.cs`
-- `src/FuPid.App/Localization/ILocalizer.cs` / `Localizer.cs` (binding-based indexer, §11 — not `.resw`/`.resx`)
-- `src/FuPid.App/Localization/Strings.cs` (two `Dictionary<string,string>` tables: `En`, `Fa`)
-- `src/FuPid.App/Services/ISettingsStore.cs` / `JsonSettingsStore.cs`
-- `src/FuPid.App/Services/IFavoritesStore.cs` / `FavoritesStore.cs`
+- `src/FoPid.App/Localization/AppLanguage.cs`
+- `src/FoPid.App/Localization/ILocalizer.cs` / `Localizer.cs` (binding-based indexer, §11 — not `.resw`/`.resx`)
+- `src/FoPid.App/Localization/Strings.cs` (two `Dictionary<string,string>` tables: `En`, `Fa`)
+- `src/FoPid.App/Services/ISettingsStore.cs` / `JsonSettingsStore.cs`
+- `src/FoPid.App/Services/IFavoritesStore.cs` / `FavoritesStore.cs`
 - Key-parity test
 
 ## Verify command
 
 ```powershell
-dotnet test tests\FuPid.Core.Tests\FuPid.Core.Tests.csproj --filter "FullyQualifiedName~Strings|FullyQualifiedName~Settings"
+dotnet test tests\FoPid.Core.Tests\FoPid.Core.Tests.csproj --filter "FullyQualifiedName~Strings|FullyQualifiedName~Settings"
 # then toggle language in running app
 ```
 

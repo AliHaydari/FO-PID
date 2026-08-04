@@ -1,0 +1,169 @@
+<Page
+    x:Class="FoPid.App.Views.AllPortsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:viewmodels="using:FoPid.App.ViewModels">
+    <Page.Resources>
+        <Style x:Key="MonoText" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas" />
+            <Setter Property="FlowDirection" Value="LeftToRight" />
+        </Style>
+        <Style x:Key="HeaderButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="4,2" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+        </Style>
+    </Page.Resources>
+
+    <Grid
+        Padding="24"
+        RowSpacing="12"
+        FlowDirection="{x:Bind ViewModel.FlowDirection, Mode=OneWay}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <TextBlock
+            Grid.Row="0"
+            Text="{x:Bind ViewModel.Title, Mode=OneWay}"
+            Style="{StaticResource TitleTextBlockStyle}" />
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="12">
+            <TextBox
+                Width="280"
+                PlaceholderText="{x:Bind ViewModel.SearchPlaceholder, Mode=OneWay}"
+                Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            <ComboBox
+                Width="120"
+                Header="{x:Bind ViewModel.ProtocolFilterLabel, Mode=OneWay}"
+                SelectedIndex="{x:Bind ViewModel.ProtocolFilterIndex, Mode=TwoWay}">
+                <ComboBoxItem Content="{x:Bind ViewModel.FilterAllLabel, Mode=OneWay}" />
+                <ComboBoxItem Content="{x:Bind ViewModel.TcpLabel, Mode=OneWay}" />
+                <ComboBoxItem Content="{x:Bind ViewModel.UdpLabel, Mode=OneWay}" />
+            </ComboBox>
+            <ToggleSwitch
+                Header="{x:Bind ViewModel.ListeningOnlyLabel, Mode=OneWay}"
+                IsOn="{x:Bind ViewModel.ListeningOnly, Mode=TwoWay}" />
+            <Button
+                VerticalAlignment="Bottom"
+                Content="{x:Bind ViewModel.RefreshLabel, Mode=OneWay}"
+                Command="{x:Bind ViewModel.RefreshCommand}" />
+        </StackPanel>
+
+        <Grid
+            Grid.Row="2"
+            Padding="8,4"
+            ColumnSpacing="8"
+            Background="{ThemeResource LayerFillColorDefaultBrush}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="70" />
+                <ColumnDefinition Width="70" />
+                <ColumnDefinition Width="140" />
+                <ColumnDefinition Width="100" />
+                <ColumnDefinition Width="160" />
+                <ColumnDefinition Width="70" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Button
+                Grid.Column="0"
+                Style="{StaticResource HeaderButton}"
+                Content="{x:Bind ViewModel.ColPort, Mode=OneWay}"
+                Command="{x:Bind ViewModel.SortByCommand}"
+                CommandParameter="Port" />
+            <Button
+                Grid.Column="1"
+                Style="{StaticResource HeaderButton}"
+                Content="{x:Bind ViewModel.ColProtocol, Mode=OneWay}"
+                Command="{x:Bind ViewModel.SortByCommand}"
+                CommandParameter="Protocol" />
+            <Button
+                Grid.Column="2"
+                Style="{StaticResource HeaderButton}"
+                Content="{x:Bind ViewModel.ColAddress, Mode=OneWay}"
+                Command="{x:Bind ViewModel.SortByCommand}"
+                CommandParameter="Address" />
+            <Button
+                Grid.Column="3"
+                Style="{StaticResource HeaderButton}"
+                Content="{x:Bind ViewModel.ColState, Mode=OneWay}"
+                Command="{x:Bind ViewModel.SortByCommand}"
+                CommandParameter="State" />
+            <Button
+                Grid.Column="4"
+                Style="{StaticResource HeaderButton}"
+                Content="{x:Bind ViewModel.ColProcess, Mode=OneWay}"
+                Command="{x:Bind ViewModel.SortByCommand}"
+                CommandParameter="Process" />
+            <Button
+                Grid.Column="5"
+                Style="{StaticResource HeaderButton}"
+                Content="{x:Bind ViewModel.ColPid, Mode=OneWay}"
+                Command="{x:Bind ViewModel.SortByCommand}"
+                CommandParameter="Pid" />
+            <Button
+                Grid.Column="6"
+                Style="{StaticResource HeaderButton}"
+                Content="{x:Bind ViewModel.ColServices, Mode=OneWay}"
+                Command="{x:Bind ViewModel.SortByCommand}"
+                CommandParameter="Services" />
+        </Grid>
+
+        <ListView
+            x:Name="PortsList"
+            Grid.Row="3"
+            DataContext="{x:Bind ViewModel, Mode=OneWay}"
+            ItemsSource="{x:Bind ViewModel.FilteredRows, Mode=OneWay}"
+            SelectionMode="None"
+            IsItemClickEnabled="True"
+            DoubleTapped="PortsList_DoubleTapped">
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="viewmodels:AllPortsRowViewModel">
+                    <Grid Padding="8,6" ColumnSpacing="8" RightTapped="Row_RightTapped">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="70" />
+                            <ColumnDefinition Width="70" />
+                            <ColumnDefinition Width="140" />
+                            <ColumnDefinition Width="100" />
+                            <ColumnDefinition Width="160" />
+                            <ColumnDefinition Width="70" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock
+                            Grid.Column="0"
+                            Style="{StaticResource MonoText}"
+                            Text="{x:Bind Port}" />
+                        <TextBlock
+                            Grid.Column="1"
+                            Style="{StaticResource MonoText}"
+                            Text="{x:Bind ProtocolText}" />
+                        <TextBlock
+                            Grid.Column="2"
+                            Style="{StaticResource MonoText}"
+                            Text="{x:Bind Address}" />
+                        <TextBlock
+                            Grid.Column="3"
+                            Style="{StaticResource MonoText}"
+                            Text="{x:Bind StateText}" />
+                        <TextBlock
+                            Grid.Column="4"
+                            Text="{x:Bind ProcessName}"
+                            TextTrimming="CharacterEllipsis" />
+                        <TextBlock
+                            Grid.Column="5"
+                            Style="{StaticResource MonoText}"
+                            Text="{x:Bind Pid}" />
+                        <TextBlock
+                            Grid.Column="6"
+                            Text="{x:Bind ServicesText}"
+                            TextTrimming="CharacterEllipsis" />
+                    </Grid>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+    </Grid>
+</Page>

@@ -1,0 +1,209 @@
+using FoPid.Core.Model;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Windows.ApplicationModel.DataTransfer;
+
+namespace FoPid.App.Services;
+
+public sealed class DialogService : IDialogService
+{
+    private XamlRoot? _xamlRoot;
+
+    public void SetXamlRoot(XamlRoot xamlRoot) => _xamlRoot = xamlRoot;
+
+    public async Task<bool> ShowConfirmationAsync(
+        string title,
+        string body,
+        string confirmLabel,
+        string closeLabel)
+    {
+        var dialog = CreateDialog(title, confirmLabel, closeLabel);
+        dialog.Content = new TextBlock { Text = body, TextWrapping = TextWrapping.WrapWholeWords };
+        return await dialog.ShowAsync() == ContentDialogResult.Primary;
+    }
+
+    public async Task<bool> ShowRemediationAsync(RemediationDialogRequest request)
+    {
+        var dialog = CreateDialog(request.Title, request.ConfirmLabel, request.CloseLabel);
+        dialog.Content = BuildRemediationContent(request);
+
+        if (request.Option.Risk == RemediationRisk.High)
+        {
+            dialog.DefaultButton = ContentDialogButton.Close;
+            dialog.IsPrimaryButtonEnabled = false;
+            _ = EnablePrimaryAfterDelayAsync(dialog);
+        }
+
+        return await dialog.ShowAsync() == ContentDialogResult.Primary;
+    }
+
+    public async Task ShowMessageAsync(string title, string body, string closeLabel)
+    {
+        var dialog = CreateDialog(title, primary: null, closeLabel);
+        dialog.Content = new TextBlock { Text = body, TextWrapping = TextWrapping.WrapWholeWords };
+        await dialog.ShowAsync();
+    }
+
+    public async Task ShowExceptionAsync(string title, string message, string copyLabel, string closeLabel)
+    {
+        var dialog = CreateDialog(title, primary: null, closeLabel);
+        var messageBlock = new TextBlock
+        {
+            Text = message,
+            TextWrapping = TextWrapping.Wrap,
+            IsTextSelectionEnabled = true,
+            FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Cascadia Mono, Consolas"),
+            MaxHeight = 320,
+        };
+
+        var copyButton = new Button
+        {
+            Content = copyLabel,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        copyButton.Click += (_, _) => CopyToClipboard(message);
+
+        dialog.Content = new StackPanel
+        {
+            Spacing = 12,
+            Children = { messageBlock, copyButton },
+        };
+
+        await dialog.ShowAsync();
+    }
+
+    public async Task<string?> PromptTextAsync(
+        string title,
+        string body,
+        string defaultText,
+        string confirmLabel,
+        string closeLabel)
+    {
+        var dialog = CreateDialog(title, confirmLabel, closeLabel);
+        var textBox = new TextBox
+        {
+            Text = defaultText,
+            PlaceholderText = defaultText,
+            SelectionStart = 0,
+            SelectionLength = defaultText.Length,
+        };
+
+        dialog.Content = new StackPanel
+        {
+            Spacing = 12,
+            Children =
+            {
+                new TextBlock { Text = body, TextWrapping = TextWrapping.WrapWholeWords },
+                textBox,
+            },
+        };
+
+        var result = await dialog.ShowAsync();
+        return result == ContentDialogResult.Primary ? textBox.Text.Trim() : null;
+    }
+
+    private ContentDialog CreateDialog(string title, string? primary, string close)
+    {
+        var dialog = new ContentDialog
+        {
+            Title = title,
+            PrimaryButtonText = primary,
+            CloseButtonText = close,
+            XamlRoot = RequireXamlRoot(),
+        };
+
+        if (primary is null)
+            dialog.PrimaryButtonText = null;
+
+        return dialog;
+    }
+
+    private UIElement BuildRemediationContent(RemediationDialogRequest request)
+    {
+        var root = new StackPanel { Spacing = 12 };
+
+        root.Children.Add(new TextBlock
+        {
+            Text = request.Body,
+            TextWrapping = TextWrapping.WrapWholeWords,
+        });
+
+        if (request.ShowProtectedWarning && !string.IsNullOrEmpty(request.ProtectedWarningText))
+        {
+            root.Children.Add(new TextBlock
+            {
+                Text = request.ProtectedWarningText,
+                Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Red),
+                TextWrapping = TextWrapping.WrapWholeWords,
+            });
+        }
+
+        if (!string.IsNullOrEmpty(request.HighRiskText))
+        {
+            root.Children.Add(new TextBlock
+            {
+                Text = request.HighRiskText,
+                Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.OrangeRed),
+                TextWrapping = TextWrapping.WrapWholeWords,
+            });
+        }
+
+        if (request.Option.EquivalentCommands.Count > 0)
+        {
+            var commandsText = string.Join(Environment.NewLine, request.Option.EquivalentCommands);
+            var commandsBlock = new TextBlock
+            {
+                Text = commandsText,
+                FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Cascadia Mono, Consolas"),
+                FlowDirection = FlowDirection.LeftToRight,
+                IsTextSelectionEnabled = true,
+                TextWrapping = TextWrapping.Wrap,
+            };
+
+            var expander = new Expander
+            {
+                Header = request.CommandsHeader,
+                Content = new StackPanel
+                {
+                    Spacing = 8,
+                    Children =
+                    {
+                        commandsBlock,
+                        new Button
+                        {
+                            Content = request.CopyLabel,
+                            HorizontalAlignment = HorizontalAlignment.Left,
+                        },
+                    },
+                },
+            };
+
+            if (expander.Content is StackPanel panel && panel.Children[1] is Button copyButton)
+            {
+                copyButton.Click += (_, _) => CopyToClipboard(commandsText);
+            }
+
+            root.Children.Add(expander);
+        }
+
+        return root;
+    }
+
+    private static void CopyToClipboard(string text)
+    {
+        var package = new DataPackage();
+        package.SetText(text);
+        Clipboard.SetContent(package);
+    }
+
+    private async Task EnablePrimaryAfterDelayAsync(ContentDialog dialog)
+    {
+        await Task.Delay(1000);
+        var dispatcher = dialog.DispatcherQueue ?? DispatcherQueue.GetForCurrentThread();
+        dispatcher?.TryEnqueue(() => dialog.IsPrimaryButtonEnabled = true);
+    }
+
+    private XamlRoot RequireXamlRoot() =>
+        _xamlRoot ?? throw new InvalidOperationException("DialogService.XamlRoot has not been set.");
+}

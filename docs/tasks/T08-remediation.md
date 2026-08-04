@@ -10,14 +10,14 @@
 
 ## Files to create
 
-- `src/FuPid.Core/Remediation/RemediationExecutor.cs`
-- `src/FuPid.Core/Reporting/PlainTextReportWriter.cs`
+- `src/FoPid.Core/Remediation/RemediationExecutor.cs`
+- `src/FoPid.Core/Reporting/PlainTextReportWriter.cs`
 - Guard tests + manual kill test instructions
 
 ## Verify command
 
 ```powershell
-dotnet test tests\FuPid.Core.Tests\FuPid.Core.Tests.csproj --filter "FullyQualifiedName~Remediation|FullyQualifiedName~Report"
+dotnet test tests\FoPid.Core.Tests\FoPid.Core.Tests.csproj --filter "FullyQualifiedName~Remediation|FullyQualifiedName~Report"
 # then manual notepad.exe kill test
 ```
 

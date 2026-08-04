@@ -10,15 +10,15 @@
 
 ## Files to create
 
-- `src/FuPid.Core/Diagnostics/PortDiagnosticEngine.cs`
-- `src/FuPid.Core/Diagnostics/RemediationPlanner.cs`
-- `src/FuPid.Core/Diagnostics/SystemHealthChecker.cs`
+- `src/FoPid.Core/Diagnostics/PortDiagnosticEngine.cs`
+- `src/FoPid.Core/Diagnostics/RemediationPlanner.cs`
+- `src/FoPid.Core/Diagnostics/SystemHealthChecker.cs`
 - Decision-table tests with fakes
 
 ## Verify command
 
 ```powershell
-dotnet test tests\FuPid.Core.Tests\FuPid.Core.Tests.csproj --filter "FullyQualifiedName~Diagnostics"
+dotnet test tests\FoPid.Core.Tests\FoPid.Core.Tests.csproj --filter "FullyQualifiedName~Diagnostics"
 ```
 
 ## Passes when

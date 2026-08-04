@@ -1,4 +1,4 @@
-# FU-PID — Windows Port Occupancy Diagnostic & Remediation Tool
+# FO-PID — Windows Port Occupancy Diagnostic & Remediation Tool
 
 > **Implementation plan for an autonomous coding agent (Grok 4.5 / Composer 2.5).**
 > Everything needed to build this without asking questions is in this document.
@@ -130,7 +130,7 @@ Request queue name: Request queue is unnamed.
 
 ### 1.4 Intended outcome
 
-A WinUI 3 desktop app named **FU-PID** where the user types a port number and, in under a second, gets:
+A WinUI 3 desktop app named **FO-PID** where the user types a port number and, in under a second, gets:
 
 1. A definitive **verdict** (Free / Occupied by process / Blocked by reservation / Privileged / Unknown).
 2. **Complete evidence** — every data source consulted, including the seven that `netstat` cannot see.
@@ -163,8 +163,8 @@ A WinUI 3 desktop app named **FU-PID** where the user types a port number and, i
 
 | Item | Exact value |
 |---|---|
-| TFM — `FuPid.Core`, `FuPid.Core.Tests` | `net10.0-windows` |
-| TFM — `FuPid.App` | `net10.0-windows10.0.19041.0` |
+| TFM — `FoPid.Core`, `FoPid.Core.Tests` | `net10.0-windows` |
+| TFM — `FoPid.App` | `net10.0-windows10.0.19041.0` |
 | `TargetPlatformMinVersion` | `10.0.17763.0` |
 | `Microsoft.WindowsAppSDK` | `1.8.260710003` |
 | `Microsoft.Windows.SDK.BuildTools` | `10.0.26100.8249` |
@@ -192,14 +192,14 @@ Because WinUI-on-.NET-10 is the one thing that cannot be proven without compilin
 ## 4. Solution layout
 
 ```
-e:\Workspaces\Xperimental\FU-PID\
-├─ FU-PID.sln
+e:\Workspaces\Xperimental\FO-PID\
+├─ FO-PID.sln
 ├─ .gitignore                             (standard VisualStudio template)
 ├─ Directory.Build.props                  (Nullable=enable, LangVersion=latest, ImplicitUsings=enable)
 ├─ README.md
 ├─ src\
-│  ├─ FuPid.Core\                         net10.0-windows  — ZERO UI dependencies
-│  │  ├─ FuPid.Core.csproj
+│  ├─ FoPid.Core\                         net10.0-windows  — ZERO UI dependencies
+│  │  ├─ FoPid.Core.csproj
 │  │  ├─ Model\
 │  │  │  ├─ PortVerdict.cs                enum
 │  │  │  ├─ PortProtocol.cs               enum (Tcp, Udp)
@@ -251,9 +251,9 @@ e:\Workspaces\Xperimental\FU-PID\
 │  │  │  └─ IElevationContext.cs / ElevationContext.cs
 │  │  ├─ Reporting\
 │  │  │  └─ PlainTextReportWriter.cs       "Copy full report" output
-│  │  └─ CoreServiceRegistration.cs        AddFuPidCore(this IServiceCollection)
-│  └─ FuPid.App\                           net10.0-windows10.0.19041.0 — WinUI 3
-│     ├─ FuPid.App.csproj
+│  │  └─ CoreServiceRegistration.cs        AddFoPidCore(this IServiceCollection)
+│  └─ FoPid.App\                           net10.0-windows10.0.19041.0 — WinUI 3
+│     ├─ FoPid.App.csproj
 │     ├─ app.manifest
 │     ├─ App.xaml / App.xaml.cs
 │     ├─ MainWindow.xaml / MainWindow.xaml.cs
@@ -285,8 +285,8 @@ e:\Workspaces\Xperimental\FU-PID\
 │        ├─ BoolToVisibilityConverter.cs
 │        └─ NullOrEmptyToVisibilityConverter.cs
 └─ tests\
-   └─ FuPid.Core.Tests\                    net10.0-windows
-      ├─ FuPid.Core.Tests.csproj
+   └─ FoPid.Core.Tests\                    net10.0-windows
+      ├─ FoPid.Core.Tests.csproj
       ├─ Fixtures\RawOutput.cs             Fixtures A–F from §1.3 as const strings
       ├─ Parsing\   (one test class per parser)
       ├─ Native\PortDecodeTests.cs
@@ -298,7 +298,7 @@ e:\Workspaces\Xperimental\FU-PID\
 
 **Architectural rules the agent must not break:**
 
-1. `FuPid.Core` must never reference `Microsoft.WindowsAppSDK`, `Microsoft.UI.*`, or any XAML type.
+1. `FoPid.Core` must never reference `Microsoft.WindowsAppSDK`, `Microsoft.UI.*`, or any XAML type.
 2. Everything in `Parsing/` is `internal static` pure functions taking a `string` and returning models. No `Process.Start`, no registry, no sockets. This is what makes the tests fast and deterministic.
 3. `Providers/` does the I/O and immediately delegates to `Parsing/`.
 
@@ -306,7 +306,7 @@ e:\Workspaces\Xperimental\FU-PID\
 
 ## 5. Domain model
 
-Write these as C# `record` types in `FuPid.Core/Model/`. Signatures are prescriptive.
+Write these as C# `record` types in `FoPid.Core/Model/`. Signatures are prescriptive.
 
 ```csharp
 public enum PortProtocol { Tcp, Udp }
@@ -811,7 +811,7 @@ public static class ProtectedProcesses
 
 Additional rules the executor must enforce:
 
-- Never kill FU-PID itself (`Environment.ProcessId`) or its parent.
+- Never kill FO-PID itself (`Environment.ProcessId`) or its parent.
 - If the PID hosts one or more services, **prefer stopping the service over killing the process.** `RemediationPlanner` emits `STOP_SERVICE` as the primary option and `KILL_PROCESS` as a secondary one flagged `RemediationRisk.High`.
 - If `ProcessInfo.IsElevated == true` and the app is not elevated, refuse the kill and offer `RELAUNCH_ELEVATED` instead.
 
@@ -832,7 +832,7 @@ Each row becomes a `RemediationOption`; `RemediationExecutor` implements each `I
 | `FIX_DYNAMIC_PORT_RANGE` | Restore the Windows-default ephemeral range | `netsh int ipv4 set dynamicport tcp start=49152 num=16384` plus the ipv6 equivalent | Yes | **Yes** | Medium |
 | `DELETE_URLACL` | Remove an HTTP.SYS URL reservation | `netsh http delete urlacl url={url}` | Yes | No | Medium |
 | `DELETE_PORTPROXY` | Remove a portproxy forwarding rule | `netsh interface portproxy delete v4tov4 listenport={p} listenaddress={addr}` | Yes | No | Low |
-| `RELAUNCH_ELEVATED` | Restart FU-PID as Administrator | `IElevationContext.TryRelaunchElevated` | — | No | Low |
+| `RELAUNCH_ELEVATED` | Restart FO-PID as Administrator | `IElevationContext.TryRelaunchElevated` | — | No | Low |
 | `COPY_COMMANDS` | Copy the equivalent commands to the clipboard | UI-only | No | No | Low |
 
 **`DELETE_EXCLUSION` gating:** only offer it when `ExcludedPortRange.IsAdministered == true`. `netsh delete excludedportrange` **fails** on auto-generated Hyper-V ranges; for those the correct option is `RESTART_WINNAT`. The app must explain this in the description rather than let the user run a command that will fail.
@@ -961,8 +961,8 @@ Roughly 120 keys. Write them all in both languages. **No `TODO` placeholders.**
 Unpackaged apps have no `ApplicationData.Current.LocalSettings`. Use JSON on disk:
 
 ```
-%LOCALAPPDATA%\FU-PID\settings.json
-%LOCALAPPDATA%\FU-PID\favorites.json
+%LOCALAPPDATA%\FO-PID\settings.json
+%LOCALAPPDATA%\FO-PID\favorites.json
 ```
 
 `JsonSettingsStore` uses `System.Text.Json` with a source-generated `JsonSerializerContext`. Write atomically: write to `.tmp`, then `File.Move(tmp, target, overwrite: true)`. Any read failure → fall back to defaults and delete the corrupt file. **Never crash on startup because of settings.**
@@ -984,7 +984,7 @@ Unpackaged apps have no `ApplicationData.Current.LocalSettings`. Use JSON on dis
 
 - **No unhandled exception may close the app.** Hook `App.UnhandledException` and `TaskScheduler.UnobservedTaskException`; show a `ContentDialog` with the message and a copy button.
 - Every provider failure degrades into a `PortDiagnosis.CollectionErrors` entry rendered in the "Diagnostic details" expander — never a crash, never a silent swallow.
-- Log to `%LOCALAPPDATA%\FU-PID\logs\fupid-yyyyMMdd.log` with a small append-only logger (no external logging package). Log every external command with its arguments and exit code, every remediation attempt with its outcome, and every exception with its stack trace. Retain 7 days.
+- Log to `%LOCALAPPDATA%\FO-PID\logs\fopid-yyyyMMdd.log` with a small append-only logger (no external logging package). Log every external command with its arguments and exit code, every remediation attempt with its outcome, and every exception with its stack trace. Retain 7 days.
 - **Secret masking is mandatory.** `Win32_Process.CommandLine` routinely contains connection strings, tokens, and passwords. Before a command line is displayed, copied, or logged, replace matches of
 
   ```
@@ -1000,25 +1000,25 @@ Unpackaged apps have no `ApplicationData.Current.LocalSettings`. Use JSON on dis
 ### 14.1 Commands
 
 ```powershell
-cd e:\Workspaces\Xperimental\FU-PID
+cd e:\Workspaces\Xperimental\FO-PID
 
-dotnet restore FU-PID.sln
-dotnet build FU-PID.sln -c Debug
+dotnet restore FO-PID.sln
+dotnet build FO-PID.sln -c Debug
 
 # unit tests — must be green before any UI work
-dotnet test tests\FuPid.Core.Tests\FuPid.Core.Tests.csproj --filter "Category!=Integration"
+dotnet test tests\FoPid.Core.Tests\FoPid.Core.Tests.csproj --filter "Category!=Integration"
 
 # integration tests against the live machine
-dotnet test tests\FuPid.Core.Tests\FuPid.Core.Tests.csproj --filter "Category=Integration"
+dotnet test tests\FoPid.Core.Tests\FoPid.Core.Tests.csproj --filter "Category=Integration"
 
 # run the app
-dotnet run --project src\FuPid.App\FuPid.App.csproj
+dotnet run --project src\FoPid.App\FoPid.App.csproj
 
 # portable output
-dotnet publish src\FuPid.App\FuPid.App.csproj -c Release -r win-x64 --self-contained false -o publish\win-x64
+dotnet publish src\FoPid.App\FoPid.App.csproj -c Release -r win-x64 --self-contained false -o publish\win-x64
 ```
 
-### 14.2 `FuPid.App.csproj` — use this exactly
+### 14.2 `FoPid.App.csproj` — use this exactly
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
@@ -1026,8 +1026,8 @@ dotnet publish src\FuPid.App\FuPid.App.csproj -c Release -r win-x64 --self-conta
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
-    <RootNamespace>FuPid.App</RootNamespace>
-    <AssemblyName>FuPid</AssemblyName>
+    <RootNamespace>FoPid.App</RootNamespace>
+    <AssemblyName>FoPid</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Platforms>x64;ARM64</Platforms>
     <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
@@ -1046,7 +1046,7 @@ dotnet publish src\FuPid.App\FuPid.App.csproj -c Release -r win-x64 --self-conta
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.10" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\FuPid.Core\FuPid.Core.csproj" />
+    <ProjectReference Include="..\FoPid.Core\FoPid.Core.csproj" />
   </ItemGroup>
 </Project>
 ```
@@ -1058,7 +1058,7 @@ The app starts unelevated and elevates on demand. Forcing admin at launch means 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
-  <assemblyIdentity version="1.0.0.0" name="FuPid.app"/>
+  <assemblyIdentity version="1.0.0.0" name="FoPid.app"/>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">
     <security>
       <requestedPrivileges xmlns="urn:schemas-microsoft-com:asm.v3">
@@ -1116,7 +1116,7 @@ The machine's live port state changes over time, so the criteria compare the app
 
 ### 14.6 Unit test requirements
 
-Parser tests use the **frozen fixtures from §1.3**, embedded as `const string` in `tests/FuPid.Core.Tests/Fixtures/RawOutput.cs`. These never go stale because they are string literals, not live queries.
+Parser tests use the **frozen fixtures from §1.3**, embedded as `const string` in `tests/FoPid.Core.Tests/Fixtures/RawOutput.cs`. These never go stale because they are string literals, not live queries.
 
 Required assertions:
 
@@ -1156,7 +1156,7 @@ Integration tests (`Category=Integration`) assert only stable invariants: the ex
 | 12 | `dotnet run` on a WinUI project can launch before the XAML compiler finishes on a clean tree | Always `dotnet build` once before the first `dotnet run` |
 | 13 | `net stop winnat` drops Docker/WSL NAT connections | State this explicitly in the confirmation dialog |
 | 14 | Referencing 9.0.x `System.Management` / `Microsoft.Extensions.*` from a `net10.0` target | Pin the **10.0.x** line as specified in §3 |
-| 15 | `Environment.ProcessPath` can be null in some hosting scenarios | Fall back to `Process.GetCurrentProcess().MainModule?.FileName`, then `Path.Combine(AppContext.BaseDirectory, "FuPid.exe")` |
+| 15 | `Environment.ProcessPath` can be null in some hosting scenarios | Fall back to `Process.GetCurrentProcess().MainModule?.FileName`, then `Path.Combine(AppContext.BaseDirectory, "FoPid.exe")` |
 | 16 | The exclusion table is a **live snapshot** — it changes when WinNAT restarts, Docker starts, or WSL boots | Never cache it across diagnoses; re-read on every check |
 
 ---
@@ -1170,7 +1170,7 @@ Each phase below maps to exactly one work order in §17. **§17 is the execution
 | Phase | Deliverable | Done when |
 |---|---|---|
 | **0 — SPIKE (do this first)** | A throwaway WinUI 3 app: `net10.0-windows10.0.19041.0`, `WindowsPackageType=None`, `Microsoft.WindowsAppSDK 1.8.260710003`, one `Window` with a `TextBlock` and `MicaBackdrop`. Walk the §14.4 fallback ladder if it fails. | `dotnet build` **and** `dotnet run` both succeed and a window appears. **Record the working configuration; every later phase uses exactly that csproj shape.** Delete the spike afterwards. |
-| **1** | Solution, three projects, `Directory.Build.props`, `.gitignore`, all NuGet references at the pinned versions | `dotnet build FU-PID.sln` succeeds |
+| **1** | Solution, three projects, `Directory.Build.props`, `.gitignore`, all NuGet references at the pinned versions | `dotnet build FO-PID.sln` succeeds |
 | **2** | All `Model/` records and enums | Builds |
 | **3** | `Platform/` — `ProcessRunner`, `NetshRunner`, `ElevationContext` | An integration test runs `netsh int ipv4 show dynamicport tcp` and captures non-empty output |
 | **4** | All `Parsing/` pure parsers + `Fixtures/RawOutput.cs` + every parser test from §14.6 | All parser tests green |
@@ -1192,7 +1192,7 @@ This section exists because an implementing agent cannot reliably judge for itse
 ### 17.1 Layout
 
 ```
-e:\Workspaces\Xperimental\FU-PID\
+e:\Workspaces\Xperimental\FO-PID\
 ├─ docs\
 │  ├─ PLAN.md          <-- a verbatim copy of this document (the spec; read sections on demand)
 │  ├─ STATE.md         <-- the progress ledger; the ONLY file that records what is done
@@ -1217,7 +1217,7 @@ Task files are **pointers into the spec, never copies of it.** Each is roughly 2
 Create this in T00 with all 13 rows at `PENDING`.
 
 ```markdown
-# FU-PID — Implementation State
+# FO-PID — Implementation State
 
 Plan: docs/PLAN.md   |   Tasks: docs/tasks/
 
@@ -1244,8 +1244,8 @@ Statuses: `PENDING` → `IN_PROGRESS` → `DONE` | `BLOCKED`. Nothing else.
 | ID | Goal | Spec sections to read | Verify command | Passes when |
 |----|------|----------------------|----------------|-------------|
 | **T00** | WinUI-on-.NET-10 spike, then create `docs/PLAN.md`, `docs/STATE.md`, and all 13 `docs/tasks/*.md` | §2, §3, §14.2, §14.3, §14.4, §17 | `dotnet build` on the spike, then launch it, wait 5 s, confirm the process is still alive, then kill it | Build exit code 0 **and** the process survived 5 s. Record which fallback rung of §14.4 was needed. |
-| **T01** | Solution + 3 projects + `Directory.Build.props` + `.gitignore`, all packages at pinned versions | §3, §4, §14.2 | `dotnet build FU-PID.sln -c Debug` | Exit 0, zero errors, and the build log names all three projects |
-| **T02** | Every `Model/` record and enum | §5 | `dotnet build FU-PID.sln -c Debug` | Exit 0 |
+| **T01** | Solution + 3 projects + `Directory.Build.props` + `.gitignore`, all packages at pinned versions | §3, §4, §14.2 | `dotnet build FO-PID.sln -c Debug` | Exit 0, zero errors, and the build log names all three projects |
+| **T02** | Every `Model/` record and enum | §5 | `dotnet build FO-PID.sln -c Debug` | Exit 0 |
 | **T03** | `Platform/` — `ProcessRunner`, `NetshRunner`, `ElevationContext` | §7.11, §7.12 | `dotnet test ... --filter "FullyQualifiedName~Platform"` | ≥ 3 tests, all pass; one of them captures non-empty output from `netsh int ipv4 show dynamicport tcp` |
 | **T04** | All 5 pure parsers + `Fixtures/RawOutput.cs` (Fixtures A–F verbatim from §1.3) + all parser tests | §1.3, §7.5–§7.10, §14.6 | `dotnet test ... --filter "FullyQualifiedName~Parsing"` | ≥ 20 tests, all pass. Must include the 22-range assertion, the empty-portproxy assertion, and the localized-header assertion |
 | **T05** | `Native/` P/Invoke + `SocketTableProvider` + `SocketProbe` | §7.1, §7.2, §14.6 | `dotnet test ... --filter "FullyQualifiedName~Native\|FullyQualifiedName~Socket"` | All pass, including the `DecodePort` round-trip table **and** the assertion that a naive no-byte-swap implementation would fail |
@@ -1255,9 +1255,9 @@ Statuses: `PENDING` → `IN_PROGRESS` → `DONE` | `BLOCKED`. Nothing else.
 | **T09** | WinUI shell: `App`, `MainWindow`, DI, `NavigationView`, 4 empty pages, Mica, elevation badge | §10.1, §14.2, §14.3 | `dotnet build` then launch and navigate to all four pages | Build exit 0; paste the observed badge text (`Administrator` or `Standard user…`) and confirm all four pages rendered |
 | **T10** | `Localizer`, both `Strings` tables (~120 keys × 2), `JsonSettingsStore`, `FavoritesStore` | §11, §12, §14.6 | `dotnet test ... --filter "FullyQualifiedName~Strings\|FullyQualifiedName~Settings"` then toggle the language in the running app | Key-parity test passes; paste the key count; confirm the shell flipped to RTL Persian and back, and that settings survived a restart |
 | **T11** | `PortCheckPage` complete — input, favorites, verdict card, all 7 evidence expanders, all action buttons, dialogs, copy-report | §6, §9, §10.2, §10.6, §14.5 | Run the app and execute acceptance criteria **1–11 and 15** from §14.5 | Each criterion recorded individually with the observed verdict text and the raw command output it was compared against |
-| **T12** | `AllPortsPage`, `RangeScanPage`, `SettingsPage`, `README.md` | §10.3, §10.4, §10.5, §14.5 | Acceptance criteria **12–14** from §14.5, plus `dotnet build FU-PID.sln -c Release` | All three criteria recorded; Release build exit 0 |
+| **T12** | `AllPortsPage`, `RangeScanPage`, `SettingsPage`, `README.md` | §10.3, §10.4, §10.5, §14.5 | Acceptance criteria **12–14** from §14.5, plus `dotnet build FO-PID.sln -c Release` | All three criteria recorded; Release build exit 0 |
 
-Substitute the real test project path for `...`: `tests\FuPid.Core.Tests\FuPid.Core.Tests.csproj`.
+Substitute the real test project path for `...`: `tests\FoPid.Core.Tests\FoPid.Core.Tests.csproj`.
 
 ### 17.5 Stop rules
 

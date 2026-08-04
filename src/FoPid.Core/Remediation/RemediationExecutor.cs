@@ -1,0 +1,402 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.ServiceProcess;
+using System.Text.RegularExpressions;
+using FoPid.Core.Diagnostics;
+using FoPid.Core.Model;
+using FoPid.Core.Platform;
+using FoPid.Core.Providers;
+
+namespace FoPid.Core.Remediation;
+
+public sealed class RemediationExecutor : IRemediationExecutor
+{
+    private static readonly TimeSpan CommandTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan NetshTimeout = TimeSpan.FromSeconds(15);
+    private static readonly Regex PidArgumentPattern = new(@"PID\s+(\d+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex ScStopPattern = new(@"^sc\s+stop\s+(\S+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    private readonly IProcessRunner _processRunner;
+    private readonly INetshRunner _netshRunner;
+    private readonly IElevationContext _elevation;
+    private readonly IProcessInspector _processInspector;
+
+    public RemediationExecutor(
+        IProcessRunner processRunner,
+        INetshRunner netshRunner,
+        IElevationContext elevation,
+        IProcessInspector processInspector)
+    {
+        _processRunner = processRunner;
+        _netshRunner = netshRunner;
+        _elevation = elevation;
+        _processInspector = processInspector;
+    }
+
+    public Task<RemediationResult> ExecuteAsync(
+        RemediationOption option,
+        PortDiagnosis diagnosis,
+        CancellationToken ct) =>
+        ExecuteCoreAsync(option, diagnosis, ct);
+
+    private async Task<RemediationResult> ExecuteCoreAsync(
+        RemediationOption option,
+        PortDiagnosis diagnosis,
+        CancellationToken ct)
+    {
+        try
+        {
+            return option.Id switch
+            {
+                "KILL_PROCESS" => await KillProcessAsync(option, entireTree: false, ct),
+                "KILL_PROCESS_TREE" => await KillProcessAsync(option, entireTree: true, ct),
+                "STOP_SERVICE" => await StopServiceAsync(option, ct),
+                "RESTART_WINNAT" => await RunEquivalentCommandsAsync(option, ct),
+                "DELETE_EXCLUSION" => await DeleteExclusionAsync(option, diagnosis, ct),
+                "RESERVE_PORT_PERSISTENT" => await RunEquivalentCommandsAsync(option, ct),
+                "FIX_DYNAMIC_PORT_RANGE" => await RunEquivalentCommandsAsync(option, ct),
+                "DELETE_URLACL" => await DeleteUrlAclAsync(option, ct),
+                "DELETE_PORTPROXY" => await DeletePortProxyAsync(option, ct),
+                "RELAUNCH_ELEVATED" => await RelaunchElevatedAsync(),
+                "COPY_COMMANDS" => throw new NotSupportedException("COPY_COMMANDS is handled by the UI layer."),
+                _ => Fail($"Unknown remediation action '{option.Id}'.")
+            };
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (OperationCanceledException)
+        {
+            return Fail("Operation cancelled.");
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            return Fail("Operation cancelled.");
+        }
+    }
+
+    private async Task<RemediationResult> KillProcessAsync(
+        RemediationOption option,
+        bool entireTree,
+        CancellationToken ct)
+    {
+        if (!TryParsePid(option.Argument, out var pid))
+            return Fail($"Could not parse PID from '{option.Argument}'.");
+
+        var procInfo = _processInspector.Get(pid);
+        var validation = ValidateKillTarget(pid, procInfo.Name, procInfo.IsElevated);
+        if (validation is not null)
+            return validation;
+
+        Process? process = null;
+        try
+        {
+            process = Process.GetProcessById(pid);
+        }
+        catch (ArgumentException)
+        {
+            return Success("Process has already exited.");
+        }
+
+        try
+        {
+            if (!entireTree && procInfo.HasMainWindow)
+            {
+                process.CloseMainWindow();
+                try
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(3), ct);
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+            }
+
+            process.Refresh();
+            if (!process.HasExited)
+                process.Kill(entireTree);
+
+            var action = entireTree ? "Terminated process tree" : "Terminated process";
+            return Success($"{action} {pid} ({procInfo.Name}).");
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == 5)
+        {
+            return Fail(
+                "Access denied while terminating the process. Relaunch FO-PID as Administrator.",
+                RemediationPlanner.CreateRelaunchElevated());
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            return Fail("Operation cancelled.");
+        }
+        finally
+        {
+            process.Dispose();
+        }
+    }
+
+    private RemediationResult? ValidateKillTarget(int pid, string? name, bool? isElevated)
+    {
+        if (pid == Environment.ProcessId)
+            return Fail("Cannot terminate FO-PID itself.");
+
+        var parentPid = _processInspector.Get(Environment.ProcessId).ParentProcessId;
+        if (parentPid is not null && pid == parentPid.Value)
+            return Fail("Cannot terminate the parent process of FO-PID.");
+
+        if (ProtectedProcesses.IsHardBlocked(pid, name, out var reason))
+            return Fail(reason);
+
+        if (isElevated == true && !_elevation.IsElevated)
+        {
+            return Fail(
+                "The target process is elevated. Relaunch FO-PID as Administrator.",
+                RemediationPlanner.CreateRelaunchElevated());
+        }
+
+        return null;
+    }
+
+    private async Task<RemediationResult> StopServiceAsync(RemediationOption option, CancellationToken ct)
+    {
+        var elevationCheck = RequireElevation(option);
+        if (elevationCheck is not null)
+            return elevationCheck;
+
+        var serviceName = ExtractServiceName(option);
+        if (string.IsNullOrWhiteSpace(serviceName))
+            return Fail("Could not determine the service name to stop.");
+
+        try
+        {
+            using var controller = new ServiceController(serviceName);
+            if (controller.Status == ServiceControllerStatus.Stopped)
+                return Success($"Service '{serviceName}' is already stopped.");
+
+            controller.Stop();
+            controller.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(15));
+            return Success($"Stopped service '{serviceName}'.");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or System.TimeoutException)
+        {
+            var result = await _processRunner.RunAsync(
+                "sc.exe",
+                $"stop {serviceName}",
+                CommandTimeout,
+                elevate: true,
+                ct);
+
+            if (result.ExitCode == 0)
+                return Success($"Stopped service '{serviceName}'.");
+
+            var detail = string.IsNullOrWhiteSpace(result.StandardError)
+                ? result.StandardOutput
+                : result.StandardError;
+            return Fail($"Failed to stop service '{serviceName}': {detail.Trim()}");
+        }
+    }
+
+    private async Task<RemediationResult> DeleteExclusionAsync(
+        RemediationOption option,
+        PortDiagnosis diagnosis,
+        CancellationToken ct)
+    {
+        var elevationCheck = RequireElevation(option);
+        if (elevationCheck is not null)
+            return elevationCheck;
+
+        if (diagnosis.MatchingExclusions.Any(exclusion => !exclusion.IsAdministered))
+        {
+            return Fail(
+                "Only administered exclusion ranges can be deleted. Use RESTART_WINNAT for auto-generated Hyper-V ranges.",
+                diagnosis.Remediations.FirstOrDefault(remediation => remediation.Id == "RESTART_WINNAT"));
+        }
+
+        return await RunEquivalentCommandsAsync(option, ct);
+    }
+
+    private async Task<RemediationResult> DeleteUrlAclAsync(RemediationOption option, CancellationToken ct)
+    {
+        var elevationCheck = RequireElevation(option);
+        if (elevationCheck is not null)
+            return elevationCheck;
+
+        var url = option.Argument;
+        if (string.IsNullOrWhiteSpace(url))
+            return Fail("URL ACL target is missing.");
+
+        var result = await _netshRunner.RunAsync(
+            $"http delete urlacl url={url}",
+            NetshTimeout,
+            elevate: true,
+            ct);
+
+        return result.ExitCode == 0
+            ? Success($"Deleted URL ACL for {url}.")
+            : Fail(FormatCommandFailure("delete URL ACL", result));
+    }
+
+    private async Task<RemediationResult> DeletePortProxyAsync(RemediationOption option, CancellationToken ct)
+    {
+        var elevationCheck = RequireElevation(option);
+        if (elevationCheck is not null)
+            return elevationCheck;
+
+        var command = option.EquivalentCommands.FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(command))
+            return Fail("Port proxy delete command is missing.");
+
+        var result = await _netshRunner.RunAsync(
+            command.StartsWith("netsh ", StringComparison.OrdinalIgnoreCase)
+                ? command["netsh ".Length..]
+                : command,
+            NetshTimeout,
+            elevate: true,
+            ct);
+
+        return result.ExitCode == 0
+            ? Success($"Deleted port proxy rule for {option.Argument}.")
+            : Fail(FormatCommandFailure("delete port proxy rule", result));
+    }
+
+    private Task<RemediationResult> RelaunchElevatedAsync()
+    {
+        var launched = _elevation.TryRelaunchElevated(null);
+        return Task.FromResult(
+            launched
+                ? Success("Relaunching FO-PID as Administrator.", requiresReDiagnosis: false)
+                : Fail("Elevation was declined or could not be started."));
+    }
+
+    private async Task<RemediationResult> RunEquivalentCommandsAsync(
+        RemediationOption option,
+        CancellationToken ct)
+    {
+        var elevationCheck = RequireElevation(option);
+        if (elevationCheck is not null)
+            return elevationCheck;
+
+        if (option.EquivalentCommands.Count == 0)
+            return Fail($"No commands are defined for {option.Id}.");
+
+        CommandResult? lastResult = null;
+        foreach (var command in option.EquivalentCommands)
+        {
+            lastResult = await RunShellCommandAsync(command, ct);
+            if (lastResult.ExitCode != 0)
+                return Fail(FormatCommandFailure(option.Id, lastResult));
+        }
+
+        return Success(FormatSuccessMessage(option, lastResult));
+    }
+
+    private async Task<CommandResult> RunShellCommandAsync(string command, CancellationToken ct)
+    {
+        if (command.StartsWith("netsh ", StringComparison.OrdinalIgnoreCase))
+        {
+            return await _netshRunner.RunAsync(
+                command["netsh ".Length..],
+                NetshTimeout,
+                elevate: true,
+                ct);
+        }
+
+        if (command.StartsWith("net ", StringComparison.OrdinalIgnoreCase))
+        {
+            return await _processRunner.RunAsync(
+                Path.Combine(Environment.SystemDirectory, "net.exe"),
+                command["net ".Length..],
+                CommandTimeout,
+                elevate: true,
+                ct);
+        }
+
+        if (command.StartsWith("sc ", StringComparison.OrdinalIgnoreCase))
+        {
+            return await _processRunner.RunAsync(
+                "sc.exe",
+                command["sc ".Length..],
+                CommandTimeout,
+                elevate: true,
+                ct);
+        }
+
+        var split = command.IndexOf(' ');
+        if (split < 0)
+            throw new InvalidOperationException($"Unsupported command format: {command}");
+
+        return await _processRunner.RunAsync(
+            split == 0 ? command : command[..split],
+            command[(split + 1)..],
+            CommandTimeout,
+            elevate: true,
+            ct);
+    }
+
+    private RemediationResult? RequireElevation(RemediationOption option)
+    {
+        if (!option.RequiresElevation || _elevation.IsElevated)
+            return null;
+
+        return Fail(
+            $"{option.Id} requires administrator privileges. Relaunch FO-PID as Administrator.",
+            RemediationPlanner.CreateRelaunchElevated());
+    }
+
+    private static bool TryParsePid(string? argument, out int pid)
+    {
+        pid = 0;
+        if (string.IsNullOrWhiteSpace(argument))
+            return false;
+
+        var match = PidArgumentPattern.Match(argument);
+        return match.Success && int.TryParse(match.Groups[1].Value, out pid);
+    }
+
+    private static string ExtractServiceName(RemediationOption option)
+    {
+        foreach (var command in option.EquivalentCommands)
+        {
+            var match = ScStopPattern.Match(command);
+            if (match.Success)
+                return match.Groups[1].Value;
+        }
+
+        return string.Empty;
+    }
+
+    private static string FormatCommandFailure(string action, CommandResult result)
+    {
+        var detail = string.IsNullOrWhiteSpace(result.StandardError)
+            ? result.StandardOutput
+            : result.StandardError;
+
+        if (result.TimedOut)
+            return $"{action} timed out.";
+
+        var trimmed = detail.Trim();
+        return string.IsNullOrWhiteSpace(trimmed)
+            ? $"{action} failed with exit code {result.ExitCode}."
+            : $"{action} failed: {trimmed}";
+    }
+
+    private static string FormatSuccessMessage(RemediationOption option, CommandResult? lastResult)
+    {
+        return option.Id switch
+        {
+            "RESTART_WINNAT" => "Restarted the Windows NAT (winnat) service.",
+            "RESERVE_PORT_PERSISTENT" => $"Reserved port {option.Argument?.Replace("port ", string.Empty, StringComparison.OrdinalIgnoreCase)} persistently.",
+            "FIX_DYNAMIC_PORT_RANGE" => "Restored the Windows-default TCP dynamic port range.",
+            "DELETE_EXCLUSION" => $"Deleted exclusion range {option.Argument}.",
+            _ => $"{option.Id} completed successfully."
+        };
+    }
+
+    private static RemediationResult Success(string message, bool requiresReDiagnosis = true) =>
+        new(true, message, requiresReDiagnosis);
+
+    private static RemediationResult Fail(string message, RemediationOption? suggestedFollowUp = null) =>
+        new(false, message, true, suggestedFollowUp);
+}

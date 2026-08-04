@@ -1,0 +1,107 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using FoPid.App.Localization;
+using FoPid.App.Services;
+using FoPid.App.Views;
+using FoPid.Core.Model;
+using FoPid.Core.Platform;
+using Microsoft.UI;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Media;
+
+namespace FoPid.App.ViewModels;
+
+public partial class ShellViewModel : ObservableObject
+{
+    private readonly IElevationContext _elevation;
+    private readonly IDialogService _dialogService;
+    private readonly PortCheckNavigationState _portCheckNav;
+    private readonly ILocalizer _localizer;
+    private Type? _currentPageType;
+
+    public ShellViewModel(
+        ILocalizer loc,
+        IElevationContext elevation,
+        IDialogService dialogService,
+        PortCheckNavigationState portCheckNav)
+    {
+        Loc = loc;
+        _elevation = elevation;
+        _dialogService = dialogService;
+        _portCheckNav = portCheckNav;
+        _localizer = loc;
+        Loc.PropertyChanged += OnLocalizerPropertyChanged;
+    }
+
+    public ILocalizer Loc { get; }
+
+    public FlowDirection FlowDirection => Loc.FlowDirection;
+
+    public string NavPortCheckText => Loc["Shell.Nav.PortCheck"];
+
+    public string NavAllPortsText => Loc["Shell.Nav.AllPorts"];
+
+    public string NavRangeScanText => Loc["Shell.Nav.RangeScan"];
+
+    public string NavSettingsText => Loc["Shell.Nav.Settings"];
+
+    public string AppTitleText => Loc["Shell.AppTitle"];
+
+    public bool IsElevated => _elevation.IsElevated;
+
+    public string ElevationBadgeText =>
+        IsElevated ? Loc["Shell.Elevation.Administrator"] : Loc["Shell.Elevation.StandardUser"];
+
+    public bool IsElevationBadgeClickable => !IsElevated;
+
+    public Brush ElevationBadgeForeground =>
+        IsElevated
+            ? new SolidColorBrush(Colors.Green)
+            : new SolidColorBrush(ColorHelper.FromArgb(255, 216, 59, 1));
+
+    public event Action<Type>? RequestFrameNavigation;
+
+    public event Action<string>? RequestNavSelection;
+
+    public void SetCurrentPage(Type pageType) => _currentPageType = pageType;
+
+    public void NavigateToPortCheck(int port, PortProtocol protocol)
+    {
+        _portCheckNav.Set(port, protocol);
+        SetCurrentPage(typeof(PortCheckPage));
+        RequestNavSelection?.Invoke("PortCheck");
+        RequestFrameNavigation?.Invoke(typeof(PortCheckPage));
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRequestElevation))]
+    private async Task RequestElevationAsync()
+    {
+        var launched = _elevation.TryRelaunchElevated(null);
+        if (!launched)
+        {
+            await _dialogService.ShowMessageAsync(
+                _localizer["Remediation.RelaunchElevated.Title"],
+                _localizer["Dialog.UacCancelled"],
+                _localizer["Dialog.Close"]);
+        }
+    }
+
+    private bool CanRequestElevation() => !IsElevated;
+
+    private void OnLocalizerPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is not ("" or nameof(ILocalizer.Language) or nameof(ILocalizer.FlowDirection)))
+            return;
+
+        OnPropertyChanged(nameof(FlowDirection));
+        OnPropertyChanged(nameof(NavPortCheckText));
+        OnPropertyChanged(nameof(NavAllPortsText));
+        OnPropertyChanged(nameof(NavRangeScanText));
+        OnPropertyChanged(nameof(NavSettingsText));
+        OnPropertyChanged(nameof(AppTitleText));
+        OnPropertyChanged(nameof(ElevationBadgeText));
+
+        if (_currentPageType is not null)
+            RequestFrameNavigation?.Invoke(_currentPageType);
+    }
+}

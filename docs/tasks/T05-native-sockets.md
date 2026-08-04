@@ -10,13 +10,13 @@
 
 ## Files to create
 
-- `src/FuPid.Core/Native/` (P/Invoke, socket table, probe)
+- `src/FoPid.Core/Native/` (P/Invoke, socket table, probe)
 - Tests for `DecodePort` round-trip and excluded-port probe
 
 ## Verify command
 
 ```powershell
-dotnet test tests\FuPid.Core.Tests\FuPid.Core.Tests.csproj --filter "FullyQualifiedName~Native|FullyQualifiedName~Socket"
+dotnet test tests\FoPid.Core.Tests\FoPid.Core.Tests.csproj --filter "FullyQualifiedName~Native|FullyQualifiedName~Socket"
 ```
 
 ## Passes when

@@ -1,0 +1,215 @@
+using FoPid.Core.Model;
+using FoPid.Core.Remediation;
+
+namespace FoPid.Core.Diagnostics;
+
+public sealed class RemediationPlanner
+{
+    public IReadOnlyList<RemediationOption> Plan(PortDiagnosis diagnosis)
+    {
+        var options = new List<RemediationOption>();
+
+        switch (diagnosis.Verdict)
+        {
+            case PortVerdict.OccupiedByProcess:
+            case PortVerdict.OccupiedByHttpSys:
+                AddProcessRemediations(options, diagnosis);
+                break;
+
+            case PortVerdict.OccupiedByPortProxy:
+                AddPortProxyRemediations(options, diagnosis);
+                break;
+
+            case PortVerdict.BlockedByExclusion:
+                AddExclusionRemediations(options, diagnosis);
+                break;
+
+            case PortVerdict.BlockedByReservation:
+                break;
+
+            case PortVerdict.BlockedPrivileged:
+                break;
+
+            case PortVerdict.Free:
+                break;
+
+            case PortVerdict.Indeterminate:
+                break;
+        }
+
+        foreach (var urlAcl in diagnosis.MatchingUrlAcls)
+            options.Add(CreateDeleteUrlAcl(urlAcl));
+
+        return options;
+    }
+
+    private static void AddProcessRemediations(List<RemediationOption> options, PortDiagnosis diagnosis)
+    {
+        foreach (var proc in diagnosis.Processes)
+        {
+            var stoppable = proc.Services.Where(s => s.CanStop).ToList();
+            foreach (var svc in stoppable)
+                options.Add(CreateStopService(svc));
+
+            if (ProtectedProcesses.IsHardBlocked(proc.ProcessId, proc.Name, out _))
+                continue;
+
+            options.Add(CreateKillProcess(proc, stoppable.Count > 0));
+            options.Add(CreateKillProcessTree(proc));
+        }
+    }
+
+    private static void AddPortProxyRemediations(List<RemediationOption> options, PortDiagnosis diagnosis)
+    {
+        foreach (var entry in diagnosis.MatchingPortProxies)
+        {
+            options.Add(new RemediationOption(
+                "DELETE_PORTPROXY",
+                "Remediation.DeletePortProxy.Title",
+                "Remediation.DeletePortProxy.Description",
+                $"{entry.ListenAddress}:{entry.ListenPort}",
+                RequiresElevation: true,
+                RequiresReboot: false,
+                Risk: RemediationRisk.Low,
+                "Remediation.DeletePortProxy.Confirm",
+                [
+                    $"netsh interface portproxy delete {entry.Kind} listenport={entry.ListenPort} listenaddress={entry.ListenAddress}"
+                ]));
+        }
+    }
+
+    private static void AddExclusionRemediations(List<RemediationOption> options, PortDiagnosis diagnosis)
+    {
+        var offeredRestart = false;
+        foreach (var exclusion in diagnosis.MatchingExclusions)
+        {
+            if (exclusion.IsAdministered)
+            {
+                var protocol = exclusion.Protocol == PortProtocol.Tcp ? "tcp" : "udp";
+                var ipv = exclusion.IsIPv6 ? "ipv6" : "ipv4";
+                options.Add(new RemediationOption(
+                    "DELETE_EXCLUSION",
+                    "Remediation.DeleteExclusion.Title",
+                    "Remediation.DeleteExclusion.Description",
+                    $"{exclusion.StartPort}-{exclusion.EndPort}",
+                    RequiresElevation: true,
+                    RequiresReboot: false,
+                    Risk: RemediationRisk.Medium,
+                    "Remediation.DeleteExclusion.Confirm",
+                    [
+                        $"netsh int {ipv} delete excludedportrange protocol={protocol} startport={exclusion.StartPort} numberofports={exclusion.Count}"
+                    ]));
+            }
+            else if (!offeredRestart)
+            {
+                options.Add(CreateRestartWinnat());
+                offeredRestart = true;
+            }
+        }
+
+        options.Add(CreateReservePortPersistent(diagnosis.Port));
+    }
+
+    private static RemediationOption CreateStopService(ServiceInfo svc) =>
+        new(
+            "STOP_SERVICE",
+            "Remediation.StopService.Title",
+            "Remediation.StopService.Description",
+            svc.DisplayName,
+            RequiresElevation: true,
+            RequiresReboot: false,
+            Risk: RemediationRisk.Medium,
+            "Remediation.StopService.Confirm",
+            [$"sc stop {svc.ServiceName}"]);
+
+    private static RemediationOption CreateKillProcess(ProcessInfo proc, bool secondaryToService) =>
+        new(
+            "KILL_PROCESS",
+            "Remediation.KillProcess.Title",
+            "Remediation.KillProcess.Description",
+            $"PID {proc.ProcessId} ({proc.Name})",
+            RequiresElevation: proc.IsElevated == true,
+            RequiresReboot: false,
+            Risk: secondaryToService ? RemediationRisk.High : RemediationRisk.High,
+            "Remediation.KillProcess.Confirm",
+            [$"taskkill /PID {proc.ProcessId}"]);
+
+    private static RemediationOption CreateKillProcessTree(ProcessInfo proc) =>
+        new(
+            "KILL_PROCESS_TREE",
+            "Remediation.KillProcessTree.Title",
+            "Remediation.KillProcessTree.Description",
+            $"PID {proc.ProcessId} ({proc.Name})",
+            RequiresElevation: proc.IsElevated == true,
+            RequiresReboot: false,
+            Risk: RemediationRisk.High,
+            "Remediation.KillProcessTree.Confirm",
+            [$"taskkill /PID {proc.ProcessId} /T"]);
+
+    private static RemediationOption CreateRestartWinnat() =>
+        new(
+            "RESTART_WINNAT",
+            "Remediation.RestartWinnat.Title",
+            "Remediation.RestartWinnat.Description",
+            null,
+            RequiresElevation: true,
+            RequiresReboot: false,
+            Risk: RemediationRisk.Medium,
+            "Remediation.RestartWinnat.Confirm",
+            ["net stop winnat", "net start winnat"]);
+
+    private static RemediationOption CreateReservePortPersistent(int port) =>
+        new(
+            "RESERVE_PORT_PERSISTENT",
+            "Remediation.ReservePortPersistent.Title",
+            "Remediation.ReservePortPersistent.Description",
+            $"port {port}",
+            RequiresElevation: true,
+            RequiresReboot: false,
+            Risk: RemediationRisk.Medium,
+            "Remediation.ReservePortPersistent.Confirm",
+            [
+                "net stop winnat",
+                $"netsh int ipv4 add excludedportrange protocol=tcp startport={port} numberofports=1 store=persistent",
+                "net start winnat"
+            ]);
+
+    private static RemediationOption CreateDeleteUrlAcl(UrlAclEntry entry) =>
+        new(
+            "DELETE_URLACL",
+            "Remediation.DeleteUrlAcl.Title",
+            "Remediation.DeleteUrlAcl.Description",
+            entry.Url,
+            RequiresElevation: true,
+            RequiresReboot: false,
+            Risk: RemediationRisk.Medium,
+            "Remediation.DeleteUrlAcl.Confirm",
+            [$"netsh http delete urlacl url={entry.Url}"]);
+
+    public static RemediationOption CreateRelaunchElevated() =>
+        new(
+            "RELAUNCH_ELEVATED",
+            "Remediation.RelaunchElevated.Title",
+            "Remediation.RelaunchElevated.Description",
+            null,
+            RequiresElevation: false,
+            RequiresReboot: false,
+            Risk: RemediationRisk.Low,
+            "Remediation.RelaunchElevated.Confirm",
+            []);
+
+    public static RemediationOption CreateFixDynamicPortRange() =>
+        new(
+            "FIX_DYNAMIC_PORT_RANGE",
+            "Remediation.FixDynamicPortRange.Title",
+            "Remediation.FixDynamicPortRange.Description",
+            null,
+            RequiresElevation: true,
+            RequiresReboot: true,
+            Risk: RemediationRisk.Medium,
+            "Remediation.FixDynamicPortRange.Confirm",
+            [
+                "netsh int ipv4 set dynamicport tcp start=49152 num=16384",
+                "netsh int ipv6 set dynamicport tcp start=49152 num=16384"
+            ]);
+}

@@ -1,6 +1,6 @@
-# FU-PID — Find Out Why That Port Is Blocked
+# FO-PID — Find Out Why That Port Is Blocked
 
-FU-PID is a Windows desktop app that explains **why a port is blocked or in use** on your machine. It combines live socket tables, Windows exclusion ranges, bind probes, HTTP.SYS state, URL ACLs, and registry reservations into one diagnosis — with safe remediation actions and a plain-text report you can paste into a ticket.
+FO-PID is a Windows desktop app that explains **why a port is blocked or in use** on your machine. It combines live socket tables, Windows exclusion ranges, bind probes, HTTP.SYS state, URL ACLs, and registry reservations into one diagnosis — with safe remediation actions and a plain-text report you can paste into a ticket.
 
 ![Port Check screenshot placeholder](docs/screenshots/port-check.png)
 
@@ -11,7 +11,7 @@ Windows maintains **excluded port ranges** — intervals of ports that user proc
 - **Non-administered ranges** (no trailing `*` in `netsh`) are auto-generated — you cannot delete them directly; restarting winnat or reserving the port persistently is the usual fix.
 - **Administered ranges** (trailing `*`) were created by a user or policy — they can be removed with `netsh delete excludedportrange`.
 
-FU-PID reads all four exclusion tables (TCP/UDP × IPv4/IPv6) and flags any checked or scanned port inside a matching range as **Excluded** before looking for a process.
+FO-PID reads all four exclusion tables (TCP/UDP × IPv4/IPv6) and flags any checked or scanned port inside a matching range as **Excluded** before looking for a process.
 
 ![All Ports screenshot placeholder](docs/screenshots/all-ports.png)
 
@@ -24,34 +24,34 @@ FU-PID reads all four exclusion tables (TCP/UDP × IPv4/IPv6) and flags any chec
 
 ## Build and run
 
-From the repository root (`e:\Workspaces\Xperimental\FU-PID`):
+From the repository root (`e:\Workspaces\Xperimental\FO-PID`):
 
 ```powershell
-dotnet restore FU-PID.sln
-dotnet build FU-PID.sln -c Debug
+dotnet restore FO-PID.sln
+dotnet build FO-PID.sln -c Debug
 
 # Unit tests (exclude live integration tests)
-dotnet test tests\FuPid.Core.Tests\FuPid.Core.Tests.csproj --filter "Category!=Integration"
+dotnet test tests\FoPid.Core.Tests\FoPid.Core.Tests.csproj --filter "Category!=Integration"
 
 # Integration tests against the live machine
-dotnet test tests\FuPid.Core.Tests\FuPid.Core.Tests.csproj --filter "Category=Integration"
+dotnet test tests\FoPid.Core.Tests\FoPid.Core.Tests.csproj --filter "Category=Integration"
 
 # Run the app
-dotnet run --project src\FuPid.App\FuPid.App.csproj -c Debug -p:Platform=x64
+dotnet run --project src\FoPid.App\FoPid.App.csproj -c Debug -p:Platform=x64
 
 # Portable Release output
-dotnet publish src\FuPid.App\FuPid.App.csproj -c Release -r win-x64 --self-contained false -o publish\win-x64
+dotnet publish src\FoPid.App\FoPid.App.csproj -c Release -r win-x64 --self-contained false -o publish\win-x64
 ```
 
 Release build:
 
 ```powershell
-dotnet build FU-PID.sln -c Release -p:Platform=x64
+dotnet build FO-PID.sln -c Release -p:Platform=x64
 ```
 
 ## Manual `netsh` cheat-sheet
 
-Use these when you want to inspect the same data FU-PID collects, or when running without the app.
+Use these when you want to inspect the same data FO-PID collects, or when running without the app.
 
 | What | Command |
 |------|---------|

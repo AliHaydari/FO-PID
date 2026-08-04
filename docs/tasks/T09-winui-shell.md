@@ -10,16 +10,16 @@ WinUI shell: `App`, `MainWindow`, DI, `NavigationView`, 4 empty pages, Mica, ele
 
 ## Files to create
 
-- `src/FuPid.App/App.xaml` + code-behind
-- `src/FuPid.App/MainWindow.xaml` + code-behind
-- `src/FuPid.App/Views/` (4 empty pages)
-- `src/FuPid.App/app.manifest` (§14.3)
+- `src/FoPid.App/App.xaml` + code-behind
+- `src/FoPid.App/MainWindow.xaml` + code-behind
+- `src/FoPid.App/Views/` (4 empty pages)
+- `src/FoPid.App/app.manifest` (§14.3)
 - DI wiring
 
 ## Verify command
 
 ```powershell
-dotnet build FU-PID.sln -c Debug
+dotnet build FO-PID.sln -c Debug
 # then launch and navigate to all four pages
 ```
 

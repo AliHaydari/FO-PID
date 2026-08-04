@@ -1,0 +1,625 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using FoPid.App.Localization;
+using FoPid.App.Services;
+using FoPid.Core.Diagnostics;
+using FoPid.Core.Model;
+using FoPid.Core.Remediation;
+using FoPid.Core.Reporting;
+using Microsoft.UI.Xaml;
+using Windows.ApplicationModel.DataTransfer;
+
+namespace FoPid.App.ViewModels;
+
+public partial class PortCheckViewModel : ObservableObject
+{
+    private readonly IPortDiagnosticEngine _engine;
+    private readonly IRemediationExecutor _executor;
+    private readonly IFavoritesStore _favoritesStore;
+    private readonly ISettingsStore _settingsStore;
+    private readonly IDialogService _dialogService;
+    private readonly ILocalizer _localizer;
+    private CancellationTokenSource? _checkCts;
+    private PortVerdict? _previousVerdict;
+
+    public PortCheckViewModel(
+        IPortDiagnosticEngine engine,
+        IRemediationExecutor executor,
+        IFavoritesStore favoritesStore,
+        ISettingsStore settingsStore,
+        IDialogService dialogService,
+        ILocalizer localizer)
+    {
+        _engine = engine;
+        _executor = executor;
+        _favoritesStore = favoritesStore;
+        _settingsStore = settingsStore;
+        _dialogService = dialogService;
+        _localizer = localizer;
+
+        Favorites = new ObservableCollection<FavoritePort>(_favoritesStore.Load());
+        ProcessRows = new ObservableCollection<ProcessRowViewModel>();
+        HealthWarnings = new ObservableCollection<HealthWarningViewModel>();
+        RemediationActions = new ObservableCollection<RemediationOptionViewModel>();
+
+        _localizer.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is "" or nameof(ILocalizer.Language))
+                RefreshLocalizedProperties();
+        };
+    }
+
+    public ILocalizer Loc => _localizer;
+
+    public FlowDirection FlowDirection => _localizer.FlowDirection;
+
+    public ObservableCollection<FavoritePort> Favorites { get; }
+
+    public ObservableCollection<ProcessRowViewModel> ProcessRows { get; }
+
+    public ObservableCollection<HealthWarningViewModel> HealthWarnings { get; }
+
+    public ObservableCollection<RemediationOptionViewModel> RemediationActions { get; }
+
+    [ObservableProperty]
+    private double _portValue = 8081;
+
+    [ObservableProperty]
+    private int _selectedProtocolIndex;
+
+    [ObservableProperty]
+    private bool _isChecking;
+
+    [ObservableProperty]
+    private bool _hasDiagnosis;
+
+    [ObservableProperty]
+    private PortDiagnosis? _diagnosis;
+
+    [ObservableProperty]
+    private string? _beforeAfterText;
+
+    [ObservableProperty]
+    private string _verdictHeadline = string.Empty;
+
+    [ObservableProperty]
+    private string? _verdictSubtitle;
+
+    [ObservableProperty]
+    private bool _isFavorite;
+
+    public string Title => _localizer["PortCheck.Title"];
+
+    public string PortLabel => _localizer["PortCheck.PortLabel"];
+
+    public string ProtocolLabel => _localizer["PortCheck.Protocol"];
+
+    public string TcpLabel => _localizer["PortCheck.Protocol.Tcp"];
+
+    public string UdpLabel => _localizer["PortCheck.Protocol.Udp"];
+
+    public string CheckButtonLabel => _localizer["PortCheck.CheckButton"];
+
+    public string FavoriteLabel => _localizer["PortCheck.FavoriteToggle"];
+
+    public string CopyReportLabel => _localizer["PortCheck.CopyReport"];
+
+    public string EvidenceProcesses => _localizer["PortCheck.Evidence.Processes"];
+
+    public string EvidenceSockets => _localizer["PortCheck.Evidence.Sockets"];
+
+    public string EvidenceBindProbe => _localizer["PortCheck.Evidence.BindProbe"];
+
+    public string EvidenceExclusions => _localizer["PortCheck.Evidence.Exclusions"];
+
+    public string EvidenceHttpSys => _localizer["PortCheck.Evidence.HttpSys"];
+
+    public string EvidenceUrlAclPortProxy => _localizer["PortCheck.Evidence.UrlAclPortProxy"];
+
+    public string EvidenceDiagnostics => _localizer["PortCheck.Evidence.Diagnostics"];
+
+    public string ColProtocol => _localizer["PortCheck.Column.Protocol"];
+
+    public string ColLocal => _localizer["PortCheck.Column.Local"];
+
+    public string ColRemote => _localizer["PortCheck.Column.Remote"];
+
+    public string ColState => _localizer["PortCheck.Column.State"];
+
+    public string ColPid => _localizer["PortCheck.Column.Pid"];
+
+    public string ColEndpoint => _localizer["PortCheck.Column.Endpoint"];
+
+    public string ColResult => _localizer["PortCheck.Column.Result"];
+
+    public string ColNativeError => _localizer["PortCheck.Column.NativeError"];
+
+    public string ColRange => _localizer["PortCheck.Column.Range"];
+
+    public string ColIpVersion => _localizer["PortCheck.Column.IpVersion"];
+
+    public string ColAdministered => _localizer["PortCheck.Column.Administered"];
+
+    public string AdministeredYes => _localizer["Common.Administered.Yes"];
+
+    public bool CanCheck => !IsChecking;
+
+    partial void OnIsCheckingChanged(bool value) => OnPropertyChanged(nameof(CanCheck));
+
+    public string AdministeredNo => _localizer["Common.Administered.No"];
+
+    public string DiagnosticsDurationText =>
+        Diagnosis is null ? string.Empty : $"{Diagnosis.Duration.TotalMilliseconds:F0} ms";
+
+    public string DiagnosticsElevationText =>
+        Diagnosis is null
+            ? string.Empty
+            : Diagnosis.WasElevated
+                ? _localizer["Settings.Elevation.Admin"]
+                : _localizer["Settings.Elevation.Standard"];
+
+    public bool HasProcesses => Diagnosis?.Processes.Count > 0;
+
+    public bool HasSockets => Diagnosis?.SocketOwners.Count > 0;
+
+    public bool HasProbes => Diagnosis?.Probes.Count > 0;
+
+    public bool HasExclusions => Diagnosis?.MatchingExclusions.Count > 0;
+
+    public bool HasHttpSys => Diagnosis?.HttpSysRegistrations.Count > 0;
+
+    public bool HasUrlAclPortProxyRegistry =>
+        (Diagnosis?.MatchingUrlAcls.Count > 0)
+        || (Diagnosis?.MatchingPortProxies.Count > 0)
+        || Diagnosis?.IsInRegistryReservedPorts == true;
+
+    public bool HasDiagnosticsDetails =>
+        Diagnosis is not null
+        && (Diagnosis.CollectionErrors.Count > 0 || Diagnosis.Duration > TimeSpan.Zero);
+
+    public IReadOnlyList<SocketOwner>? SocketOwners => Diagnosis?.SocketOwners;
+
+    public IReadOnlyList<BindProbeResult>? Probes => Diagnosis?.Probes;
+
+    public IReadOnlyList<ExcludedPortRange>? MatchingExclusions => Diagnosis?.MatchingExclusions;
+
+    public IReadOnlyList<HttpSysRegistration>? HttpSysRegistrations => Diagnosis?.HttpSysRegistrations;
+
+    public IReadOnlyList<UrlAclEntry>? MatchingUrlAcls => Diagnosis?.MatchingUrlAcls;
+
+    public IReadOnlyList<PortProxyEntry>? MatchingPortProxies => Diagnosis?.MatchingPortProxies;
+
+    public IReadOnlyList<string>? CollectionErrors => Diagnosis?.CollectionErrors;
+
+    public bool IsRegistryReserved => Diagnosis?.IsInRegistryReservedPorts == true;
+
+    public PortProtocol SelectedProtocol =>
+        SelectedProtocolIndex == 1 ? PortProtocol.Udp : PortProtocol.Tcp;
+
+    partial void OnPortValueChanged(double value) => UpdateFavoriteState();
+
+    partial void OnSelectedProtocolIndexChanged(int value) => UpdateFavoriteState();
+
+    [RelayCommand]
+    private async Task CheckAsync()
+    {
+        var port = (int)Math.Clamp(Math.Round(PortValue), 1, 65535);
+        PortValue = port;
+
+        _checkCts?.Cancel();
+        _checkCts = new CancellationTokenSource();
+        var ct = _checkCts.Token;
+
+        try
+        {
+            IsChecking = true;
+            var result = await _engine.DiagnoseAsync(port, SelectedProtocol, ct);
+            ApplyDiagnosis(result);
+        }
+        catch (OperationCanceledException)
+        {
+            // Ignore
+        }
+        finally
+        {
+            IsChecking = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task CheckFavoriteAsync(FavoritePort favorite)
+    {
+        PortValue = favorite.Port;
+        SelectedProtocolIndex = favorite.Protocol == PortProtocol.Udp ? 1 : 0;
+        await CheckCommand.ExecuteAsync(null);
+    }
+
+    [RelayCommand]
+    private async Task ToggleFavoriteAsync()
+    {
+        var port = (int)Math.Clamp(Math.Round(PortValue), 1, 65535);
+        var protocol = SelectedProtocol;
+        var existing = Favorites.FirstOrDefault(f => f.Port == port && f.Protocol == protocol);
+
+        if (existing is not null)
+        {
+            Favorites.Remove(existing);
+            _favoritesStore.Save(Favorites.ToList());
+            UpdateFavoriteState();
+            return;
+        }
+
+        var defaultLabel = $"Port {port}";
+        var label = await _dialogService.PromptTextAsync(
+            _localizer["PortCheck.FavoriteToggle"],
+            _localizer["PortCheck.FavoriteLabelPrompt"],
+            defaultLabel,
+            _localizer["Dialog.Confirm"],
+            _localizer["Dialog.Cancel"]);
+
+        if (string.IsNullOrWhiteSpace(label))
+            return;
+
+        Favorites.Add(new FavoritePort { Port = port, Protocol = protocol, Label = label });
+        _favoritesStore.Save(Favorites.ToList());
+        UpdateFavoriteState();
+    }
+
+    [RelayCommand]
+    private void CopyReport()
+    {
+        if (Diagnosis is null)
+            return;
+
+        var text = PlainTextReportWriter.Write(Diagnosis);
+        var package = new DataPackage();
+        package.SetText(text);
+        Clipboard.SetContent(package);
+    }
+
+    [RelayCommand]
+    private Task ExecuteRemediationAsync(RemediationOption option) =>
+        ExecuteRemediationInternalAsync(option);
+
+    public Task ExecuteRemediationForProcessAsync(RemediationOption option) =>
+        ExecuteRemediationInternalAsync(option);
+
+    private async Task ExecuteRemediationInternalAsync(RemediationOption option)
+    {
+        if (Diagnosis is null)
+            return;
+
+        if (option.Id == "COPY_COMMANDS")
+        {
+            var commands = string.Join(Environment.NewLine, option.EquivalentCommands);
+            var package = new DataPackage();
+            package.SetText(commands);
+            Clipboard.SetContent(package);
+            return;
+        }
+
+        if (option.RequiresElevation && !_settingsStore.Load().AlwaysRunAsAdministrator)
+        {
+            // Elevation is handled by executor failure message when needed.
+        }
+
+        var confirm = _settingsStore.Load().ConfirmBeforeKill
+            || option.Risk is RemediationRisk.High or RemediationRisk.Medium;
+
+        if (confirm)
+        {
+            var targetName = option.Argument ?? string.Empty;
+            var processName = ResolveRemediationTargetProcessName(option, Diagnosis);
+            var showProtected = option.Id is "KILL_PROCESS" or "KILL_PROCESS_TREE"
+                && ProtectedProcesses.IsWarned(processName);
+
+            var body = $"{_localizer[option.DescriptionKey]}{Environment.NewLine}{Environment.NewLine}{targetName}";
+            var approved = await _dialogService.ShowRemediationAsync(new RemediationDialogRequest(
+                option,
+                _localizer[option.TitleKey],
+                body,
+                _localizer["Dialog.Confirm"],
+                option.Risk == RemediationRisk.High ? _localizer["Dialog.Close"] : _localizer["Dialog.Cancel"],
+                showProtected,
+                showProtected ? _localizer["Dialog.ProtectedProcessWarning"] : null,
+                _localizer["Dialog.CommandsHeader"],
+                _localizer["Common.Copy"],
+                option.Risk == RemediationRisk.High ? _localizer["Dialog.RiskHigh"] : null));
+
+            if (!approved)
+                return;
+        }
+
+        var before = Diagnosis.Verdict;
+        RemediationResult result;
+        try
+        {
+            result = await _executor.ExecuteAsync(option, Diagnosis, CancellationToken.None);
+        }
+        catch (OperationCanceledException)
+        {
+            await _dialogService.ShowMessageAsync(
+                _localizer["Dialog.Error"],
+                _localizer["Dialog.UacCancelled"],
+                _localizer["Dialog.Close"]);
+            return;
+        }
+
+        if (!result.Succeeded)
+        {
+            await _dialogService.ShowMessageAsync(
+                _localizer["Dialog.Error"],
+                result.Message,
+                _localizer["Dialog.Close"]);
+            return;
+        }
+
+        if (result.RequiresReDiagnosis)
+        {
+            await CheckCommand.ExecuteAsync(null);
+            if (Diagnosis is not null)
+            {
+                BeforeAfterText = _localizer.Format(
+                    "PortCheck.BeforeAfter",
+                    before.ToString(),
+                    Diagnosis.Verdict.ToString());
+            }
+        }
+    }
+
+    private void ApplyDiagnosis(PortDiagnosis diagnosis)
+    {
+        if (_previousVerdict is not null && diagnosis.Verdict != _previousVerdict)
+        {
+            BeforeAfterText = _localizer.Format(
+                "PortCheck.BeforeAfter",
+                _previousVerdict.ToString(),
+                diagnosis.Verdict.ToString());
+        }
+
+        _previousVerdict = diagnosis.Verdict;
+        Diagnosis = diagnosis;
+        HasDiagnosis = true;
+
+        VerdictHeadline = BuildHeadline(diagnosis);
+        VerdictSubtitle = diagnosis.Verdict == PortVerdict.BlockedByExclusion
+            ? _localizer["Verdict.BlockedByExclusion.Subtitle"]
+            : null;
+
+        ProcessRows.Clear();
+        foreach (var proc in diagnosis.Processes)
+        {
+            ProcessRows.Add(new ProcessRowViewModel(
+                proc,
+                _localizer,
+                ExecuteRemediationForProcessAsync));
+        }
+
+        HealthWarnings.Clear();
+        foreach (var warning in diagnosis.Warnings)
+        {
+            HealthWarnings.Add(new HealthWarningViewModel(
+                warning,
+                WarningTitle(warning),
+                WarningDetail(warning),
+                warning.Fix is null ? null : RemediationTitle(warning.Fix),
+                ExecuteRemediationCommand));
+        }
+
+        RemediationActions.Clear();
+        foreach (var option in AugmentRemediations(diagnosis.Remediations))
+        {
+            RemediationActions.Add(new RemediationOptionViewModel(
+                option,
+                _localizer,
+                ExecuteRemediationInternalAsync));
+        }
+
+        NotifyEvidenceProperties();
+    }
+
+    private static IReadOnlyList<RemediationOption> AugmentRemediations(
+        IReadOnlyList<RemediationOption> remediations)
+    {
+        var list = remediations.ToList();
+        var commands = remediations
+            .SelectMany(r => r.EquivalentCommands)
+            .Distinct()
+            .ToList();
+
+        if (commands.Count > 0 && list.All(r => r.Id != "COPY_COMMANDS"))
+        {
+            list.Add(new RemediationOption(
+                "COPY_COMMANDS",
+                "Remediation.CopyCommands.Title",
+                "Remediation.CopyCommands.Description",
+                null,
+                RequiresElevation: false,
+                RequiresReboot: false,
+                Risk: RemediationRisk.Low,
+                "Remediation.CopyCommands.Confirm",
+                commands));
+        }
+
+        return list;
+    }
+
+    private string BuildHeadline(PortDiagnosis diagnosis)
+    {
+        var port = diagnosis.Port;
+        return diagnosis.Verdict switch
+        {
+            PortVerdict.Free => _localizer.Format("Verdict.Free.Headline", port),
+            PortVerdict.OccupiedByProcess =>
+                _localizer.Format(
+                    "Verdict.OccupiedByProcess.Headline",
+                    port,
+                    diagnosis.Processes.FirstOrDefault()?.Name ?? "<unknown>",
+                    diagnosis.Processes.FirstOrDefault()?.ProcessId ?? 0),
+            PortVerdict.OccupiedByHttpSys =>
+                _localizer.Format(
+                    "Verdict.OccupiedByHttpSys.Headline",
+                    port,
+                    diagnosis.HttpSysRegistrations.FirstOrDefault()?.ImageName ?? "<?>"),
+            PortVerdict.BlockedByExclusion =>
+                _localizer.Format("Verdict.BlockedByExclusion.Headline", port),
+            PortVerdict.BlockedByReservation =>
+                _localizer.Format("Verdict.BlockedByReservation.Headline", port),
+            PortVerdict.BlockedPrivileged =>
+                _localizer.Format("Verdict.BlockedPrivileged.Headline", port),
+            PortVerdict.OccupiedByPortProxy =>
+                _localizer.Format("Verdict.OccupiedByPortProxy.Headline", port),
+            _ => _localizer.Format("Verdict.Indeterminate.Headline", port),
+        };
+    }
+
+    private void UpdateFavoriteState()
+    {
+        var port = (int)Math.Clamp(Math.Round(PortValue), 1, 65535);
+        IsFavorite = Favorites.Any(f => f.Port == port && f.Protocol == SelectedProtocol);
+    }
+
+    private void RefreshLocalizedProperties()
+    {
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(PortLabel));
+        OnPropertyChanged(nameof(ProtocolLabel));
+        OnPropertyChanged(nameof(TcpLabel));
+        OnPropertyChanged(nameof(UdpLabel));
+        OnPropertyChanged(nameof(CheckButtonLabel));
+        OnPropertyChanged(nameof(FavoriteLabel));
+        OnPropertyChanged(nameof(CopyReportLabel));
+        OnPropertyChanged(nameof(EvidenceProcesses));
+        OnPropertyChanged(nameof(EvidenceSockets));
+        OnPropertyChanged(nameof(EvidenceBindProbe));
+        OnPropertyChanged(nameof(EvidenceExclusions));
+        OnPropertyChanged(nameof(EvidenceHttpSys));
+        OnPropertyChanged(nameof(EvidenceUrlAclPortProxy));
+        OnPropertyChanged(nameof(EvidenceDiagnostics));
+        OnPropertyChanged(nameof(ColProtocol));
+        OnPropertyChanged(nameof(ColLocal));
+        OnPropertyChanged(nameof(ColRemote));
+        OnPropertyChanged(nameof(ColState));
+        OnPropertyChanged(nameof(ColPid));
+        OnPropertyChanged(nameof(ColEndpoint));
+        OnPropertyChanged(nameof(ColResult));
+        OnPropertyChanged(nameof(ColNativeError));
+        OnPropertyChanged(nameof(ColRange));
+        OnPropertyChanged(nameof(ColIpVersion));
+        OnPropertyChanged(nameof(ColAdministered));
+        OnPropertyChanged(nameof(AdministeredYes));
+        OnPropertyChanged(nameof(AdministeredNo));
+        OnPropertyChanged(nameof(DiagnosticsElevationText));
+
+        if (Diagnosis is not null)
+        {
+            VerdictHeadline = BuildHeadline(Diagnosis);
+            VerdictSubtitle = Diagnosis.Verdict == PortVerdict.BlockedByExclusion
+                ? _localizer["Verdict.BlockedByExclusion.Subtitle"]
+                : null;
+        }
+
+        RemediationActions.Clear();
+        if (Diagnosis is not null)
+        {
+            foreach (var option in AugmentRemediations(Diagnosis.Remediations))
+            {
+                RemediationActions.Add(new RemediationOptionViewModel(
+                    option,
+                    _localizer,
+                    ExecuteRemediationInternalAsync));
+            }
+        }
+    }
+
+    private void NotifyEvidenceProperties()
+    {
+        OnPropertyChanged(nameof(HasProcesses));
+        OnPropertyChanged(nameof(HasSockets));
+        OnPropertyChanged(nameof(HasProbes));
+        OnPropertyChanged(nameof(HasExclusions));
+        OnPropertyChanged(nameof(HasHttpSys));
+        OnPropertyChanged(nameof(HasUrlAclPortProxyRegistry));
+        OnPropertyChanged(nameof(HasDiagnosticsDetails));
+        OnPropertyChanged(nameof(SocketOwners));
+        OnPropertyChanged(nameof(Probes));
+        OnPropertyChanged(nameof(MatchingExclusions));
+        OnPropertyChanged(nameof(HttpSysRegistrations));
+        OnPropertyChanged(nameof(MatchingUrlAcls));
+        OnPropertyChanged(nameof(MatchingPortProxies));
+        OnPropertyChanged(nameof(CollectionErrors));
+        OnPropertyChanged(nameof(IsRegistryReserved));
+        OnPropertyChanged(nameof(DiagnosticsDurationText));
+        OnPropertyChanged(nameof(DiagnosticsElevationText));
+    }
+
+    public string WarningTitle(SystemHealthWarning warning) => _localizer[warning.TitleKey];
+
+    public string WarningDetail(SystemHealthWarning warning) =>
+        warning.DetailArgument is null
+            ? _localizer[warning.DetailKey]
+            : _localizer.Format(warning.DetailKey, warning.DetailArgument);
+
+    public string RemediationTitle(RemediationOption option) => _localizer[option.TitleKey];
+
+    public string ExclusionRangeText(ExcludedPortRange range) =>
+        $"{range.StartPort}-{range.EndPort}";
+
+    public string ExclusionProtocolText(ExcludedPortRange range) =>
+        range.Protocol == PortProtocol.Tcp ? "TCP" : "UDP";
+
+    public string ExclusionIpVersionText(ExcludedPortRange range) =>
+        range.IsIPv6 ? "IPv6" : "IPv4";
+
+    public string ExclusionAdministeredText(ExcludedPortRange range) =>
+        range.IsAdministered ? AdministeredYes : AdministeredNo;
+
+    public string ProbeResultText(BindProbeResult probe) =>
+        probe.Succeeded ? "Succeeded" : probe.SocketErrorName;
+
+    private static string? ResolveRemediationTargetProcessName(
+        RemediationOption option,
+        PortDiagnosis? diagnosis)
+    {
+        if (option.Id is not ("KILL_PROCESS" or "KILL_PROCESS_TREE"))
+            return null;
+
+        var argument = option.Argument;
+        if (!string.IsNullOrEmpty(argument))
+        {
+            var openParen = argument.IndexOf('(');
+            var closeParen = argument.IndexOf(')');
+            if (openParen >= 0 && closeParen > openParen)
+                return argument[(openParen + 1)..closeParen];
+        }
+
+        if (TryParseRemediationPid(argument, out var pid))
+        {
+            var proc = diagnosis?.Processes.FirstOrDefault(p => p.ProcessId == pid);
+            if (!string.IsNullOrEmpty(proc?.Name))
+                return proc.Name;
+        }
+
+        return null;
+    }
+
+    private static bool TryParseRemediationPid(string? argument, out int pid)
+    {
+        pid = 0;
+        if (string.IsNullOrWhiteSpace(argument))
+            return false;
+
+        const string prefix = "PID ";
+        var start = argument.IndexOf(prefix, StringComparison.OrdinalIgnoreCase);
+        if (start < 0)
+            return false;
+
+        start += prefix.Length;
+        var end = start;
+        while (end < argument.Length && char.IsDigit(argument[end]))
+            end++;
+
+        return end > start && int.TryParse(argument[start..end], out pid);
+    }
+}

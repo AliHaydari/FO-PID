@@ -10,16 +10,16 @@
 
 ## Files to create
 
-- `src/FuPid.App/Views/AllPortsPage.xaml`
-- `src/FuPid.App/Views/RangeScanPage.xaml`
-- `src/FuPid.App/Views/SettingsPage.xaml`
+- `src/FoPid.App/Views/AllPortsPage.xaml`
+- `src/FoPid.App/Views/RangeScanPage.xaml`
+- `src/FoPid.App/Views/SettingsPage.xaml`
 - `README.md` (screenshots, excluded-port explainer, netsh cheat-sheet)
 
 ## Verify command
 
 ```powershell
 # acceptance criteria 12–14 from §14.5
-dotnet build FU-PID.sln -c Release
+dotnet build FO-PID.sln -c Release
 ```
 
 ## Passes when

@@ -10,12 +10,12 @@ Every `Model/` record and enum.
 
 ## Files to create
 
-All types under `src/FuPid.Core/Model/` per §5 (records, enums, verdict types).
+All types under `src/FoPid.Core/Model/` per §5 (records, enums, verdict types).
 
 ## Verify command
 
 ```powershell
-dotnet build FU-PID.sln -c Debug
+dotnet build FO-PID.sln -c Debug
 ```
 
 ## Passes when

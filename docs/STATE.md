@@ -1,4 +1,4 @@
-# FU-PID — Implementation State
+# FO-PID — Implementation State
 
 Plan: docs/PLAN.md   |   Tasks: docs/tasks/
 
@@ -20,13 +20,13 @@ Plan: docs/PLAN.md   |   Tasks: docs/tasks/
 
 ## T00 — Spike + harness
 Status: DONE
-Verify command: `dotnet build spike\FuPid.Spike\FuPid.Spike.csproj -c Debug` then launch `FuPid.Spike.exe`, wait 5 s, confirm alive, kill
+Verify command: `dotnet build spike\FoPid.Spike\FoPid.Spike.csproj -c Debug` then launch `FoPid.Spike.exe`, wait 5 s, confirm alive, kill
 Raw output:
 ```
-=== dotnet build spike\FuPid.Spike\FuPid.Spike.csproj -c Debug ===
+=== dotnet build spike\FoPid.Spike\FoPid.Spike.csproj -c Debug ===
   Determining projects to restore...
   All projects are up-to-date for restore.
-  FuPid.Spike -> E:\Workspaces\Xperimental\FU-PID\spike\FuPid.Spike\bin\Debug\net10.0-windows10.0.19041.0\FuPid.Spike.dll
+  FoPid.Spike -> E:\Workspaces\Xperimental\FO-PID\spike\FoPid.Spike\bin\Debug\net10.0-windows10.0.19041.0\FoPid.Spike.dll
 
 Build succeeded.
     0 Warning(s)
@@ -44,14 +44,14 @@ Notes: §14.4 fallback rung **0** (first config worked). Working csproj shape: T
 
 ## T01 — Solution scaffold
 Status: DONE
-Verify command: `dotnet build FU-PID.sln -c Debug`
+Verify command: `dotnet build FO-PID.sln -c Debug`
 Raw output:
 ```
   Determining projects to restore...
   All projects are up-to-date for restore.
-  FuPid.Core -> E:\Workspaces\Xperimental\FU-PID\src\FuPid.Core\bin\Debug\net10.0-windows\FuPid.Core.dll
-  FuPid.Core.Tests -> E:\Workspaces\Xperimental\FU-PID\tests\FuPid.Core.Tests\bin\Debug\net10.0-windows\FuPid.Core.Tests.dll
-  FuPid.App -> E:\Workspaces\Xperimental\FU-PID\src\FuPid.App\bin\x64\Debug\net10.0-windows10.0.19041.0\FuPid.dll
+  FoPid.Core -> E:\Workspaces\Xperimental\FO-PID\src\FoPid.Core\bin\Debug\net10.0-windows\FoPid.Core.dll
+  FoPid.Core.Tests -> E:\Workspaces\Xperimental\FO-PID\tests\FoPid.Core.Tests\bin\Debug\net10.0-windows\FoPid.Core.Tests.dll
+  FoPid.App -> E:\Workspaces\Xperimental\FO-PID\src\FoPid.App\bin\x64\Debug\net10.0-windows10.0.19041.0\FoPid.dll
 
 Build succeeded.
     0 Warning(s)
@@ -64,14 +64,14 @@ Notes: §14.2 csproj used exactly. Minimal WinUI shell (App.xaml, MainWindow.xam
 
 ## T02 — Model
 Status: DONE
-Verify command: `dotnet build FU-PID.sln -c Debug`
+Verify command: `dotnet build FO-PID.sln -c Debug`
 Raw output:
 ```
   Determining projects to restore...
   All projects are up-to-date for restore.
-  FuPid.Core -> E:\Workspaces\Xperimental\FU-PID\src\FuPid.Core\bin\Debug\net10.0-windows\FuPid.Core.dll
-  FuPid.Core.Tests -> E:\Workspaces\Xperimental\FU-PID\tests\FuPid.Core.Tests\bin\Debug\net10.0-windows\FuPid.Core.Tests.dll
-  FuPid.App -> E:\Workspaces\Xperimental\FU-PID\src\FuPid.App\bin\x64\Debug\net10.0-windows10.0.19041.0\FuPid.dll
+  FoPid.Core -> E:\Workspaces\Xperimental\FO-PID\src\FoPid.Core\bin\Debug\net10.0-windows\FoPid.Core.dll
+  FoPid.Core.Tests -> E:\Workspaces\Xperimental\FO-PID\tests\FoPid.Core.Tests\bin\Debug\net10.0-windows\FoPid.Core.Tests.dll
+  FoPid.App -> E:\Workspaces\Xperimental\FO-PID\src\FoPid.App\bin\x64\Debug\net10.0-windows10.0.19041.0\FoPid.dll
 
 Build succeeded.
     0 Warning(s)
@@ -80,114 +80,114 @@ Build succeeded.
 Time Elapsed 00:00:04.42
 BUILD_EXIT_CODE=0
 ```
-Notes: All 15 Model files per §5 — 4 enums (PortProtocol, PortVerdict, TcpConnState, RemediationRisk) and 11 records with verbatim signatures. Namespace `FuPid.Core.Model`.
+Notes: All 15 Model files per §5 — 4 enums (PortProtocol, PortVerdict, TcpConnState, RemediationRisk) and 11 records with verbatim signatures. Namespace `FoPid.Core.Model`.
 
 ## T03 — Platform
 Status: DONE
-Verify command: `dotnet test tests\FuPid.Core.Tests\FuPid.Core.Tests.csproj --filter "FullyQualifiedName~Platform"`
+Verify command: `dotnet test tests\FoPid.Core.Tests\FoPid.Core.Tests.csproj --filter "FullyQualifiedName~Platform"`
 Raw output:
 ```
-  FuPid.Core -> E:\Workspaces\Xperimental\FU-PID\src\FuPid.Core\bin\Debug\net10.0-windows\FuPid.Core.dll
-  FuPid.Core.Tests -> E:\Workspaces\Xperimental\FU-PID\tests\FuPid.Core.Tests\bin\Debug\net10.0-windows\FuPid.Core.Tests.dll
-Test run for E:\Workspaces\Xperimental\FU-PID\tests\FuPid.Core.Tests\bin\Debug\net10.0-windows\FuPid.Core.Tests.dll (.NETCoreApp,Version=v10.0)
+  FoPid.Core -> E:\Workspaces\Xperimental\FO-PID\src\FoPid.Core\bin\Debug\net10.0-windows\FoPid.Core.dll
+  FoPid.Core.Tests -> E:\Workspaces\Xperimental\FO-PID\tests\FoPid.Core.Tests\bin\Debug\net10.0-windows\FoPid.Core.Tests.dll
+Test run for E:\Workspaces\Xperimental\FO-PID\tests\FoPid.Core.Tests\bin\Debug\net10.0-windows\FoPid.Core.Tests.dll (.NETCoreApp,Version=v10.0)
 A total of 1 test files matched the specified pattern.
 
-Passed!  - Failed:     0, Passed:     6, Skipped:     0, Total:     6, Duration: 687 ms - FuPid.Core.Tests.dll (net10.0)
+Passed!  - Failed:     0, Passed:     6, Skipped:     0, Total:     6, Duration: 687 ms - FoPid.Core.Tests.dll (net10.0)
 ```
 Notes: Platform/ — ProcessRunner, NetshRunner, ElevationContext per §7.11–§7.12. Concurrent stdout/stderr reads, UTF8 encoding, timeout Kill(true), UAC 1223 → OperationCanceledException (elevated) / false (TryRelaunchElevated). 6 Platform tests including live netsh dynamicport.
 
 ## T04 — Parsers
 Status: DONE
-Verify command: `dotnet test tests\FuPid.Core.Tests\FuPid.Core.Tests.csproj --filter "FullyQualifiedName~Parsing"`
+Verify command: `dotnet test tests\FoPid.Core.Tests\FoPid.Core.Tests.csproj --filter "FullyQualifiedName~Parsing"`
 Raw output:
 ```
-  FuPid.Core -> E:\Workspaces\Xperimental\FU-PID\src\FuPid.Core\bin\Debug\net10.0-windows\FuPid.Core.dll
-  FuPid.Core.Tests -> E:\Workspaces\Xperimental\FU-PID\tests\FuPid.Core.Tests\bin\Debug\net10.0-windows\FuPid.Core.Tests.dll
-Test run for E:\Workspaces\Xperimental\FU-PID\tests\FuPid.Core.Tests\bin\Debug\net10.0-windows\FuPid.Core.Tests.dll (.NETCoreApp,Version=v10.0)
+  FoPid.Core -> E:\Workspaces\Xperimental\FO-PID\src\FoPid.Core\bin\Debug\net10.0-windows\FoPid.Core.dll
+  FoPid.Core.Tests -> E:\Workspaces\Xperimental\FO-PID\tests\FoPid.Core.Tests\bin\Debug\net10.0-windows\FoPid.Core.Tests.dll
+Test run for E:\Workspaces\Xperimental\FO-PID\tests\FoPid.Core.Tests\bin\Debug\net10.0-windows\FoPid.Core.Tests.dll (.NETCoreApp,Version=v10.0)
 
-Passed!  - Failed:     0, Passed:    26, Skipped:     0, Total:    26, Duration: 39 ms - FuPid.Core.Tests.dll (net10.0)
+Passed!  - Failed:     0, Passed:    26, Skipped:     0, Total:    26, Duration: 39 ms - FoPid.Core.Tests.dll (net10.0)
 ```
 Notes: Parsing/ — 5 pure parsers + UrlPortExtractor per §7.5–§7.10. Fixtures/RawOutput.cs Fixtures A–F verbatim from §1.3. InternalsVisibleTo for tests. 26 parser tests including 22-range, empty-portproxy, localized-header assertions.
 
 ## T05 — Native sockets
 Status: DONE
-Verify command: `dotnet test tests\FuPid.Core.Tests\FuPid.Core.Tests.csproj --filter "FullyQualifiedName~Native|FullyQualifiedName~Socket"`
+Verify command: `dotnet test tests\FoPid.Core.Tests\FoPid.Core.Tests.csproj --filter "FullyQualifiedName~Native|FullyQualifiedName~Socket"`
 Raw output:
 ```
-  FuPid.Core -> E:\Workspaces\Xperimental\FU-PID\src\FuPid.Core\bin\Debug\net10.0-windows\FuPid.Core.dll
-  FuPid.Core.Tests -> E:\Workspaces\Xperimental\FU-PID\tests\FuPid.Core.Tests\bin\Debug\net10.0-windows\FuPid.Core.Tests.dll
-Test run for E:\Workspaces\Xperimental\FU-PID\tests\FuPid.Core.Tests\bin\Debug\net10.0-windows\FuPid.Core.Tests.dll (.NETCoreApp,Version=v10.0)
+  FoPid.Core -> E:\Workspaces\Xperimental\FO-PID\src\FoPid.Core\bin\Debug\net10.0-windows\FoPid.Core.dll
+  FoPid.Core.Tests -> E:\Workspaces\Xperimental\FO-PID\tests\FoPid.Core.Tests\bin\Debug\net10.0-windows\FoPid.Core.Tests.dll
+Test run for E:\Workspaces\Xperimental\FO-PID\tests\FoPid.Core.Tests\bin\Debug\net10.0-windows\FoPid.Core.Tests.dll (.NETCoreApp,Version=v10.0)
 
-Passed!  - Failed:     0, Passed:    15, Skipped:     0, Total:    15, Duration: 38 ms - FuPid.Core.Tests.dll (net10.0)
+Passed!  - Failed:     0, Passed:    15, Skipped:     0, Total:    15, Duration: 38 ms - FoPid.Core.Tests.dll (net10.0)
 ```
 Notes: Native/ — IpHlpApi P/Invoke (4 tables, retry loop, DecodePort byte-swap). Providers/ — SocketTableProvider, SocketProbe per §7.1–§7.2. 15 tests: DecodePort round-trip ×8 ports, naive no-swap fails 8283 (23328), socket table live listeners, probe bind/free/in-use.
 
 ## T06 — Process inspectors
 Status: DONE
-Verify command: `dotnet test tests\FuPid.Core.Tests\FuPid.Core.Tests.csproj --filter "FullyQualifiedName~Process|FullyQualifiedName~Service|FullyQualifiedName~Safety|FullyQualifiedName~Mask"`
+Verify command: `dotnet test tests\FoPid.Core.Tests\FoPid.Core.Tests.csproj --filter "FullyQualifiedName~Process|FullyQualifiedName~Service|FullyQualifiedName~Safety|FullyQualifiedName~Mask"`
 Raw output:
 ```
-  FuPid.Core -> E:\Workspaces\Xperimental\FU-PID\src\FuPid.Core\bin\Debug\net10.0-windows\FuPid.Core.dll
-  FuPid.Core.Tests -> E:\Workspaces\Xperimental\FU-PID\tests\FuPid.Core.Tests\bin\Debug\net10.0-windows\FuPid.Core.Tests.dll
-Test run for E:\Workspaces\Xperimental\FU-PID\tests\FuPid.Core.Tests\bin\Debug\net10.0-windows\FuPid.Core.Tests.dll (.NETCoreApp,Version=v10.0)
+  FoPid.Core -> E:\Workspaces\Xperimental\FO-PID\src\FoPid.Core\bin\Debug\net10.0-windows\FoPid.Core.dll
+  FoPid.Core.Tests -> E:\Workspaces\Xperimental\FO-PID\tests\FoPid.Core.Tests\bin\Debug\net10.0-windows\FoPid.Core.Tests.dll
+Test run for E:\Workspaces\Xperimental\FO-PID\tests\FoPid.Core.Tests\bin\Debug\net10.0-windows\FoPid.Core.Tests.dll (.NETCoreApp,Version=v10.0)
 
-Passed!  - Failed:     0, Passed:    25, Skipped:     0, Total:    25, Duration: 2 s - FuPid.Core.Tests.dll (net10.0)
+Passed!  - Failed:     0, Passed:    25, Skipped:     0, Total:    25, Duration: 2 s - FoPid.Core.Tests.dll (net10.0)
 ```
 Notes: Native/ProcessNative.cs (QueryFullProcessImageNameW, token elevation). Providers/ ProcessInspector (batched WMI, §13 masking), ServiceInspector (5s cache, Win32_Service). Remediation/ProtectedProcesses per §8 exact lists. 25 tests: own-path/command-line/elevation, masking hunter2 absent, IsHardBlocked(4,System) true.
 
 ## T07 — Diagnostics
 Status: DONE
-Verify command: `dotnet test tests\FuPid.Core.Tests\FuPid.Core.Tests.csproj --filter "FullyQualifiedName~Diagnostics"`
+Verify command: `dotnet test tests\FoPid.Core.Tests\FoPid.Core.Tests.csproj --filter "FullyQualifiedName~Diagnostics"`
 Raw output:
 ```
-  FuPid.Core -> E:\Workspaces\Xperimental\FU-PID\src\FuPid.Core\bin\Debug\net10.0-windows\FuPid.Core.dll
-  FuPid.Core.Tests -> E:\Workspaces\Xperimental\FU-PID\tests\FuPid.Core.Tests\bin\Debug\net10.0-windows\FuPid.Core.Tests.dll
-Test run for E:\Workspaces\Xperimental\FU-PID\tests\FuPid.Core.Tests\bin\Debug\net10.0-windows\FuPid.Core.Tests.dll (.NETCoreApp,Version=v10.0)
+  FoPid.Core -> E:\Workspaces\Xperimental\FO-PID\src\FoPid.Core\bin\Debug\net10.0-windows\FoPid.Core.dll
+  FoPid.Core.Tests -> E:\Workspaces\Xperimental\FO-PID\tests\FoPid.Core.Tests\bin\Debug\net10.0-windows\FoPid.Core.Tests.dll
+Test run for E:\Workspaces\Xperimental\FO-PID\tests\FoPid.Core.Tests\bin\Debug\net10.0-windows\FoPid.Core.Tests.dll (.NETCoreApp,Version=v10.0)
 
-Passed!  - Failed:     0, Passed:    17, Skipped:     0, Total:    17, Duration: 56 ms - FuPid.Core.Tests.dll (net10.0)
+Passed!  - Failed:     0, Passed:    17, Skipped:     0, Total:    17, Duration: 56 ms - FoPid.Core.Tests.dll (net10.0)
 ```
 Notes: Diagnostics/ — PortDiagnosticEngine (§6.2 top-down verdict table, TIME_WAIT nuance, 10048 elevation note), RemediationPlanner (§9 IDs), SystemHealthChecker (§6.3 warnings). Providers/ — ExcludedPortRange, DynamicPortRange, ReservedPorts, HttpSys, UrlAcl, PortProxy (thin I/O over parsers/Platform). Fakes for all I* providers. 17 tests: 8 decision rows, 3 nuances, 3 planner rules, provider-failure + TCP_DYNAMIC_RANGE_ABNORMAL.
 
 ## T08 — Remediation
 Status: DONE
-Verify command: `dotnet test tests\FuPid.Core.Tests\FuPid.Core.Tests.csproj --filter "FullyQualifiedName~Remediation|FullyQualifiedName~Report"`
+Verify command: `dotnet test tests\FoPid.Core.Tests\FoPid.Core.Tests.csproj --filter "FullyQualifiedName~Remediation|FullyQualifiedName~Report"`
 Raw output:
 ```
-  FuPid.Core -> E:\Workspaces\Xperimental\FU-PID\src\FuPid.Core\bin\Debug\net10.0-windows\FuPid.Core.dll
-  FuPid.Core.Tests -> E:\Workspaces\Xperimental\FU-PID\tests\FuPid.Core.Tests\bin\Debug\net10.0-windows\FuPid.Core.Tests.dll
-Test run for E:\Workspaces\Xperimental\FU-PID\tests\FuPid.Core.Tests\bin\Debug\net10.0-windows\FuPid.Core.Tests.dll (.NETCoreApp,Version=v10.0)
+  FoPid.Core -> E:\Workspaces\Xperimental\FO-PID\src\FoPid.Core\bin\Debug\net10.0-windows\FoPid.Core.dll
+  FoPid.Core.Tests -> E:\Workspaces\Xperimental\FO-PID\tests\FoPid.Core.Tests\bin\Debug\net10.0-windows\FoPid.Core.Tests.dll
+Test run for E:\Workspaces\Xperimental\FO-PID\tests\FoPid.Core.Tests\bin\Debug\net10.0-windows\FoPid.Core.Tests.dll (.NETCoreApp,Version=v10.0)
 A total of 1 test files matched the specified pattern.
 
-Passed!  - Failed:     0, Passed:    11, Skipped:     0, Total:    11, Duration: 823 ms - FuPid.Core.Tests.dll (net10.0)
+Passed!  - Failed:     0, Passed:    11, Skipped:     0, Total:    11, Duration: 823 ms - FoPid.Core.Tests.dll (net10.0)
 ```
 Kill evidence (RemediationExecutorKillTests — spawn notepad.exe, KILL_PROCESS, assert HasExited):
 ```
-Test run for E:\Workspaces\Xperimental\FU-PID\tests\FuPid.Core.Tests\bin\Debug\net10.0-windows\FuPid.Core.Tests.dll (.NETCoreApp,Version=v10.0)
+Test run for E:\Workspaces\Xperimental\FO-PID\tests\FoPid.Core.Tests\bin\Debug\net10.0-windows\FoPid.Core.Tests.dll (.NETCoreApp,Version=v10.0)
 A total of 1 test files matched the specified pattern.
-  Passed FuPid.Core.Tests.Remediation.RemediationExecutorKillTests.ExecuteAsync_kill_process_terminates_spawned_notepad [862 ms]
+  Passed FoPid.Core.Tests.Remediation.RemediationExecutorKillTests.ExecuteAsync_kill_process_terminates_spawned_notepad [862 ms]
 
 Test Run Successful.
 Total tests: 1
      Passed: 1
  Total time: 1.5657 Seconds
 ```
-Notes: Remediation/ — IRemediationExecutor + RemediationExecutor (all 11 §9 IDs), ProtectedProcesses guards enforced in executor (PID 4/self/parent/elevated). Reporting/PlainTextReportWriter. CoreServiceRegistration.AddFuPidCore. 6 guard/report tests + 1 live notepad kill integration test.
+Notes: Remediation/ — IRemediationExecutor + RemediationExecutor (all 11 §9 IDs), ProtectedProcesses guards enforced in executor (PID 4/self/parent/elevated). Reporting/PlainTextReportWriter. CoreServiceRegistration.AddFoPidCore. 6 guard/report tests + 1 live notepad kill integration test.
 
 ## T09 — WinUI shell
 Status: DONE
-Verify command: `dotnet build FU-PID.sln -c Debug -p:Platform=x64` then launch `FuPid.exe`, UI Automation navigate all four pages
+Verify command: `dotnet build FO-PID.sln -c Debug -p:Platform=x64` then launch `FoPid.exe`, UI Automation navigate all four pages
 Raw output:
 ```
   Determining projects to restore...
   All projects are up-to-date for restore.
-  FuPid.Core -> E:\Workspaces\Xperimental\FU-PID\src\FuPid.Core\bin\Debug\net10.0-windows\FuPid.Core.dll
-  FuPid.Core.Tests -> E:\Workspaces\Xperimental\FU-PID\tests\FuPid.Core.Tests\bin\Debug\net10.0-windows\FuPid.Core.Tests.dll
-E:\Workspaces\Xperimental\FU-PID\src\FuPid.App\Localization\StubLocalizer.cs(13,47): warning CS0067: The event 'StubLocalizer.PropertyChanged' is never used [E:\Workspaces\Xperimental\FU-PID\src\FuPid.App\FuPid.App.csproj]
-  FuPid.App -> E:\Workspaces\Xperimental\FU-PID\src\FuPid.App\bin\x64\Debug\net10.0-windows10.0.19041.0\FuPid.dll
+  FoPid.Core -> E:\Workspaces\Xperimental\FO-PID\src\FoPid.Core\bin\Debug\net10.0-windows\FoPid.Core.dll
+  FoPid.Core.Tests -> E:\Workspaces\Xperimental\FO-PID\tests\FoPid.Core.Tests\bin\Debug\net10.0-windows\FoPid.Core.Tests.dll
+E:\Workspaces\Xperimental\FO-PID\src\FoPid.App\Localization\StubLocalizer.cs(13,47): warning CS0067: The event 'StubLocalizer.PropertyChanged' is never used [E:\Workspaces\Xperimental\FO-PID\src\FoPid.App\FoPid.App.csproj]
+  FoPid.App -> E:\Workspaces\Xperimental\FO-PID\src\FoPid.App\bin\x64\Debug\net10.0-windows10.0.19041.0\FoPid.dll
 
 Build succeeded.
 
-E:\Workspaces\Xperimental\FU-PID\src\FuPid.App\Localization\StubLocalizer.cs(13,47): warning CS0067: The event 'StubLocalizer.PropertyChanged' is never used [E:\Workspaces\Xperimental\FU-PID\src\FuPid.App\FuPid.App.csproj]
+E:\Workspaces\Xperimental\FO-PID\src\FoPid.App\Localization\StubLocalizer.cs(13,47): warning CS0067: The event 'StubLocalizer.PropertyChanged' is never used [E:\Workspaces\Xperimental\FO-PID\src\FoPid.App\FoPid.App.csproj]
     1 Warning(s)
     0 Error(s)
 
@@ -211,13 +211,13 @@ PROCESS_KILLED=True
 === Elevation cross-check ===
 IsInRole(Administrator)=False
 ```
-Notes: MainWindow — MicaBackdrop, custom title bar, elevation badge, NavigationView (Port Check \uE774, All Ports \uE71D, Range Scan \uE721, Settings). Views/: 4 placeholder pages. DI: AddFuPidCore + AddFuPidApp (StubLocalizer until T10). FlowDirection bind ready. Badge observed as non-admin (matches shell elevation state).
+Notes: MainWindow — MicaBackdrop, custom title bar, elevation badge, NavigationView (Port Check \uE774, All Ports \uE71D, Range Scan \uE721, Settings). Views/: 4 placeholder pages. DI: AddFoPidCore + AddFoPidApp (StubLocalizer until T10). FlowDirection bind ready. Badge observed as non-admin (matches shell elevation state).
 
 ## T10 — Localization settings
 Status: DONE
 Verify command:
 ```powershell
-dotnet test tests\FuPid.Core.Tests\FuPid.Core.Tests.csproj --filter "FullyQualifiedName~Strings|FullyQualifiedName~Settings"
+dotnet test tests\FoPid.Core.Tests\FoPid.Core.Tests.csproj --filter "FullyQualifiedName~Strings|FullyQualifiedName~Settings"
 ```
 Raw output:
 ```
@@ -229,7 +229,7 @@ Notes: Binding-based `Localizer` + `Strings.cs` (153 keys × En/Fa, parity test 
 Status: DONE (implementation complete; acceptance criteria labeled per §17.7 below)
 Verify command:
 ```powershell
-dotnet build FU-PID.sln -c Debug -p:Platform=x64
+dotnet build FO-PID.sln -c Debug -p:Platform=x64
 powershell -NoProfile -ExecutionPolicy Bypass -File .scratch/t11-verify.ps1
 ```
 Raw output (from `.scratch/t11-verify-output.txt`):
@@ -285,7 +285,7 @@ Notes: PortCheckPage wired to engine/executor. Process rows: service badges + pe
 Status: DONE
 Verify command:
 ```powershell
-dotnet build FU-PID.sln -c Release -p:Platform=x64
+dotnet build FO-PID.sln -c Release -p:Platform=x64
 powershell -NoProfile -ExecutionPolicy Bypass -File .scratch/t12-verify.ps1
 ```
 Raw output (from `.scratch/t12-verify-output.txt`):

@@ -1,0 +1,73 @@
+<Page
+    x:Class="FoPid.App.Views.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer>
+        <StackPanel
+            FlowDirection="{x:Bind ViewModel.FlowDirection, Mode=OneWay}"
+            Padding="24"
+            Spacing="16">
+            <TextBlock
+                Text="{x:Bind ViewModel.Title, Mode=OneWay}"
+                Style="{StaticResource TitleTextBlockStyle}" />
+
+            <StackPanel Spacing="8">
+                <TextBlock Text="{x:Bind ViewModel.LanguageLabel, Mode=OneWay}" />
+                <StackPanel Orientation="Horizontal" Spacing="16">
+                    <RadioButton
+                        x:Name="EnglishRadio"
+                        Content="{x:Bind ViewModel.EnglishLanguageLabel, Mode=OneWay}"
+                        GroupName="Language"
+                        Checked="LanguageRadio_Checked" />
+                    <RadioButton
+                        x:Name="PersianRadio"
+                        Content="{x:Bind ViewModel.PersianLanguageLabel, Mode=OneWay}"
+                        GroupName="Language"
+                        Checked="LanguageRadio_Checked" />
+                </StackPanel>
+            </StackPanel>
+
+            <StackPanel Spacing="8">
+                <TextBlock Text="{x:Bind ViewModel.ThemeLabel, Mode=OneWay}" />
+                <ComboBox
+                    x:Name="ThemeCombo"
+                    HorizontalAlignment="Left"
+                    SelectionChanged="ThemeCombo_SelectionChanged" />
+            </StackPanel>
+
+            <ToggleSwitch
+                Header="{x:Bind ViewModel.AlwaysElevateLabel, Mode=OneWay}"
+                IsOn="{x:Bind ViewModel.AlwaysRunAsAdministrator, Mode=TwoWay}" />
+
+            <ToggleSwitch
+                Header="{x:Bind ViewModel.ConfirmKillLabel, Mode=OneWay}"
+                IsOn="{x:Bind ViewModel.ConfirmBeforeKill, Mode=TwoWay}" />
+
+            <StackPanel Spacing="4">
+                <TextBlock
+                    Text="{x:Bind ViewModel.AboutLabel, Mode=OneWay}"
+                    Style="{StaticResource SubtitleTextBlockStyle}" />
+                <TextBlock>
+                    <Run Text="{x:Bind ViewModel.VersionLabel, Mode=OneWay}" />
+                    <Run Text=": " />
+                    <Run Text="{x:Bind ViewModel.AppVersion, Mode=OneWay}" />
+                </TextBlock>
+                <TextBlock>
+                    <Run Text="{x:Bind ViewModel.WindowsSdkLabel, Mode=OneWay}" />
+                    <Run Text=": " />
+                    <Run Text="{x:Bind ViewModel.WindowsSdkVersion, Mode=OneWay}" />
+                </TextBlock>
+                <TextBlock>
+                    <Run Text="{x:Bind ViewModel.DotNetLabel, Mode=OneWay}" />
+                    <Run Text=": " />
+                    <Run Text="{x:Bind ViewModel.DotNetVersion, Mode=OneWay}" />
+                </TextBlock>
+                <TextBlock>
+                    <Run Text="{x:Bind ViewModel.ElevationStateLabel, Mode=OneWay}" />
+                    <Run Text=": " />
+                    <Run Text="{x:Bind ViewModel.ElevationStateValue, Mode=OneWay}" />
+                </TextBlock>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

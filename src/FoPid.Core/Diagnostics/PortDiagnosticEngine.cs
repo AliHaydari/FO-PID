@@ -1,0 +1,281 @@
+using System.Diagnostics;
+using FoPid.Core.Model;
+using FoPid.Core.Parsing;
+using FoPid.Core.Platform;
+using FoPid.Core.Providers;
+
+namespace FoPid.Core.Diagnostics;
+
+public sealed class PortDiagnosticEngine : IPortDiagnosticEngine
+{
+    private static readonly TimeSpan TotalBudget = TimeSpan.FromSeconds(10);
+    private const string ElevationNote =
+        "A socket holds this port but its owner is not visible — try running elevated";
+
+    private readonly ISocketProbe _probe;
+    private readonly ISocketTableProvider _socketTable;
+    private readonly IExcludedPortRangeProvider _exclusions;
+    private readonly IDynamicPortRangeProvider _dynamicRanges;
+    private readonly IReservedPortsProvider _reservedPorts;
+    private readonly IHttpSysInspector _httpSys;
+    private readonly IUrlAclProvider _urlAcls;
+    private readonly IPortProxyProvider _portProxies;
+    private readonly IProcessInspector _processInspector;
+    private readonly IElevationContext _elevation;
+    private readonly RemediationPlanner _planner;
+    private readonly SystemHealthChecker _healthChecker;
+
+    public PortDiagnosticEngine(
+        ISocketProbe probe,
+        ISocketTableProvider socketTable,
+        IExcludedPortRangeProvider exclusions,
+        IDynamicPortRangeProvider dynamicRanges,
+        IReservedPortsProvider reservedPorts,
+        IHttpSysInspector httpSys,
+        IUrlAclProvider urlAcls,
+        IPortProxyProvider portProxies,
+        IProcessInspector processInspector,
+        IElevationContext elevation,
+        RemediationPlanner planner,
+        SystemHealthChecker healthChecker)
+    {
+        _probe = probe;
+        _socketTable = socketTable;
+        _exclusions = exclusions;
+        _dynamicRanges = dynamicRanges;
+        _reservedPorts = reservedPorts;
+        _httpSys = httpSys;
+        _urlAcls = urlAcls;
+        _portProxies = portProxies;
+        _processInspector = processInspector;
+        _elevation = elevation;
+        _planner = planner;
+        _healthChecker = healthChecker;
+    }
+
+    public async Task<PortDiagnosis> DiagnoseAsync(int port, PortProtocol protocol, CancellationToken ct)
+    {
+        var sw = Stopwatch.StartNew();
+        var errors = new List<string>();
+
+        using var budgetCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        budgetCts.CancelAfter(TotalBudget);
+        var budgetCt = budgetCts.Token;
+
+        var probesTask = SafeCollectAsync(
+            "Bind probe", () => Task.FromResult(_probe.ProbeAll(port, protocol)),
+            Array.Empty<BindProbeResult>(), errors, ct);
+        var socketsTask = SafeCollectAsync(
+            "Socket table", () => Task.FromResult(_socketTable.GetAll()),
+            Array.Empty<SocketOwner>(), errors, ct);
+        var exclusionsTask = SafeCollectAsync(
+            "Excluded port ranges", () => _exclusions.GetAllAsync(budgetCt),
+            Array.Empty<ExcludedPortRange>(), errors, ct);
+        var dynamicTask = SafeCollectAsync(
+            "Dynamic port ranges", () => _dynamicRanges.GetAllAsync(budgetCt),
+            Array.Empty<DynamicPortRange>(), errors, ct);
+        var reservedTask = SafeCollectAsync(
+            "Reserved ports", () => Task.FromResult(_reservedPorts.GetReservedRanges()),
+            Array.Empty<(int, int)>(), errors, ct);
+        var httpSysTask = SafeCollectAsync(
+            "HTTP.SYS servicestate", () => _httpSys.GetRegistrationsAsync(budgetCt),
+            Array.Empty<HttpSysRegistration>(), errors, ct);
+        var urlAclTask = SafeCollectAsync(
+            "URL ACL", () => _urlAcls.GetAllAsync(budgetCt),
+            Array.Empty<UrlAclEntry>(), errors, ct);
+        var portProxyTask = SafeCollectAsync(
+            "Port proxy", () => _portProxies.GetAllAsync(budgetCt),
+            Array.Empty<PortProxyEntry>(), errors, ct);
+
+        await Task.WhenAll(
+            probesTask, socketsTask, exclusionsTask, dynamicTask,
+            reservedTask, httpSysTask, urlAclTask, portProxyTask);
+
+        var probes = probesTask.Result;
+        var allSockets = socketsTask.Result;
+        var allExclusions = exclusionsTask.Result;
+        var dynamicRangeList = dynamicTask.Result;
+        var reservedRanges = reservedTask.Result;
+        var httpRegistrations = httpSysTask.Result;
+        var allUrlAcls = urlAclTask.Result;
+        var allPortProxies = portProxyTask.Result;
+
+        var portSockets = FilterSockets(allSockets, port, protocol);
+        var matchingExclusions = allExclusions.Where(e => e.Contains(port)).ToList();
+        var matchingPortProxies = allPortProxies.Where(p => p.ListenPort == port).ToList();
+        var matchingUrlAcls = allUrlAcls.Where(u => u.Port == port).ToList();
+        var isInRegistryReserved = reservedRanges.Any(r => port >= r.Start && port <= r.End);
+
+        var tcpDynamicV4 = dynamicRangeList.FirstOrDefault(r =>
+            r.Protocol == PortProtocol.Tcp && !r.IsIPv6);
+        var isInsideDynamic = protocol == PortProtocol.Tcp && tcpDynamicV4?.Contains(port) == true;
+
+        var (verdict, verdictErrors, portWarnings) = DetermineVerdict(
+            port, protocol, probes, portSockets, httpRegistrations,
+            matchingExclusions, matchingPortProxies, isInRegistryReserved);
+
+        foreach (var note in verdictErrors)
+            errors.Add(note);
+
+        var pids = portSockets.Select(s => s.ProcessId).Distinct().ToList();
+        if (verdict == PortVerdict.OccupiedByHttpSys)
+        {
+            foreach (var reg in httpRegistrations.Where(r => HttpSysCoversPort(r, port)))
+                if (!pids.Contains(reg.ProcessId))
+                    pids.Add(reg.ProcessId);
+        }
+
+        var processes = pids.Count > 0
+            ? _processInspector.GetMany(pids)
+            : [];
+
+        var diagnosisWarnings = new List<SystemHealthWarning>(portWarnings);
+        var matchingHttp = httpRegistrations.Where(r => HttpSysCoversPort(r, port)).ToList();
+
+        var remediations = _planner.Plan(new PortDiagnosis(
+            port, protocol, verdict, DateTimeOffset.UtcNow, sw.Elapsed,
+            _elevation.IsElevated, probes, portSockets, processes,
+            matchingHttp, matchingExclusions, matchingUrlAcls, matchingPortProxies,
+            isInRegistryReserved, tcpDynamicV4, isInsideDynamic,
+            [], diagnosisWarnings, errors));
+
+        if (verdict == PortVerdict.OccupiedByProcess && errors.Any(e => e.Contains(ElevationNote)))
+            remediations = [RemediationPlanner.CreateRelaunchElevated(), .. remediations];
+
+        var interim = new PortDiagnosis(
+            port, protocol, verdict, DateTimeOffset.UtcNow, sw.Elapsed,
+            _elevation.IsElevated, probes, portSockets, processes,
+            matchingHttp, matchingExclusions, matchingUrlAcls, matchingPortProxies,
+            isInRegistryReserved, tcpDynamicV4, isInsideDynamic,
+            remediations, diagnosisWarnings, errors);
+
+        foreach (var w in _healthChecker.Check(interim, allExclusions, dynamicRangeList, _elevation.IsElevated))
+            if (!diagnosisWarnings.Any(d => d.Id == w.Id))
+                diagnosisWarnings.Add(w);
+
+        sw.Stop();
+
+        return interim with
+        {
+            Duration = sw.Elapsed,
+            Warnings = diagnosisWarnings
+        };
+    }
+
+    private static (PortVerdict Verdict, List<string> Errors, List<SystemHealthWarning> Warnings) DetermineVerdict(
+        int port,
+        PortProtocol protocol,
+        IReadOnlyList<BindProbeResult> probes,
+        IReadOnlyList<SocketOwner> portSockets,
+        IReadOnlyList<HttpSysRegistration> httpRegistrations,
+        IReadOnlyList<ExcludedPortRange> matchingExclusions,
+        IReadOnlyList<PortProxyEntry> matchingPortProxies,
+        bool isInRegistryReserved)
+    {
+        var errors = new List<string>();
+        var warnings = new List<SystemHealthWarning>();
+
+        if (portSockets.Any(s => s.ProcessId == 4) && HttpSysCoversPort(httpRegistrations, port))
+            return (PortVerdict.OccupiedByHttpSys, errors, warnings);
+
+        if (HasListenOrUdp(portSockets, protocol))
+            return (PortVerdict.OccupiedByProcess, errors, warnings);
+
+        if (matchingPortProxies.Count > 0)
+            return (PortVerdict.OccupiedByPortProxy, errors, warnings);
+
+        var hasAccessDenied = probes.Any(p => p.NativeErrorCode == 10013);
+        if (hasAccessDenied && matchingExclusions.Count > 0)
+            return (PortVerdict.BlockedByExclusion, errors, warnings);
+
+        if (hasAccessDenied && isInRegistryReserved)
+            return (PortVerdict.BlockedByReservation, errors, warnings);
+
+        if (hasAccessDenied)
+            return (PortVerdict.BlockedPrivileged, errors, warnings);
+
+        var hasAddrInUse = probes.Any(p => p.NativeErrorCode == 10048);
+        if (hasAddrInUse && portSockets.Count == 0)
+        {
+            errors.Add(ElevationNote);
+            return (PortVerdict.OccupiedByProcess, errors, warnings);
+        }
+
+        if (probes.All(p => p.Succeeded) && portSockets.Count == 0)
+            return (PortVerdict.Free, errors, warnings);
+
+        if (IsTimeWaitOnly(portSockets, protocol))
+        {
+            warnings.Add(new SystemHealthWarning(
+                "PORT_IN_TIME_WAIT",
+                "Warning.PortInTimeWait.Title",
+                "Warning.PortInTimeWait.Detail",
+                port.ToString(),
+                null));
+            return (PortVerdict.Free, errors, warnings);
+        }
+
+        return (PortVerdict.Indeterminate, errors, warnings);
+    }
+
+    private static async Task<T> SafeCollectAsync<T>(
+        string sourceName,
+        Func<Task<T>> action,
+        T emptyOnError,
+        List<string> errors,
+        CancellationToken userCt)
+    {
+        try
+        {
+            return await action();
+        }
+        catch (OperationCanceledException) when (userCt.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (OperationCanceledException)
+        {
+            errors.Add($"{sourceName}: collection timed out.");
+            return emptyOnError;
+        }
+        catch (Exception ex)
+        {
+            errors.Add($"{sourceName}: {ex.Message}");
+            return emptyOnError;
+        }
+    }
+
+    private static IReadOnlyList<SocketOwner> FilterSockets(
+        IReadOnlyList<SocketOwner> all, int port, PortProtocol protocol) =>
+        all.Where(s => s.LocalPort == port && s.Protocol == protocol).ToList();
+
+    private static bool HasListenOrUdp(IReadOnlyList<SocketOwner> rows, PortProtocol protocol)
+    {
+        if (protocol == PortProtocol.Udp)
+            return rows.Count > 0;
+
+        return rows.Any(r => r.State == TcpConnState.Listen);
+    }
+
+    private static bool IsTimeWaitOnly(IReadOnlyList<SocketOwner> rows, PortProtocol protocol)
+    {
+        if (protocol != PortProtocol.Tcp || rows.Count == 0)
+            return false;
+
+        return rows.All(r => r.State == TcpConnState.TimeWait)
+            && !rows.Any(r => r.State == TcpConnState.Listen);
+    }
+
+    private static bool HttpSysCoversPort(IReadOnlyList<HttpSysRegistration> registrations, int port)
+    {
+        foreach (var reg in registrations)
+            foreach (var url in reg.RegisteredUrls)
+                if (UrlPortExtractor.Extract(url) == port)
+                    return true;
+
+        return false;
+    }
+
+    private static bool HttpSysCoversPort(HttpSysRegistration registration, int port) =>
+        registration.RegisteredUrls.Any(url => UrlPortExtractor.Extract(url) == port);
+}

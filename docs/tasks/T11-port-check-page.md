@@ -10,14 +10,14 @@
 
 ## Files to create
 
-- `src/FuPid.App/Views/PortCheckPage.xaml` + ViewModel
+- `src/FoPid.App/Views/PortCheckPage.xaml` + ViewModel
 - Dialogs per §10.6
 - Copy-report integration
 
 ## Verify command
 
 ```powershell
-dotnet run --project src\FuPid.App\FuPid.App.csproj
+dotnet run --project src\FoPid.App\FoPid.App.csproj
 # execute acceptance criteria 1–11 and 15 from §14.5
 ```
 

@@ -10,15 +10,15 @@
 
 ## Files to create
 
-- `src/FuPid.Core/Platform/ProcessRunner.cs`
-- `src/FuPid.Core/Platform/NetshRunner.cs`
-- `src/FuPid.Core/Platform/ElevationContext.cs`
-- Integration tests under `tests/FuPid.Core.Tests/`
+- `src/FoPid.Core/Platform/ProcessRunner.cs`
+- `src/FoPid.Core/Platform/NetshRunner.cs`
+- `src/FoPid.Core/Platform/ElevationContext.cs`
+- Integration tests under `tests/FoPid.Core.Tests/`
 
 ## Verify command
 
 ```powershell
-dotnet test tests\FuPid.Core.Tests\FuPid.Core.Tests.csproj --filter "FullyQualifiedName~Platform"
+dotnet test tests\FoPid.Core.Tests\FoPid.Core.Tests.csproj --filter "FullyQualifiedName~Platform"
 ```
 
 ## Passes when

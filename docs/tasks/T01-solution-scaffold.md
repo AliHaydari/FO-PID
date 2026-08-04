@@ -10,17 +10,17 @@ Solution + 3 projects + `Directory.Build.props` + `.gitignore`, all packages at 
 
 ## Files to create
 
-- `FU-PID.sln`
+- `FO-PID.sln`
 - `Directory.Build.props`
 - `.gitignore`
-- `src/FuPid.Core/FuPid.Core.csproj`
-- `src/FuPid.App/FuPid.App.csproj` (use §14.2 exactly)
-- `tests/FuPid.Core.Tests/FuPid.Core.Tests.csproj`
+- `src/FoPid.Core/FoPid.Core.csproj`
+- `src/FoPid.App/FoPid.App.csproj` (use §14.2 exactly)
+- `tests/FoPid.Core.Tests/FoPid.Core.Tests.csproj`
 
 ## Verify command
 
 ```powershell
-dotnet build FU-PID.sln -c Debug
+dotnet build FO-PID.sln -c Debug
 ```
 
 ## Passes when
