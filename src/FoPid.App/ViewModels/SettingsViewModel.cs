@@ -35,6 +35,7 @@ public partial class SettingsViewModel : ObservableObject
             if (e.PropertyName is "" or nameof(ILocalizer.Language))
             {
                 OnPropertyChanged(nameof(Title));
+                OnPropertyChanged(nameof(FlowDirection));
                 OnPropertyChanged(nameof(LanguageLabel));
                 OnPropertyChanged(nameof(EnglishLanguageLabel));
                 OnPropertyChanged(nameof(PersianLanguageLabel));

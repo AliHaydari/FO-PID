@@ -30,6 +30,7 @@ public sealed partial class MainWindow : Window
 
         ViewModel.RequestFrameNavigation += OnRequestFrameNavigation;
         ViewModel.RequestNavSelection += OnRequestNavSelection;
+        ViewModel.PropertyChanged += OnViewModelPropertyChanged;
 
         App.GetService<IDialogService>().SetXamlRoot(Content.XamlRoot);
         App.GetService<IThemeService>().RegisterRoot((FrameworkElement)Content);
@@ -45,9 +46,22 @@ public sealed partial class MainWindow : Window
         SizeChanged += OnSizeChanged;
     }
 
+    private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is null or "" or nameof(ShellViewModel.NavSettingsText))
+            ApplySettingsNavLabel();
+    }
+
+    private void ApplySettingsNavLabel()
+    {
+        if (NavView.SettingsItem is NavigationViewItem settingsItem)
+            settingsItem.Content = ViewModel.NavSettingsText;
+    }
+
     private void OnActivated(object sender, WindowActivatedEventArgs args)
     {
         Activated -= OnActivated;
+        ApplySettingsNavLabel();
         NavView.SelectedItem = NavView.MenuItems[0];
         NavigateTo(typeof(PortCheckPage));
     }
