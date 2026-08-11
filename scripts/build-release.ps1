@@ -52,6 +52,14 @@ dotnet publish (Join-Path $RepoRoot "src\FoPid.App\FoPid.App.csproj") `
     -o $PublishDir
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed ($LASTEXITCODE)" }
 
+# WinUI unpackaged apps need the PRI next to the exe. With EnableMsixTooling=true
+# the compiled XAML is packaged inside FoPid.pri; without it, publish omits the PRI
+# and the installed app crashes in Microsoft.UI.Xaml.dll (0xC000027B).
+$priPath = Join-Path $PublishDir "FoPid.pri"
+if (-not (Test-Path $priPath)) {
+    throw "Publish output is missing FoPid.pri (app would crash on launch). Ensure EnableMsixTooling=true."
+}
+
 if (Test-Path $ZipPath) { Remove-Item -Force $ZipPath }
 Compress-Archive -Path (Join-Path $PublishDir "*") -DestinationPath $ZipPath -Force
 Write-Host "ZIP: $ZipPath"
