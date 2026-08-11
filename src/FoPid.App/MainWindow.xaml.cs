@@ -42,6 +42,11 @@ public sealed partial class MainWindow : Window
         var appWindow = GetAppWindow();
         appWindow.Resize(new SizeInt32(DefaultWidth, DefaultHeight));
 
+        // Unpackaged WinUI: taskbar/title icon needs an explicit path; EXE ApplicationIcon alone is not enough with a custom title bar.
+        var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "appicon.ico");
+        if (File.Exists(iconPath))
+            appWindow.SetIcon(iconPath);
+
         Activated += OnActivated;
         SizeChanged += OnSizeChanged;
     }
