@@ -23,6 +23,7 @@ public static class AppVersionFormatter
         var version = assembly.GetName().Version;
         if (version is null)
             return "—";
+        // .NET 10 dynamic assemblies default to 0.0.0.0 when no version is set.
         if (version.Major == 0 && version.Minor == 0 && version.Build == 0)
             return "—";
         return version.ToString(3);

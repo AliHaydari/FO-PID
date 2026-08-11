@@ -29,12 +29,11 @@ jobs:
       - name: Resolve version
         id: ver
         shell: pwsh
+        env:
+          RAW_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
         run: |
-          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
-            $raw = "${{ inputs.version }}"
-          } else {
-            $raw = "${{ github.ref_name }}"
-          }
+          $raw = $env:RAW_VERSION
+          if ([string]::IsNullOrWhiteSpace($raw)) { throw "Version is empty" }
           $v = $raw.Trim()
           if ($v.StartsWith("v") -or $v.StartsWith("V")) { $v = $v.Substring(1) }
           if ($v -notmatch '^\d+\.\d+\.\d+(\.\d+)?$') {
@@ -72,9 +71,21 @@ jobs:
         shell: pwsh
         run: |
           $ver = "${{ steps.ver.outputs.version }}"
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) { throw "ISCC not found at $iscc" }
-          & $iscc "installer\FoPid.iss" "/DAppVersion=$ver"
+          $iscc = Get-Command ISCC -ErrorAction SilentlyContinue
+          if (-not $iscc) {
+            $fallback = @(
+              "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+              "$env:LocalAppData\Programs\Inno Setup 6\ISCC.exe"
+            ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+            if ($fallback) {
+              $isccPath = $fallback
+            } else {
+              throw "ISCC not found. Install Inno Setup 6 and ensure ISCC is on PATH."
+            }
+          } else {
+            $isccPath = $iscc.Source
+          }
+          & $isccPath "installer\FoPid.iss" "/DAppVersion=$ver"
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
 
       - name: Upload artifacts
@@ -86,7 +97,7 @@ jobs:
             artifacts/FO-PID-Setup-${{ steps.ver.outputs.version }}.exe
 
       - name: Create GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: |

@@ -40,7 +40,7 @@ dotnet test tests\FoPid.Core.Tests\FoPid.Core.Tests.csproj --filter "Category=In
 dotnet run --project src\FoPid.App\FoPid.App.csproj -c Debug -p:Platform=x64
 
 # Portable + installer (self-contained win-x64)
-# Requires Inno Setup 6 (ISCC on PATH) for Setup.exe — or pass -SkipInstaller
+# Requires Inno Setup 6.3 or newer (ISCC on PATH) for Setup.exe — or pass -SkipInstaller
 powershell -File scripts\build-release.ps1
 # Optional: powershell -File scripts\build-release.ps1 -Version 1.2.3 -SkipInstaller
 # PowerShell 7+: pwsh -File scripts\build-release.ps1
@@ -98,8 +98,8 @@ Artifacts: `FO-PID-<version>-win-x64.zip` (portable) and `FO-PID-Setup-<version>
 
 ### Local
 
-1. Install [Inno Setup 6](https://jrsoftware.org/isinfo.php) and ensure `ISCC.exe` is on PATH (or use the default install path under Program Files).
-2. From repo root: `powershell -File scripts\build-release.ps1`
+1. Install [Inno Setup 6.3 or newer](https://jrsoftware.org/isinfo.php) and ensure `ISCC.exe` is on PATH (or use the default install path under Program Files).
+2. From repo root: `powershell -File scripts\build-release.ps1` (add `-SkipInstaller` to build only the portable ZIP).
 3. Find outputs under `artifacts\`.
 
 ### GitHub Releases
