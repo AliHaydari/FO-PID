@@ -39,8 +39,11 @@ dotnet test tests\FoPid.Core.Tests\FoPid.Core.Tests.csproj --filter "Category=In
 # Run the app
 dotnet run --project src\FoPid.App\FoPid.App.csproj -c Debug -p:Platform=x64
 
-# Portable Release output
-dotnet publish src\FoPid.App\FoPid.App.csproj -c Release -r win-x64 --self-contained false -o publish\win-x64
+# Portable + installer (self-contained win-x64)
+# Requires Inno Setup 6 (ISCC on PATH) for Setup.exe — or pass -SkipInstaller
+powershell -File scripts\build-release.ps1
+# Optional: powershell -File scripts\build-release.ps1 -Version 1.2.3 -SkipInstaller
+# PowerShell 7+: pwsh -File scripts\build-release.ps1
 ```
 
 Release build:
@@ -88,6 +91,31 @@ netsh int ipv4 set dynamicport tcp start=49152 num=16384
 - Windows 10 1809+ / Windows 11
 - .NET 10 SDK
 - Windows App SDK 1.8 (referenced by the project)
+
+## Releasing
+
+Artifacts: `FO-PID-<version>-win-x64.zip` (portable) and `FO-PID-Setup-<version>.exe` (Inno Setup). Default version lives in `Directory.Build.props`.
+
+### Local
+
+1. Install [Inno Setup 6](https://jrsoftware.org/isinfo.php) and ensure `ISCC.exe` is on PATH (or use the default install path under Program Files).
+2. From repo root: `powershell -File scripts\build-release.ps1`
+3. Find outputs under `artifacts\`.
+
+### GitHub Releases
+
+1. Enable Actions on the repository (Settings → Actions → General).
+2. Allow workflows to create releases with `GITHUB_TOKEN` if your org restricts this.
+3. Confirm or bump `<Version>` in `Directory.Build.props`, commit, and push the branch.
+4. Tag and push:
+   ```powershell
+   git tag v1.0.0
+   git push origin v1.0.0
+   ```
+5. Open the **Actions** tab and wait for the **Release** workflow to finish.
+6. Open the **Releases** tab — ZIP and Setup.exe are attached.
+
+To test the pipeline without publishing a Release: **Actions → Release → Run workflow** and enter a version (e.g. `1.0.0`). That run uploads workflow artifacts only.
 
 ## License
 
