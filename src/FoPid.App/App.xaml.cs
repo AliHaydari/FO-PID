@@ -1,7 +1,9 @@
+using System.Runtime.InteropServices;
 using FoPid.App.Services;
 using FoPid.Core;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
+using WinRT.Interop;
 
 namespace FoPid.App;
 
@@ -30,10 +32,36 @@ public partial class App : Application
     public static T GetService<T>() where T : notnull =>
         Services.GetRequiredService<T>();
 
+    /// <summary>
+    /// Called when a second launch is redirected to this instance.
+    /// </summary>
+    public static void ActivateMainWindow()
+    {
+        var window = MainWindow;
+        if (window is null)
+            return;
+
+        window.DispatcherQueue.TryEnqueue(() =>
+        {
+            window.Activate();
+            var hwnd = WindowNative.GetWindowHandle(window);
+            ShowWindow(hwnd, SwRestore);
+            SetForegroundWindow(hwnd);
+        });
+    }
+
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         MainWindow = new MainWindow(GetService<ViewModels.ShellViewModel>());
         MainWindow.Activate();
         GetService<IThemeService>().Apply(GetService<ISettingsStore>().Load().Theme);
     }
+
+    private const int SwRestore = 9;
+
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
 }
