@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using FoPid.App.Localization;
 using FoPid.App.Services;
 using FoPid.Core.Platform;
+using FoPid.Core.Versioning;
 using Microsoft.UI.Xaml;
 
 namespace FoPid.App.ViewModels;
@@ -81,7 +82,7 @@ public partial class SettingsViewModel : ObservableObject
             ? _localizer["Settings.Elevation.Admin"]
             : _localizer["Settings.Elevation.Standard"];
 
-    public string AppVersion => typeof(App).Assembly.GetName().Version?.ToString() ?? "—";
+    public string AppVersion => AppVersionFormatter.FromAssembly(typeof(App).Assembly);
 
     public string DotNetVersion => Environment.Version.ToString();
 
