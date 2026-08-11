@@ -1,0 +1,101 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version (e.g. 1.0.0 or v1.0.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Resolve version
+        id: ver
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $raw = "${{ inputs.version }}"
+          } else {
+            $raw = "${{ github.ref_name }}"
+          }
+          $v = $raw.Trim()
+          if ($v.StartsWith("v") -or $v.StartsWith("V")) { $v = $v.Substring(1) }
+          if ($v -notmatch '^\d+\.\d+\.\d+(\.\d+)?$') {
+            throw "Invalid version '$raw'. Use like v1.0.0 or 1.0.0"
+          }
+          "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Resolved version: $v"
+
+      - name: Restore
+        run: dotnet restore FO-PID.sln
+
+      - name: Test
+        run: dotnet test tests/FoPid.Core.Tests/FoPid.Core.Tests.csproj --configuration Release --filter "Category!=Integration" --no-restore
+
+      - name: Publish
+        run: >
+          dotnet publish src/FoPid.App/FoPid.App.csproj
+          -c Release -r win-x64 --self-contained true
+          -p:Platform=x64
+          -p:Version=${{ steps.ver.outputs.version }}
+          -o artifacts/publish/win-x64
+
+      - name: Zip portable
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.ver.outputs.version }}"
+          $zip = "artifacts/FO-PID-$ver-win-x64.zip"
+          Compress-Archive -Path "artifacts/publish/win-x64/*" -DestinationPath $zip -Force
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.ver.outputs.version }}"
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "ISCC not found at $iscc" }
+          & $iscc "installer\FoPid.iss" "/DAppVersion=$ver"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: fo-pid-${{ steps.ver.outputs.version }}-win-x64
+          path: |
+            artifacts/FO-PID-${{ steps.ver.outputs.version }}-win-x64.zip
+            artifacts/FO-PID-Setup-${{ steps.ver.outputs.version }}.exe
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/FO-PID-${{ steps.ver.outputs.version }}-win-x64.zip
+            artifacts/FO-PID-Setup-${{ steps.ver.outputs.version }}.exe
+          body: |
+            FO-PID ${{ steps.ver.outputs.version }}
+
+            - Platform: Windows x64
+            - Packaging: self-contained (runtime included)
+            - Files: Setup.exe installer + portable ZIP
+          fail_on_unmatched_files: true
