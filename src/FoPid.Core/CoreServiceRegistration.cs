@@ -23,6 +23,9 @@ public static class CoreServiceRegistration
         services.AddSingleton<IHttpSysInspector, HttpSysInspector>();
         services.AddSingleton<IUrlAclProvider, UrlAclProvider>();
         services.AddSingleton<IPortProxyProvider, PortProxyProvider>();
+        services.AddSingleton<IFreePortFinder, FreePortFinder>();
+        services.AddSingleton<IFirewallInspector, FirewallInspector>();
+        services.AddSingleton<IContainerOwnerResolver, ContainerOwnerResolver>();
         services.AddSingleton<RemediationPlanner>();
         services.AddSingleton<SystemHealthChecker>();
         services.AddSingleton<IPortDiagnosticEngine, PortDiagnosticEngine>();

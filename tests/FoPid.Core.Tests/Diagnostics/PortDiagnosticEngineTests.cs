@@ -40,6 +40,24 @@ public sealed class PortDiagnosticEngineTests
   }
 
   [Fact]
+  public async Task Diagnose_firewall_block_adds_warning_and_hints_are_exposed()
+  {
+    var h = new DiagnosticTestHarness();
+    h.SocketTable.Sockets = [
+      new SocketOwner(PortProtocol.Tcp, "0.0.0.0", Port, null, 0, TcpConnState.Listen, 12345, false)
+    ];
+    h.ProcessInspector.Processes[12345] = MakeProcess(12345, "dotnet");
+    h.Firewall.Info = new(FirewallStatus.NoRuleDefaultBlock, "Public", true, [], null);
+    h.Owners.Hints = [new OwnerHint(OwnerKind.Docker, "web", null)];
+
+    var result = await h.CreateEngine().DiagnoseAsync(Port, PortProtocol.Tcp, CancellationToken.None);
+
+    Assert.Contains(result.Warnings, w => w.Id == "FIREWALL_INBOUND_BLOCKED");
+    Assert.Equal(FirewallStatus.NoRuleDefaultBlock, result.Firewall?.Status);
+    Assert.Single(result.OwnerHints);
+  }
+
+  [Fact]
   public async Task Diagnose_udp_row_returns_OccupiedByProcess()
   {
     var h = new DiagnosticTestHarness();

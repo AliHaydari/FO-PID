@@ -16,6 +16,8 @@ internal sealed class DiagnosticTestHarness
     public FakeUrlAclProvider UrlAcls { get; } = new();
     public FakePortProxyProvider PortProxies { get; } = new();
     public FakeProcessInspector ProcessInspector { get; } = new();
+    public FakeFirewallInspector Firewall { get; } = new();
+    public FakeContainerOwnerResolver Owners { get; } = new();
     public bool IsElevated { get; set; } = true;
 
     public PortDiagnosticEngine CreateEngine() =>
@@ -29,6 +31,8 @@ internal sealed class DiagnosticTestHarness
             UrlAcls,
             PortProxies,
             ProcessInspector,
+            Firewall,
+            Owners,
             new FakeElevationContext(IsElevated),
             new RemediationPlanner(),
             new SystemHealthChecker());

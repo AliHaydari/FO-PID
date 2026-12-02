@@ -21,6 +21,8 @@ public sealed class PortDiagnosticEngine : IPortDiagnosticEngine
     private readonly IUrlAclProvider _urlAcls;
     private readonly IPortProxyProvider _portProxies;
     private readonly IProcessInspector _processInspector;
+    private readonly IFirewallInspector _firewall;
+    private readonly IContainerOwnerResolver _owners;
     private readonly IElevationContext _elevation;
     private readonly RemediationPlanner _planner;
     private readonly SystemHealthChecker _healthChecker;
@@ -35,6 +37,8 @@ public sealed class PortDiagnosticEngine : IPortDiagnosticEngine
         IUrlAclProvider urlAcls,
         IPortProxyProvider portProxies,
         IProcessInspector processInspector,
+        IFirewallInspector firewall,
+        IContainerOwnerResolver owners,
         IElevationContext elevation,
         RemediationPlanner planner,
         SystemHealthChecker healthChecker)
@@ -48,6 +52,8 @@ public sealed class PortDiagnosticEngine : IPortDiagnosticEngine
         _urlAcls = urlAcls;
         _portProxies = portProxies;
         _processInspector = processInspector;
+        _firewall = firewall;
+        _owners = owners;
         _elevation = elevation;
         _planner = planner;
         _healthChecker = healthChecker;
@@ -129,7 +135,29 @@ public sealed class PortDiagnosticEngine : IPortDiagnosticEngine
             ? _processInspector.GetMany(pids)
             : [];
 
+        var ownerPaths = processes.Select(p => p.ExecutablePath).OfType<string>().ToList();
+        var firewall = await SafeCollectAsync(
+            "Firewall", () => _firewall.InspectAsync(port, protocol, budgetCt, ownerPaths),
+            (FirewallInfo?)null, errors, ct);
+        if (firewall?.Error is { } fwError)
+            errors.Add($"Firewall: {fwError}");
+
         var diagnosisWarnings = new List<SystemHealthWarning>(portWarnings);
+        if (verdict is PortVerdict.OccupiedByProcess or PortVerdict.Free
+            && firewall?.Status is FirewallStatus.Blocked or FirewallStatus.NoRuleDefaultBlock)
+            diagnosisWarnings.Add(new SystemHealthWarning(
+                "FIREWALL_INBOUND_BLOCKED",
+                "Warning.FirewallInboundBlocked.Title",
+                "Warning.FirewallInboundBlocked.Detail",
+                port.ToString(),
+                null));
+
+        IReadOnlyList<OwnerHint> ownerHints = [];
+        if (verdict == PortVerdict.OccupiedByProcess)
+            ownerHints = await SafeCollectAsync(
+                "Owner attribution",
+                () => _owners.ResolveAsync(port, protocol, processes.Select(p => p.Name).ToList(), budgetCt),
+                ownerHints, errors, ct);
         var matchingHttp = httpRegistrations.Where(r => HttpSysCoversPort(r, port)).ToList();
 
         var remediations = _planner.Plan(new PortDiagnosis(
@@ -147,7 +175,11 @@ public sealed class PortDiagnosticEngine : IPortDiagnosticEngine
             _elevation.IsElevated, probes, portSockets, processes,
             matchingHttp, matchingExclusions, matchingUrlAcls, matchingPortProxies,
             isInRegistryReserved, tcpDynamicV4, isInsideDynamic,
-            remediations, diagnosisWarnings, errors);
+            remediations, diagnosisWarnings, errors)
+        {
+            Firewall = firewall,
+            OwnerHints = ownerHints
+        };
 
         foreach (var w in _healthChecker.Check(interim, allExclusions, dynamicRangeList, _elevation.IsElevated))
             if (!diagnosisWarnings.Any(d => d.Id == w.Id))

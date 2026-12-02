@@ -19,4 +19,8 @@ public sealed record PortDiagnosis(
     bool IsInsideDynamicRange,
     IReadOnlyList<RemediationOption> Remediations,
     IReadOnlyList<SystemHealthWarning> Warnings,
-    IReadOnlyList<string> CollectionErrors);   // non-fatal provider failures, shown in a footer
+    IReadOnlyList<string> CollectionErrors)   // non-fatal provider failures, shown in a footer
+{
+    public FirewallInfo? Firewall { get; init; }
+    public IReadOnlyList<OwnerHint> OwnerHints { get; init; } = [];
+}
