@@ -52,6 +52,19 @@ dotnet publish (Join-Path $RepoRoot "src\FoPid.App\FoPid.App.csproj") `
     -o $PublishDir
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed ($LASTEXITCODE)" }
 
+# Single-file self-contained CLI next to the app exe (adds only fopid-cli.exe, no shared-file conflicts).
+dotnet publish (Join-Path $RepoRoot "src\FoPid.Cli\FoPid.Cli.csproj") `
+    -c Release `
+    -r win-x64 `
+    --self-contained true `
+    -p:PublishSingleFile=true `
+    -p:IncludeNativeLibrariesForSelfExtract=true `
+    -p:DebugType=none `
+    -p:Version=$Version `
+    -o $PublishDir
+if ($LASTEXITCODE -ne 0) { throw "dotnet publish (CLI) failed ($LASTEXITCODE)" }
+if (-not (Test-Path (Join-Path $PublishDir "fopid-cli.exe"))) { throw "Publish output is missing fopid-cli.exe" }
+
 # WinUI unpackaged apps need the PRI next to the exe. With EnableMsixTooling=true
 # the compiled XAML is packaged inside FoPid.pri; without it, publish omits the PRI
 # and the installed app crashes in Microsoft.UI.Xaml.dll (0xC000027B).

@@ -394,3 +394,16 @@ FO-PID has two levels of protection:
 ### Copy commands
 
 **Copy commands** puts the equivalent CLI commands on your clipboard. Review them before running in an elevated terminal outside FO-PID.
+
+## 11. Command line (fopid-cli)
+
+`fopid-cli.exe` is installed next to `FoPid.exe`. Run it from a terminal; some details (owning process, services, http.sys, firewall) need an elevated prompt. It never elevates itself.
+
+| Command | Purpose |
+|---|---|
+| `fopid-cli check <port> [--udp] [--json\|--md]` | Full diagnosis report (plain text by default) |
+| `fopid-cli free [<near-port>] [--count N] [--udp] [--allow-dynamic] [--json]` | Nearest free ports (default near 8080, count 5) |
+| `fopid-cli scan <from>-<to> [--udp] [--all] [--json]` | Non-free ports in a range, one per line: `port status process/pid` |
+| `fopid-cli --help`, `--version` | Usage and version |
+
+Exit codes: `0` success/free, `1` port blocked or occupied, `2` usage error, `3` unexpected error.

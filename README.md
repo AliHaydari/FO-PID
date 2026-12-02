@@ -52,6 +52,19 @@ Release build:
 dotnet build FO-PID.sln -c Release -p:Platform=x64
 ```
 
+## Command line (`fopid-cli`)
+
+`fopid-cli.exe` ships next to `FoPid.exe` (ZIP and Setup; the installer has an optional "Add fopid-cli to PATH" task).
+
+```powershell
+fopid-cli check 8080 [--udp] [--json|--md]        # diagnosis report; exit 0 = free, 1 = blocked
+fopid-cli free 8080 [--count 5] [--udp] [--allow-dynamic] [--json]
+fopid-cli scan 8000-8100 [--udp] [--all] [--json]  # non-free ports only, unless --all
+fopid-cli --help | --version
+```
+
+Exit codes: 0 success/free, 1 port blocked/occupied, 2 usage error, 3 unexpected error. Some details (owning process, services, http.sys, firewall) need an elevated prompt; the tool never elevates itself.
+
 ## Manual `netsh` cheat-sheet
 
 Use these when you want to inspect the same data FO-PID collects, or when running without the app.
