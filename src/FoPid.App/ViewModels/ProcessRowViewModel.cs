@@ -87,7 +87,7 @@ public sealed partial class ProcessRowViewModel : ObservableObject
             RequiresReboot: false,
             Risk: RemediationRisk.Medium,
             "Remediation.StopService.Confirm",
-            [$"sc stop {service.ServiceName}"]);
+            (string[])[$"sc stop {service.ServiceName}"]);
 
         await _executeRemediationAsync(option);
     }
@@ -140,7 +140,7 @@ public sealed partial class ProcessRowViewModel : ObservableObject
                 RequiresReboot: false,
                 Risk: RemediationRisk.High,
                 "Remediation.KillProcessTree.Confirm",
-                [$"taskkill /PID {Process.ProcessId} /T"])
+                (string[])[$"taskkill /PID {Process.ProcessId} /T"])
             : new RemediationOption(
                 "KILL_PROCESS",
                 "Remediation.KillProcess.Title",
@@ -150,5 +150,5 @@ public sealed partial class ProcessRowViewModel : ObservableObject
                 RequiresReboot: false,
                 Risk: RemediationRisk.High,
                 "Remediation.KillProcess.Confirm",
-                [$"taskkill /PID {Process.ProcessId}"]);
+                (string[])[$"taskkill /PID {Process.ProcessId}"]);
 }

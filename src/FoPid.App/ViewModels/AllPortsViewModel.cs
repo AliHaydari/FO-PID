@@ -60,30 +60,30 @@ public partial class AllPortsViewModel : ObservableObject
     public ObservableCollection<AllPortsRowViewModel> FilteredRows { get; }
 
     [ObservableProperty]
-    private string _searchText = string.Empty;
+    public partial string SearchText { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private int _protocolFilterIndex;
+    public partial int ProtocolFilterIndex { get; set; }
 
     [ObservableProperty]
-    private bool _listeningOnly = true;
+    public partial bool ListeningOnly { get; set; } = true;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsIdle))]
-    private bool _isRefreshing;
+    public partial bool IsRefreshing { get; set; }
 
     [ObservableProperty]
-    private bool _autoRefresh;
+    public partial bool AutoRefresh { get; set; }
 
     [ObservableProperty]
-    private bool _isCopyNoticeOpen;
+    public partial bool IsCopyNoticeOpen { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SnapshotLabel))]
-    private bool _hasSnapshot;
+    public partial bool HasSnapshot { get; set; }
 
     [ObservableProperty]
-    private bool _showChanges;
+    public partial bool ShowChanges { get; set; }
 
     public bool IsIdle => !IsRefreshing;
 
@@ -120,10 +120,10 @@ public partial class AllPortsViewModel : ObservableObject
         sortColumn == column ? $"{label} {(descending ? "▼" : "▲")}" : label;
 
     [ObservableProperty]
-    private string _sortColumn = "Port";
+    public partial string SortColumn { get; set; } = "Port";
 
     [ObservableProperty]
-    private bool _sortDescending;
+    public partial bool SortDescending { get; set; }
 
     public string Title => _localizer["AllPorts.Title"];
 
@@ -231,7 +231,7 @@ public partial class AllPortsViewModel : ObservableObject
             RequiresReboot: false,
             Risk: RemediationRisk.High,
             "Remediation.KillProcess.Confirm",
-            [$"taskkill /PID {row.Pid}"]);
+            (string[])[$"taskkill /PID {row.Pid}"]);
 
         if (_settingsStore.Load().ConfirmBeforeKill)
         {
@@ -441,8 +441,8 @@ public partial class AllPortsViewModel : ObservableObject
             TimeSpan.Zero,
             false,
             [],
-            [row.Socket],
-            [proc],
+            (SocketOwner[])[row.Socket],
+            (ProcessInfo[])[proc],
             [],
             [],
             [],

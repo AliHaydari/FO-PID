@@ -112,5 +112,5 @@ static bool TryPort(string s, out int port) => int.TryParse(s, out port) && port
 static int Fail(string message)
 {
     Console.Error.WriteLine($"error: {message}\nRun 'fopid-cli --help' for usage.");
-    return 2;
+    return Usage;
 }

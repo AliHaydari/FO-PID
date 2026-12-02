@@ -28,7 +28,7 @@ public sealed partial class AllPortsRowViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsNew), nameof(IsGone), nameof(ChangeText), nameof(RowOpacity))]
-    private RowChange _change;
+    public partial RowChange Change { get; set; }
 
     public bool IsNew => Change == RowChange.New;
 

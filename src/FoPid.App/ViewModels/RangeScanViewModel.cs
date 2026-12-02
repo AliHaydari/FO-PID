@@ -48,40 +48,40 @@ public partial class RangeScanViewModel : ObservableObject
     public ObservableCollection<RangeScanResultViewModel> Results { get; }
 
     [ObservableProperty]
-    private double _fromPort = 1000;
+    public partial double FromPort { get; set; } = 1000;
 
     [ObservableProperty]
-    private double _toPort = 1999;
+    public partial double ToPort { get; set; } = 1999;
 
     [ObservableProperty]
-    private int _protocolIndex;
+    public partial int ProtocolIndex { get; set; }
 
     [ObservableProperty]
-    private bool _deepProbe;
+    public partial bool DeepProbe { get; set; }
 
     [ObservableProperty]
-    private bool _isScanning;
+    public partial bool IsScanning { get; set; }
 
     [ObservableProperty]
-    private double _progress;
+    public partial double Progress { get; set; }
 
     [ObservableProperty]
-    private string _summaryText = string.Empty;
+    public partial string SummaryText { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private bool _hasResults;
+    public partial bool HasResults { get; set; }
 
     [ObservableProperty]
-    private string? _deepProbeCapWarning;
+    public partial string? DeepProbeCapWarning { get; set; }
 
     [ObservableProperty]
-    private bool _showOnlyProblems = true;
+    public partial bool ShowOnlyProblems { get; set; } = true;
 
     [ObservableProperty]
-    private string _progressText = string.Empty;
+    public partial string ProgressText { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private bool _showEmptyState;
+    public partial bool ShowEmptyState { get; set; }
 
     private readonly List<RangeScanResultViewModel> _all = new();
     private int _freeCount;

@@ -37,7 +37,7 @@ public sealed partial class RangeScanPage : Page
         // Value/Text are not committed yet when Enter arrives; read the inner TextBox.
         if (e.OriginalSource is TextBox { Text: var text } && double.TryParse(text, out var typed))
         {
-            if (sender == FromBox)
+            if (ReferenceEquals(sender, FromBox))
                 ViewModel.FromPort = typed;
             else
                 ViewModel.ToPort = typed;

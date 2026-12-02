@@ -23,13 +23,13 @@ public partial class ShellViewModel : ObservableObject
     private Type? _currentPageType;
 
     [ObservableProperty]
-    private bool _isUpdateBarOpen;
+    public partial bool IsUpdateBarOpen { get; set; }
 
     [ObservableProperty]
-    private string _updateMessage = string.Empty;
+    public partial string UpdateMessage { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private Uri? _updateUri;
+    public partial Uri? UpdateUri { get; set; }
 
     public string UpdateDownloadText => Loc["Update.Download"];
 

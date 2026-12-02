@@ -137,7 +137,7 @@ public sealed class PortDiagnosticEngine : IPortDiagnosticEngine
 
         var ownerPaths = processes.Select(p => p.ExecutablePath).OfType<string>().ToList();
         var firewall = await SafeCollectAsync(
-            "Firewall", () => _firewall.InspectAsync(port, protocol, budgetCt, ownerPaths),
+            "Firewall", async () => (FirewallInfo?)await _firewall.InspectAsync(port, protocol, budgetCt, ownerPaths),
             (FirewallInfo?)null, errors, ct);
         if (firewall?.Error is { } fwError)
             errors.Add($"Firewall: {fwError}");

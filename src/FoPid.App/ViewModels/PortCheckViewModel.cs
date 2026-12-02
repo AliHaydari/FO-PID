@@ -84,34 +84,34 @@ public partial class PortCheckViewModel : ObservableObject
     public bool HasRecents => Recents.Count > 0;
 
     [ObservableProperty]
-    private bool _isCopied;
+    public partial bool IsCopied { get; set; }
 
     [ObservableProperty]
-    private double _portValue = 8081;
+    public partial double PortValue { get; set; } = 8081;
 
     [ObservableProperty]
-    private int _selectedProtocolIndex;
+    public partial int SelectedProtocolIndex { get; set; }
 
     [ObservableProperty]
-    private bool _isChecking;
+    public partial bool IsChecking { get; set; }
 
     [ObservableProperty]
-    private bool _hasDiagnosis;
+    public partial bool HasDiagnosis { get; set; }
 
     [ObservableProperty]
-    private PortDiagnosis? _diagnosis;
+    public partial PortDiagnosis? Diagnosis { get; set; }
 
     [ObservableProperty]
-    private string? _beforeAfterText;
+    public partial string? BeforeAfterText { get; set; }
 
     [ObservableProperty]
-    private string _verdictHeadline = string.Empty;
+    public partial string VerdictHeadline { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private string? _verdictSubtitle;
+    public partial string? VerdictSubtitle { get; set; }
 
     [ObservableProperty]
-    private bool _isFavorite;
+    public partial bool IsFavorite { get; set; }
 
     public string Title => _localizer["PortCheck.Title"];
 

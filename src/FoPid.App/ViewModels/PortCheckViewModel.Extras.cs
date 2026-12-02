@@ -39,22 +39,22 @@ public partial class PortCheckViewModel
     public ObservableCollection<ProfileResultRow> ProfileResults { get; } = new();
 
     [ObservableProperty]
-    private bool _showFreePorts;
+    public partial bool ShowFreePorts { get; set; }
 
     [ObservableProperty]
-    private bool _freePortsEmpty;
+    public partial bool FreePortsEmpty { get; set; }
 
     [ObservableProperty]
-    private bool _isWatching;
+    public partial bool IsWatching { get; set; }
 
     [ObservableProperty]
-    private string _watchStatusText = string.Empty;
+    public partial string WatchStatusText { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private ProjectProfile? _selectedProfile;
+    public partial ProjectProfile? SelectedProfile { get; set; }
 
     [ObservableProperty]
-    private bool _isProfileChecking;
+    public partial bool IsProfileChecking { get; set; }
 
     private int CurrentPort => (int)Math.Clamp(Math.Round(PortValue), 1, 65535);
 

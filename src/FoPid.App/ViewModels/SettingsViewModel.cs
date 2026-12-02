@@ -14,6 +14,7 @@ public partial class SettingsViewModel : ObservableObject
     private readonly IElevationContext _elevation;
     private readonly IThemeService _themeService;
     private readonly IUpdateChecker _updateChecker;
+    private bool _loading;
 
     public SettingsViewModel(
         ILocalizer localizer,
@@ -29,14 +30,16 @@ public partial class SettingsViewModel : ObservableObject
         _themeService = themeService;
 
         var settings = _settingsStore.Load();
-        _selectedLanguage = settings.Language;
-        _selectedTheme = settings.Theme;
-        _alwaysRunAsAdministrator = settings.AlwaysRunAsAdministrator;
-        _confirmBeforeKill = settings.ConfirmBeforeKill;
-        _closeToTray = settings.CloseToTray;
-        _startMinimizedToTray = settings.StartMinimizedToTray;
-        _globalHotkeyEnabled = settings.GlobalHotkeyEnabled;
-        _checkForUpdatesOnStartup = settings.CheckForUpdatesOnStartup;
+        _loading = true; // initial values must not trigger On...Changed (persist, theme apply, relaunch)
+        SelectedLanguage = settings.Language;
+        SelectedTheme = settings.Theme;
+        AlwaysRunAsAdministrator = settings.AlwaysRunAsAdministrator;
+        ConfirmBeforeKill = settings.ConfirmBeforeKill;
+        CloseToTray = settings.CloseToTray;
+        StartMinimizedToTray = settings.StartMinimizedToTray;
+        GlobalHotkeyEnabled = settings.GlobalHotkeyEnabled;
+        CheckForUpdatesOnStartup = settings.CheckForUpdatesOnStartup;
+        _loading = false;
 
         _localizer.PropertyChanged += (_, e) =>
         {
@@ -123,7 +126,7 @@ public partial class SettingsViewModel : ObservableObject
     public string AboutCopyText =>
         $"{VersionLabel}: {AppVersion}\n{WindowsSdkLabel}: {WindowsSdkVersion}\n{DotNetLabel}: {DotNetVersion}\n{ElevationStateLabel}: {ElevationStateValue}";
 
-    public IReadOnlyList<ShortcutItem> Shortcuts =>
+    public ShortcutItem[] Shortcuts =>
     [
         new("Ctrl+1", _localizer["Shell.Nav.PortCheck"]),
         new("Ctrl+2", _localizer["Shell.Nav.AllPorts"]),
@@ -147,7 +150,7 @@ public partial class SettingsViewModel : ObservableObject
 
     public string PersianLanguageLabel => _localizer["Settings.Language.Persian"];
 
-    public IReadOnlyList<AppTheme> Themes { get; } =
+    public AppTheme[] Themes { get; } =
         [AppTheme.System, AppTheme.Light, AppTheme.Dark];
 
     public string LanguageDisplayName(AppLanguage language) =>
@@ -166,31 +169,33 @@ public partial class SettingsViewModel : ObservableObject
         };
 
     [ObservableProperty]
-    private AppLanguage _selectedLanguage;
+    public partial AppLanguage SelectedLanguage { get; set; }
 
     [ObservableProperty]
-    private AppTheme _selectedTheme;
+    public partial AppTheme SelectedTheme { get; set; }
 
     [ObservableProperty]
-    private bool _alwaysRunAsAdministrator;
+    public partial bool AlwaysRunAsAdministrator { get; set; }
 
     [ObservableProperty]
-    private bool _confirmBeforeKill;
+    public partial bool ConfirmBeforeKill { get; set; }
 
     [ObservableProperty]
-    private bool _closeToTray;
+    public partial bool CloseToTray { get; set; }
 
     [ObservableProperty]
-    private bool _startMinimizedToTray;
+    public partial bool StartMinimizedToTray { get; set; }
 
     [ObservableProperty]
-    private bool _globalHotkeyEnabled;
+    public partial bool GlobalHotkeyEnabled { get; set; }
 
     [ObservableProperty]
-    private bool _checkForUpdatesOnStartup;
+    public partial bool CheckForUpdatesOnStartup { get; set; }
 
     partial void OnSelectedLanguageChanged(AppLanguage value)
     {
+        if (_loading) return;
+
         if (_localizer.Language != value)
             _localizer.Language = value;
 
@@ -199,37 +204,59 @@ public partial class SettingsViewModel : ObservableObject
 
     partial void OnSelectedThemeChanged(AppTheme value)
     {
+        if (_loading) return;
+
         _themeService.Apply(value);
         PersistSettings();
     }
 
     partial void OnAlwaysRunAsAdministratorChanged(bool value)
     {
+        if (_loading) return;
+
         PersistSettings();
         if (value && !_elevation.IsElevated)
             _elevation.TryRelaunchElevated(null);
     }
 
-    partial void OnConfirmBeforeKillChanged(bool value) => PersistSettings();
+    partial void OnConfirmBeforeKillChanged(bool value)
+    {
+        if (_loading) return;
+        PersistSettings();
+    }
 
-    partial void OnCloseToTrayChanged(bool value) => PersistSettings();
+    partial void OnCloseToTrayChanged(bool value)
+    {
+        if (_loading) return;
+        PersistSettings();
+    }
 
-    partial void OnStartMinimizedToTrayChanged(bool value) => PersistSettings();
+    partial void OnStartMinimizedToTrayChanged(bool value)
+    {
+        if (_loading) return;
+        PersistSettings();
+    }
 
-    partial void OnCheckForUpdatesOnStartupChanged(bool value) => PersistSettings();
+    partial void OnCheckForUpdatesOnStartupChanged(bool value)
+    {
+        if (_loading) return;
+        PersistSettings();
+    }
 
     partial void OnGlobalHotkeyEnabledChanged(bool value)
     {
+        if (_loading) return;
+
         PersistSettings();
         App.MainWindow?.SetHotkeyEnabled(value);
     }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(UpdateLinkVisibility), nameof(UpdateUri))]
-    private string? _updateUrl;
+    public partial string? UpdateUrl { get; set; }
 
     [ObservableProperty]
-    private string _updateStatus = string.Empty;
+    public partial string UpdateStatus { get; set; } = string.Empty;
 
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private async Task CheckNowAsync()
