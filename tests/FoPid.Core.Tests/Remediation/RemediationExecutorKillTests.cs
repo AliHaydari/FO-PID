@@ -7,6 +7,7 @@ using Xunit;
 
 namespace FoPid.Core.Tests.Remediation;
 
+[Trait("Category", "Integration")]
 public sealed class RemediationExecutorKillTests
 {
     [Fact]

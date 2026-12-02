@@ -17,6 +17,7 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -46,6 +47,7 @@ jobs:
         run: dotnet restore FO-PID.sln -p:Platform=x64
 
       - name: Test
+        timeout-minutes: 10
         run: dotnet test tests/FoPid.Core.Tests/FoPid.Core.Tests.csproj --configuration Release -p:Platform=x64 --filter "Category!=Integration" --no-restore
 
       - name: Publish

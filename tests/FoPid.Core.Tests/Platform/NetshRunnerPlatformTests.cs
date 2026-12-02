@@ -3,6 +3,7 @@ using Xunit;
 
 namespace FoPid.Core.Tests.Platform;
 
+[Trait("Category", "Integration")]
 public sealed class NetshRunnerPlatformTests
 {
     [Fact]
