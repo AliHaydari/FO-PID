@@ -25,6 +25,25 @@ public sealed class PortDiagnosticEngineTests
   }
 
   [Fact]
+  public async Task Diagnose_http_sys_named_queue_adds_Iis_owner_hint()
+  {
+    var h = new DiagnosticTestHarness();
+    h.SocketTable.Sockets = [
+      new SocketOwner(PortProtocol.Tcp, "0.0.0.0", Port, null, 0, TcpConnState.Listen, 4, false)
+    ];
+    h.HttpSys.Registrations = [
+      new HttpSysRegistration(5120, "w3wp.exe", [], ["HTTP://*:8283/"], "DefaultAppPool")
+    ];
+
+    var result = await h.CreateEngine().DiagnoseAsync(Port, PortProtocol.Tcp, CancellationToken.None);
+
+    var hint = Assert.Single(result.OwnerHints);
+    Assert.Equal(OwnerKind.Iis, hint.Kind);
+    Assert.Equal("DefaultAppPool", hint.Name);
+    Assert.Equal("HTTP://*:8283/", hint.Detail);
+  }
+
+  [Fact]
   public async Task Diagnose_tcp_listen_row_returns_OccupiedByProcess()
   {
     var h = new DiagnosticTestHarness();

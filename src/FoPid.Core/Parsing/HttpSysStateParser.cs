@@ -8,6 +8,7 @@ internal static partial class HttpSysStateParser
     private static readonly Regex ProcessLine = ProcessLineRegex();
     private static readonly Regex ServicesLine = ServicesLineRegex();
     private static readonly Regex UrlLine = UrlLineRegex();
+    private static readonly Regex QueueLine = QueueLineRegex();
 
     public static IReadOnlyList<HttpSysRegistration> Parse(string output)
     {
@@ -19,6 +20,7 @@ internal static partial class HttpSysStateParser
         string? currentImage = null;
         List<string>? currentServices = null;
         List<string>? currentUrls = null;
+        string? queueName = null;
 
         void EmitCurrent()
         {
@@ -29,7 +31,8 @@ internal static partial class HttpSysStateParser
                 currentPid.Value,
                 currentImage ?? string.Empty,
                 currentServices ?? [],
-                currentUrls ?? []));
+                currentUrls ?? [],
+                queueName));
             currentPid = null;
             currentImage = null;
             currentServices = null;
@@ -39,6 +42,15 @@ internal static partial class HttpSysStateParser
         foreach (var rawLine in output.Split('\n'))
         {
             var line = rawLine.TrimEnd('\r');
+
+            var queueMatch = QueueLine.Match(line);
+            if (queueMatch.Success)
+            {
+                EmitCurrent();
+                var name = queueMatch.Groups[1].Value;
+                queueName = name.StartsWith("Request queue is unnamed", StringComparison.OrdinalIgnoreCase) ? null : name;
+                continue;
+            }
 
             var processMatch = ProcessLine.Match(line);
             if (processMatch.Success)
@@ -71,6 +83,9 @@ internal static partial class HttpSysStateParser
         EmitCurrent();
         return registrations;
     }
+
+    [GeneratedRegex(@"^\s*Request queue name:\s*(.+?)\s*$", RegexOptions.IgnoreCase | RegexOptions.Compiled)]
+    private static partial Regex QueueLineRegex();
 
     [GeneratedRegex(@"^\s*ID:\s*(\d+),\s*image:\s*(.+?)\s*$", RegexOptions.Compiled)]
     private static partial Regex ProcessLineRegex();

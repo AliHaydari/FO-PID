@@ -19,6 +19,35 @@ public sealed class HttpSysStateParserTests
   }
 
   [Fact]
+  public void Parse_named_queue_captures_queue_name_and_urls_and_unnamed_is_null()
+  {
+    const string output =
+"""
+Request queue name: DefaultAppPool
+    Version: 2.0
+    State: Active
+    Processes:
+        ID: 5120, image: w3wp.exe
+    Registered URLs:
+        HTTP://*:80/
+        HTTP://*:8080/
+
+Request queue name: Request queue is unnamed.
+    Processes:
+        ID: 4892, image: <?>
+        Services: GameSDK Service
+""";
+
+    var registrations = HttpSysStateParser.Parse(output);
+
+    Assert.Equal(2, registrations.Count);
+    Assert.Equal("DefaultAppPool", registrations[0].RequestQueueName);
+    Assert.Equal(5120, registrations[0].ProcessId);
+    Assert.Equal(["HTTP://*:80/", "HTTP://*:8080/"], registrations[0].RegisteredUrls);
+    Assert.Null(registrations[1].RequestQueueName);
+  }
+
+  [Fact]
   public void Parse_empty_input_returns_empty_without_throw()
   {
     var registrations = HttpSysStateParser.Parse("");

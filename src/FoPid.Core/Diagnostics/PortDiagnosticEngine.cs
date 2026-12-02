@@ -159,6 +159,14 @@ public sealed class PortDiagnosticEngine : IPortDiagnosticEngine
                 () => _owners.ResolveAsync(port, protocol, processes.Select(p => p.Name).ToList(), budgetCt),
                 ownerHints, errors, ct);
         var matchingHttp = httpRegistrations.Where(r => HttpSysCoversPort(r, port)).ToList();
+        if (verdict == PortVerdict.OccupiedByHttpSys)
+            ownerHints = [.. ownerHints, .. matchingHttp
+                .Where(r => r.RequestQueueName is not null)
+                .GroupBy(r => r.RequestQueueName!)
+                .Select(g => new OwnerHint(OwnerKind.Iis, g.Key,
+                    string.Join(", ", g.SelectMany(r => r.RegisteredUrls)
+                        .Where(u => u.Contains($":{port}/", StringComparison.Ordinal))
+                        .Distinct(StringComparer.OrdinalIgnoreCase))))];
 
         var remediations = _planner.Plan(new PortDiagnosis(
             port, protocol, verdict, DateTimeOffset.UtcNow, sw.Elapsed,
