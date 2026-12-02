@@ -22,9 +22,10 @@ public static class AppServiceRegistration
         services.AddSingleton<IThemeService, ThemeService>();
         services.AddSingleton<IDialogService, DialogService>();
         services.AddSingleton<ShellViewModel>();
-        services.AddTransient<PortCheckViewModel>();
-        services.AddTransient<AllPortsViewModel>();
-        services.AddTransient<RangeScanViewModel>();
+        // Singletons so results survive page navigation (pages themselves are recreated).
+        services.AddSingleton<PortCheckViewModel>();
+        services.AddSingleton<AllPortsViewModel>();
+        services.AddSingleton<RangeScanViewModel>();
         services.AddTransient<SettingsViewModel>();
         return services;
     }

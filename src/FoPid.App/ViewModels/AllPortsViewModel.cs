@@ -21,6 +21,8 @@ public partial class AllPortsViewModel : ObservableObject
     private readonly ShellViewModel _shell;
     private readonly ILocalizer _localizer;
     private List<AllPortsRowViewModel> _allRows = [];
+    private bool _loaded;
+    private int _copyTicket;
 
     public AllPortsViewModel(
         ISocketTableProvider socketTable,
@@ -63,7 +65,36 @@ public partial class AllPortsViewModel : ObservableObject
     private bool _listeningOnly = true;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsIdle))]
     private bool _isRefreshing;
+
+    [ObservableProperty]
+    private bool _autoRefresh;
+
+    [ObservableProperty]
+    private bool _isCopyNoticeOpen;
+
+    public bool IsIdle => !IsRefreshing;
+
+    public string CountText => string.Format(_localizer["AllPorts.Count"], FilteredRows.Count, _allRows.Count);
+
+    public string EmptyText => _localizer[
+        !string.IsNullOrWhiteSpace(SearchText) || ProtocolFilterIndex != 0 ? "AllPorts.EmptyFiltered" : "AllPorts.Empty"];
+
+    public Visibility EmptyVisibility => _loaded && FilteredRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    public string MenuMore => _localizer["AllPorts.Menu.More"];
+
+    public string AutoRefreshLabel => _localizer["AllPorts.AutoRefresh"];
+
+    public string CopiedMessage => _localizer["AllPorts.Copied"];
+
+    public string LoadingLabel => _localizer["AllPorts.Loading"];
+
+    public string HintText => _localizer["AllPorts.Hint"];
+
+    public string HeaderText(string label, string column, string sortColumn, bool descending) =>
+        sortColumn == column ? $"{label} {(descending ? "▼" : "▲")}" : label;
 
     [ObservableProperty]
     private string _sortColumn = "Port";
@@ -118,7 +149,7 @@ public partial class AllPortsViewModel : ObservableObject
     partial void OnSortDescendingChanged(bool value) => ApplyFilterAndSort();
 
     [RelayCommand]
-    private void Refresh() => LoadSockets();
+    private Task RefreshAsync() => LoadSocketsAsync();
 
     [RelayCommand]
     private void SortBy(string column)
@@ -186,15 +217,21 @@ public partial class AllPortsViewModel : ObservableObject
             return;
         }
 
-        LoadSockets();
+        await LoadSocketsAsync();
     }
 
     [RelayCommand]
-    private void CopyPid(AllPortsRowViewModel row)
+    private async Task CopyPidAsync(AllPortsRowViewModel row)
     {
         var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
         package.SetText(row.Pid.ToString());
         Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
+
+        var ticket = ++_copyTicket;
+        IsCopyNoticeOpen = true;
+        await Task.Delay(2000);
+        if (ticket == _copyTicket)
+            IsCopyNoticeOpen = false;
     }
 
     [RelayCommand]
@@ -211,35 +248,45 @@ public partial class AllPortsViewModel : ObservableObject
         });
     }
 
-    public void LoadSockets()
+    public Task EnsureLoadedAsync() => _loaded ? Task.CompletedTask : LoadSocketsAsync();
+
+    public async Task LoadSocketsAsync()
     {
+        if (IsRefreshing)
+            return;
+
         IsRefreshing = true;
         try
         {
-            var sockets = _socketTable.GetAll();
-            var pids = sockets.Select(s => s.ProcessId).Distinct().ToList();
-            var processes = _processInspector.GetMany(pids)
-                .ToDictionary(p => p.ProcessId);
-
-            _allRows = sockets.Select(s =>
-            {
-                var proc = processes.GetValueOrDefault(s.ProcessId);
-                var services = proc?.Services.Count > 0
-                    ? string.Join(" · ", proc.Services.Select(sv => sv.DisplayName))
-                    : "—";
-                return new AllPortsRowViewModel(s, proc?.Name, services)
-                {
-                    ExecutablePath = proc?.ExecutablePath,
-                    IsProtected = proc?.IsProtected == true,
-                };
-            }).ToList();
-
+            _allRows = await Task.Run(BuildRows);
+            _loaded = true;
             ApplyFilterAndSort();
         }
         finally
         {
             IsRefreshing = false;
         }
+    }
+
+    private List<AllPortsRowViewModel> BuildRows()
+    {
+        var sockets = _socketTable.GetAll();
+        var pids = sockets.Select(s => s.ProcessId).Distinct().ToList();
+        var processes = _processInspector.GetMany(pids)
+            .ToDictionary(p => p.ProcessId);
+
+        return sockets.Select(s =>
+        {
+            var proc = processes.GetValueOrDefault(s.ProcessId);
+            var services = proc?.Services.Count > 0
+                ? string.Join(" · ", proc.Services.Select(sv => sv.DisplayName))
+                : "—";
+            return new AllPortsRowViewModel(s, proc?.Name, services)
+            {
+                ExecutablePath = proc?.ExecutablePath,
+                IsProtected = proc?.IsProtected == true,
+            };
+        }).ToList();
     }
 
     private void ApplyFilterAndSort()
@@ -290,9 +337,21 @@ public partial class AllPortsViewModel : ObservableObject
                 : query.OrderBy(r => r.Port),
         };
 
-        FilteredRows.Clear();
-        foreach (var row in query)
-            FilteredRows.Add(row);
+        var sorted = query.ToList();
+        var unchanged = sorted.Count == FilteredRows.Count
+            && sorted.Zip(FilteredRows).All(p => p.First.Socket == p.Second.Socket && p.First.ProcessName == p.Second.ProcessName);
+
+        // Identical results are left untouched so scroll and selection survive auto-refresh ticks.
+        if (!unchanged)
+        {
+            FilteredRows.Clear();
+            foreach (var row in sorted)
+                FilteredRows.Add(row);
+        }
+
+        OnPropertyChanged(nameof(CountText));
+        OnPropertyChanged(nameof(EmptyText));
+        OnPropertyChanged(nameof(EmptyVisibility));
     }
 
     private static PortDiagnosis CreateStubDiagnosis(AllPortsRowViewModel row)
@@ -356,5 +415,12 @@ public partial class AllPortsViewModel : ObservableObject
         OnPropertyChanged(nameof(MenuEndTask));
         OnPropertyChanged(nameof(MenuCopyPid));
         OnPropertyChanged(nameof(MenuOpenLocation));
+        OnPropertyChanged(nameof(MenuMore));
+        OnPropertyChanged(nameof(AutoRefreshLabel));
+        OnPropertyChanged(nameof(CopiedMessage));
+        OnPropertyChanged(nameof(LoadingLabel));
+        OnPropertyChanged(nameof(HintText));
+        OnPropertyChanged(nameof(CountText));
+        OnPropertyChanged(nameof(EmptyText));
     }
 }

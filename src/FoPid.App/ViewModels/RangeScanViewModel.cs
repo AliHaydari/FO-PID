@@ -74,6 +74,36 @@ public partial class RangeScanViewModel : ObservableObject
     [ObservableProperty]
     private string? _deepProbeCapWarning;
 
+    [ObservableProperty]
+    private bool _showOnlyProblems = true;
+
+    [ObservableProperty]
+    private string _progressText = string.Empty;
+
+    [ObservableProperty]
+    private bool _showEmptyState;
+
+    private readonly List<RangeScanResultViewModel> _all = new();
+    private int _freeCount;
+    private int _occupiedCount;
+    private int _excludedCount;
+
+    public string OnlyProblemsLabel => _localizer["RangeScan.OnlyProblems"];
+
+    public string NoProblemsText => _localizer["RangeScan.NoProblems"];
+
+    public string RangeErrorText => _localizer["RangeScan.RangeError"];
+
+    public string ProgressName => _localizer["RangeScan.ProgressName"];
+
+    public string FreeLegend => $"{_localizer["RangeScan.Status.Free"]} ({_freeCount})";
+
+    public string OccupiedLegend => $"{_localizer["RangeScan.Status.Occupied"]} ({_occupiedCount})";
+
+    public string ExcludedLegend => $"{_localizer["RangeScan.Status.Excluded"]} ({_excludedCount})";
+
+    public bool HasRangeError => double.IsNaN(FromPort) || double.IsNaN(ToPort) || FromPort > ToPort;
+
     public string Title => _localizer["RangeScan.Title"];
 
     public string FromLabel => _localizer["RangeScan.From"];
@@ -94,7 +124,7 @@ public partial class RangeScanViewModel : ObservableObject
 
     public string DeepProbeWarning => _localizer["RangeScan.DeepProbeWarning"];
 
-    public bool CanScan => !IsScanning;
+    public bool CanScan => !IsScanning && !HasRangeError;
 
     public bool CanCancel => IsScanning;
 
@@ -109,13 +139,52 @@ public partial class RangeScanViewModel : ObservableObject
 
     partial void OnDeepProbeChanged(bool value) => UpdateDeepProbeCapWarning();
 
-    partial void OnFromPortChanged(double value) => UpdateDeepProbeCapWarning();
+    partial void OnShowOnlyProblemsChanged(bool value) => RefreshVisible();
 
-    partial void OnToPortChanged(double value) => UpdateDeepProbeCapWarning();
+    partial void OnFromPortChanged(double value)
+    {
+        UpdateDeepProbeCapWarning();
+        NotifyRangeChanged();
+    }
+
+    partial void OnToPortChanged(double value)
+    {
+        UpdateDeepProbeCapWarning();
+        NotifyRangeChanged();
+    }
+
+    private void NotifyRangeChanged()
+    {
+        OnPropertyChanged(nameof(HasRangeError));
+        OnPropertyChanged(nameof(CanScan));
+    }
+
+    private void RefreshVisible()
+    {
+        Results.Clear();
+        foreach (var item in _all.Where(r => !ShowOnlyProblems || r.Status != RangeScanStatus.Free))
+            Results.Add(item);
+
+        ShowEmptyState = HasResults && Results.Count == 0;
+    }
+
+    private void UpdateSummary()
+    {
+        _freeCount = _all.Count(r => r.Status == RangeScanStatus.Free);
+        _occupiedCount = _all.Count(r => r.Status == RangeScanStatus.Occupied);
+        _excludedCount = _all.Count(r => r.Status == RangeScanStatus.Excluded);
+        SummaryText = _localizer.Format("RangeScan.Summary", _freeCount, _occupiedCount, _excludedCount);
+        OnPropertyChanged(nameof(FreeLegend));
+        OnPropertyChanged(nameof(OccupiedLegend));
+        OnPropertyChanged(nameof(ExcludedLegend));
+    }
 
     [RelayCommand]
     private async Task ScanAsync()
     {
+        if (!CanScan)
+            return;
+
         var from = (int)Math.Clamp(Math.Round(FromPort), 1, 65535);
         var to = (int)Math.Clamp(Math.Round(ToPort), 1, 65535);
         if (from > to)
@@ -135,9 +204,13 @@ public partial class RangeScanViewModel : ObservableObject
         {
             IsScanning = true;
             Progress = 0;
+            ProgressText = string.Empty;
+            _all.Clear();
             Results.Clear();
             HasResults = false;
+            ShowEmptyState = false;
             SummaryText = string.Empty;
+            var dispatcher = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
 
             var protocol = SelectedProtocol;
             var sockets = _socketTable.GetAll();
@@ -158,27 +231,30 @@ public partial class RangeScanViewModel : ObservableObject
             }
 
             var total = to - from + 1;
-            var freeCount = 0;
-            var occupiedCount = 0;
-            var excludedCount = 0;
             var resultBag = new List<RangeScanResultViewModel>(total);
 
             if (!DeepProbe)
             {
-                for (var p = from; p <= to; p++)
+                var step = Math.Max(1, Math.Min(256, total / 100));
+                var scanned = await Task.Run(() =>
                 {
-                    ct.ThrowIfCancellationRequested();
-                    var status = ClassifyPort(p, occupied, excluded);
-                    resultBag.Add(CreateResult(p, status));
-                    switch (status)
+                    var list = new List<RangeScanResultViewModel>(total);
+                    for (var p = from; p <= to; p++)
                     {
-                        case RangeScanStatus.Free: freeCount++; break;
-                        case RangeScanStatus.Occupied: occupiedCount++; break;
-                        default: excludedCount++; break;
+                        ct.ThrowIfCancellationRequested();
+                        list.Add(CreateResult(p, ClassifyPort(p, occupied, excluded)));
+                        var done = p - from + 1;
+                        if (done % step == 0 || done == total)
+                            dispatcher?.TryEnqueue(() =>
+                            {
+                                Progress = done * 100.0 / total;
+                                ProgressText = $"{done} / {total}";
+                            });
                     }
 
-                    Progress = (p - from + 1) * 100.0 / total;
-                }
+                    return list;
+                }, ct);
+                resultBag.AddRange(scanned);
             }
             else
             {
@@ -201,33 +277,24 @@ public partial class RangeScanViewModel : ObservableObject
                         {
                             resultBag.Add(CreateResult(p, status));
                             completed++;
-                            Progress = completed * 100.0 / total;
+                            var done = completed;
+                            dispatcher?.TryEnqueue(() =>
+                            {
+                                Progress = done * 100.0 / total;
+                                ProgressText = $"{done} / {total}";
+                            });
                         }
 
                         return ValueTask.CompletedTask;
                     });
-
-                foreach (var item in resultBag)
-                {
-                    switch (item.Status)
-                    {
-                        case RangeScanStatus.Free: freeCount++; break;
-                        case RangeScanStatus.Occupied: occupiedCount++; break;
-                        default: excludedCount++; break;
-                    }
-                }
             }
 
-            foreach (var item in resultBag.OrderBy(r => r.Port))
-                Results.Add(item);
-
-            SummaryText = _localizer.Format(
-                "RangeScan.Summary",
-                freeCount,
-                occupiedCount,
-                excludedCount);
+            _all.AddRange(resultBag.OrderBy(r => r.Port));
+            UpdateSummary();
             HasResults = true;
+            RefreshVisible();
             Progress = 100;
+            ProgressText = $"{total} / {total}";
         }
         catch (OperationCanceledException)
         {
@@ -266,7 +333,7 @@ public partial class RangeScanViewModel : ObservableObject
             RangeScanStatus.Excluded => _localizer["RangeScan.Status.Excluded"],
             _ => _localizer["RangeScan.Status.Free"],
         };
-        return new RangeScanResultViewModel(port, status, text);
+        return new RangeScanResultViewModel(port, status, text, _localizer.Format("RangeScan.TileName", port, text));
     }
 
     private void UpdateDeepProbeCapWarning()
@@ -297,13 +364,12 @@ public partial class RangeScanViewModel : ObservableObject
         OnPropertyChanged(nameof(CancelLabel));
         OnPropertyChanged(nameof(DeepProbeLabel));
         OnPropertyChanged(nameof(DeepProbeWarning));
+        OnPropertyChanged(nameof(OnlyProblemsLabel));
+        OnPropertyChanged(nameof(NoProblemsText));
+        OnPropertyChanged(nameof(RangeErrorText));
+        OnPropertyChanged(nameof(ProgressName));
 
         if (HasResults)
-        {
-            var free = Results.Count(r => r.Status == RangeScanStatus.Free);
-            var occupied = Results.Count(r => r.Status == RangeScanStatus.Occupied);
-            var excluded = Results.Count(r => r.Status == RangeScanStatus.Excluded);
-            SummaryText = _localizer.Format("RangeScan.Summary", free, occupied, excluded);
-        }
+            UpdateSummary();
     }
 }

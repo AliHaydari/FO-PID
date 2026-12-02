@@ -38,6 +38,7 @@
                 Command="{x:Bind ViewModel.RequestElevationCommand}"
                 Foreground="{x:Bind ViewModel.ElevationBadgeForeground, Mode=OneWay}"
                 IsEnabled="{x:Bind ViewModel.IsElevationBadgeClickable, Mode=OneWay}"
+                AutomationProperties.Name="{x:Bind ViewModel.ElevationBadgeText, Mode=OneWay}"
                 ToolTipService.ToolTip="{x:Bind ViewModel.ElevationBadgeText, Mode=OneWay}">
                 <TextBlock
                     MaxWidth="340"
@@ -53,20 +54,33 @@
             FlowDirection="{x:Bind ViewModel.FlowDirection, Mode=OneWay}"
             IsBackButtonVisible="Collapsed"
             IsSettingsVisible="True"
+            OpenPaneLength="220"
             PaneDisplayMode="Left"
             SelectionChanged="NavView_SelectionChanged">
             <NavigationView.MenuItems>
-                <NavigationViewItem Content="{x:Bind ViewModel.NavPortCheckText, Mode=OneWay}" Tag="PortCheck">
+                <NavigationViewItem
+                    AutomationProperties.Name="{x:Bind ViewModel.NavPortCheckText, Mode=OneWay}"
+                    Content="{x:Bind ViewModel.NavPortCheckText, Mode=OneWay}"
+                    Tag="PortCheck"
+                    ToolTipService.ToolTip="{x:Bind ViewModel.NavPortCheckTip, Mode=OneWay}">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE774;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="{x:Bind ViewModel.NavAllPortsText, Mode=OneWay}" Tag="AllPorts">
+                <NavigationViewItem
+                    AutomationProperties.Name="{x:Bind ViewModel.NavAllPortsText, Mode=OneWay}"
+                    Content="{x:Bind ViewModel.NavAllPortsText, Mode=OneWay}"
+                    Tag="AllPorts"
+                    ToolTipService.ToolTip="{x:Bind ViewModel.NavAllPortsTip, Mode=OneWay}">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE71D;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="{x:Bind ViewModel.NavRangeScanText, Mode=OneWay}" Tag="RangeScan">
+                <NavigationViewItem
+                    AutomationProperties.Name="{x:Bind ViewModel.NavRangeScanText, Mode=OneWay}"
+                    Content="{x:Bind ViewModel.NavRangeScanText, Mode=OneWay}"
+                    Tag="RangeScan"
+                    ToolTipService.ToolTip="{x:Bind ViewModel.NavRangeScanTip, Mode=OneWay}">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE721;" />
                     </NavigationViewItem.Icon>

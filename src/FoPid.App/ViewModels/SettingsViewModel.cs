@@ -35,20 +35,7 @@ public partial class SettingsViewModel : ObservableObject
         {
             if (e.PropertyName is "" or nameof(ILocalizer.Language))
             {
-                OnPropertyChanged(nameof(Title));
-                OnPropertyChanged(nameof(FlowDirection));
-                OnPropertyChanged(nameof(LanguageLabel));
-                OnPropertyChanged(nameof(EnglishLanguageLabel));
-                OnPropertyChanged(nameof(PersianLanguageLabel));
-                OnPropertyChanged(nameof(ThemeLabel));
-                OnPropertyChanged(nameof(AlwaysElevateLabel));
-                OnPropertyChanged(nameof(ConfirmKillLabel));
-                OnPropertyChanged(nameof(AboutLabel));
-                OnPropertyChanged(nameof(VersionLabel));
-                OnPropertyChanged(nameof(WindowsSdkLabel));
-                OnPropertyChanged(nameof(DotNetLabel));
-                OnPropertyChanged(nameof(ElevationStateLabel));
-                OnPropertyChanged(nameof(ElevationStateValue));
+                OnPropertyChanged(string.Empty);
             }
         };
     }
@@ -81,6 +68,39 @@ public partial class SettingsViewModel : ObservableObject
         _elevation.IsElevated
             ? _localizer["Settings.Elevation.Admin"]
             : _localizer["Settings.Elevation.Standard"];
+
+    public string AppearanceSectionLabel => _localizer["Settings.Section.Appearance"];
+
+    public string BehaviorSectionLabel => _localizer["Settings.Section.Behavior"];
+
+    public string ShortcutsSectionLabel => _localizer["Settings.Section.Shortcuts"];
+
+    public string LanguageDescription => _localizer["Settings.Language.Desc"];
+
+    public string ThemeDescription => _localizer["Settings.Theme.Desc"];
+
+    public string AlwaysElevateDescription => _localizer["Settings.AlwaysElevate.Desc"];
+
+    public string ConfirmKillDescription => _localizer["Settings.ConfirmKill.Desc"];
+
+    public string CopyLabel => _localizer["Settings.Copy"];
+
+    public string CopiedLabel => _localizer["Settings.Copied"];
+
+    public string AboutCopyText =>
+        $"{VersionLabel}: {AppVersion}\n{WindowsSdkLabel}: {WindowsSdkVersion}\n{DotNetLabel}: {DotNetVersion}\n{ElevationStateLabel}: {ElevationStateValue}";
+
+    public IReadOnlyList<ShortcutItem> Shortcuts =>
+    [
+        new("Ctrl+1", _localizer["Shell.Nav.PortCheck"]),
+        new("Ctrl+2", _localizer["Shell.Nav.AllPorts"]),
+        new("Ctrl+3", _localizer["Shell.Nav.RangeScan"]),
+        new("Ctrl+,", _localizer["Shell.Nav.Settings"]),
+        new("Enter", _localizer["Settings.Shortcut.Check"]),
+        new("F5", _localizer["Settings.Shortcut.Refresh"]),
+        new("Ctrl+F", _localizer["Settings.Shortcut.Search"]),
+        new("Esc", _localizer["Settings.Shortcut.Cancel"]),
+    ];
 
     public string AppVersion => AppVersionFormatter.FromAssembly(typeof(App).Assembly);
 
@@ -156,3 +176,5 @@ public partial class SettingsViewModel : ObservableObject
         });
     }
 }
+
+public sealed record ShortcutItem(string Keys, string Description);

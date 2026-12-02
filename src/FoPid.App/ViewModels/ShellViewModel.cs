@@ -43,6 +43,14 @@ public partial class ShellViewModel : ObservableObject
 
     public string NavRangeScanText => Loc["Shell.Nav.RangeScan"];
 
+    public string NavPortCheckTip => $"{NavPortCheckText} (Ctrl+1)";
+
+    public string NavAllPortsTip => $"{NavAllPortsText} (Ctrl+2)";
+
+    public string NavRangeScanTip => $"{NavRangeScanText} (Ctrl+3)";
+
+    public string NavSettingsTip => $"{NavSettingsText} (Ctrl+,)";
+
     public string NavSettingsText => Loc["Shell.Nav.Settings"];
 
     public string AppTitleText => Loc["Shell.AppTitle"];
@@ -98,6 +106,10 @@ public partial class ShellViewModel : ObservableObject
         OnPropertyChanged(nameof(NavAllPortsText));
         OnPropertyChanged(nameof(NavRangeScanText));
         OnPropertyChanged(nameof(NavSettingsText));
+        OnPropertyChanged(nameof(NavPortCheckTip));
+        OnPropertyChanged(nameof(NavAllPortsTip));
+        OnPropertyChanged(nameof(NavRangeScanTip));
+        OnPropertyChanged(nameof(NavSettingsTip));
         OnPropertyChanged(nameof(AppTitleText));
         OnPropertyChanged(nameof(ElevationBadgeText));
 

@@ -4,7 +4,9 @@ using FoPid.App.Views;
 using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Windows.Graphics;
@@ -31,6 +33,7 @@ public sealed partial class MainWindow : Window
         ViewModel.RequestFrameNavigation += OnRequestFrameNavigation;
         ViewModel.RequestNavSelection += OnRequestNavSelection;
         ViewModel.PropertyChanged += OnViewModelPropertyChanged;
+        NavView.Loaded += (_, _) => ApplySettingsNavLabel(); // SettingsItem exists only after load
 
         App.GetService<IDialogService>().SetXamlRoot(Content.XamlRoot);
         App.GetService<IThemeService>().RegisterRoot((FrameworkElement)Content);
@@ -47,6 +50,11 @@ public sealed partial class MainWindow : Window
         if (File.Exists(iconPath))
             appWindow.SetIcon(iconPath);
 
+        AddShortcut(Windows.System.VirtualKey.Number1, () => OnRequestNavSelection("PortCheck"));
+        AddShortcut(Windows.System.VirtualKey.Number2, () => OnRequestNavSelection("AllPorts"));
+        AddShortcut(Windows.System.VirtualKey.Number3, () => OnRequestNavSelection("RangeScan"));
+        AddShortcut((Windows.System.VirtualKey)188, () => NavView.SelectedItem = NavView.SettingsItem);
+
         Activated += OnActivated;
         SizeChanged += OnSizeChanged;
     }
@@ -60,7 +68,22 @@ public sealed partial class MainWindow : Window
     private void ApplySettingsNavLabel()
     {
         if (NavView.SettingsItem is NavigationViewItem settingsItem)
+        {
             settingsItem.Content = ViewModel.NavSettingsText;
+            AutomationProperties.SetName(settingsItem, ViewModel.NavSettingsText);
+            ToolTipService.SetToolTip(settingsItem, ViewModel.NavSettingsTip);
+        }
+    }
+
+    private void AddShortcut(Windows.System.VirtualKey key, Action action)
+    {
+        var accelerator = new KeyboardAccelerator { Key = key, Modifiers = Windows.System.VirtualKeyModifiers.Control };
+        accelerator.Invoked += (_, args) =>
+        {
+            args.Handled = true;
+            action();
+        };
+        Content.KeyboardAccelerators.Add(accelerator);
     }
 
     private void OnActivated(object sender, WindowActivatedEventArgs args)

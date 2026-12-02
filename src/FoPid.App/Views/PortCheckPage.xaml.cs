@@ -17,6 +17,9 @@ public sealed partial class PortCheckPage : Page
     {
         InitializeComponent();
         Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
+        // NumberBox marks Enter as handled, so a plain KeyDown/KeyUp handler never sees it.
+        PortBox.AddHandler(KeyDownEvent, new KeyEventHandler(OnPortBoxKeyDown), true);
     }
 
     protected override void OnNavigatedTo(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
@@ -29,14 +32,22 @@ public sealed partial class PortCheckPage : Page
     {
         App.GetService<IDialogService>().SetXamlRoot(XamlRoot);
         PortBox.Focus(FocusState.Programmatic);
-        PortBox.KeyDown += OnPortBoxKeyDown;
-        ViewModel.PropertyChanged += (_, args) =>
-        {
-            if (args.PropertyName is nameof(PortCheckViewModel.Diagnosis) or nameof(PortCheckViewModel.HasDiagnosis))
-                UpdateVerdictCard();
-        };
+        ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        ViewModel.PropertyChanged += OnViewModelPropertyChanged;
 
+        UpdateVerdictCard();
         TryConsumeNavigationRequest();
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName is nameof(PortCheckViewModel.Diagnosis) or nameof(PortCheckViewModel.HasDiagnosis))
+            UpdateVerdictCard();
     }
 
     private void TryConsumeNavigationRequest()
@@ -67,6 +78,9 @@ public sealed partial class PortCheckPage : Page
     {
         if (e.Key == Windows.System.VirtualKey.Enter)
         {
+            // Value/Text are not committed yet when Enter arrives; read the inner TextBox.
+            if (e.OriginalSource is TextBox { Text: var text } && double.TryParse(text, out var typed))
+                ViewModel.PortValue = typed;
             if (ViewModel.CheckCommand.CanExecute(null))
                 _ = ViewModel.CheckCommand.ExecuteAsync(null);
             e.Handled = true;
@@ -77,6 +91,12 @@ public sealed partial class PortCheckPage : Page
     {
         if (sender is Button { Tag: FavoritePort favorite })
             await ViewModel.CheckFavoriteCommand.ExecuteAsync(favorite);
+    }
+
+    private async void RecentChip_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: RecentCheck recent })
+            await ViewModel.CheckRecentCommand.ExecuteAsync(recent);
     }
 
     private async void StopService_Click(object sender, RoutedEventArgs e)

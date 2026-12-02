@@ -12,8 +12,17 @@ using Windows.ApplicationModel.DataTransfer;
 
 namespace FoPid.App.ViewModels;
 
+public sealed record RecentCheck(int Port, PortProtocol Protocol)
+{
+    public string Label => $"{Port}/{(Protocol == PortProtocol.Udp ? "UDP" : "TCP")}";
+}
+
+public sealed record ExclusionRow(string Range, string Protocol, string IpVersion, string Administered);
+
 public partial class PortCheckViewModel : ObservableObject
 {
+    private const int MaxRecents = 8;
+    private int _copyNoticeVersion;
     private readonly IPortDiagnosticEngine _engine;
     private readonly IRemediationExecutor _executor;
     private readonly IFavoritesStore _favoritesStore;
@@ -42,6 +51,7 @@ public partial class PortCheckViewModel : ObservableObject
         ProcessRows = new ObservableCollection<ProcessRowViewModel>();
         HealthWarnings = new ObservableCollection<HealthWarningViewModel>();
         RemediationActions = new ObservableCollection<RemediationOptionViewModel>();
+        Recents = new ObservableCollection<RecentCheck>();
 
         _localizer.PropertyChanged += (_, e) =>
         {
@@ -61,6 +71,13 @@ public partial class PortCheckViewModel : ObservableObject
     public ObservableCollection<HealthWarningViewModel> HealthWarnings { get; }
 
     public ObservableCollection<RemediationOptionViewModel> RemediationActions { get; }
+
+    public ObservableCollection<RecentCheck> Recents { get; }
+
+    public bool HasRecents => Recents.Count > 0;
+
+    [ObservableProperty]
+    private bool _isCopied;
 
     [ObservableProperty]
     private double _portValue = 8081;
@@ -118,6 +135,18 @@ public partial class PortCheckViewModel : ObservableObject
     public string EvidenceUrlAclPortProxy => _localizer["PortCheck.Evidence.UrlAclPortProxy"];
 
     public string EvidenceDiagnostics => _localizer["PortCheck.Evidence.Diagnostics"];
+
+    public string CopiedText => _localizer["PortCheck.Copied"];
+
+    public string RecentLabel => _localizer["PortCheck.Recent"];
+
+    public string CheckingLabel => _localizer["PortCheck.Checking"];
+
+    public string DurationLabel => _localizer["PortCheck.Duration"];
+
+    public string ElevationLabel => _localizer["PortCheck.Elevation"];
+
+    public string RegistryReservedLabel => _localizer["PortCheck.RegistryReserved"];
 
     public string ColProtocol => _localizer["PortCheck.Column.Protocol"];
 
@@ -184,7 +213,19 @@ public partial class PortCheckViewModel : ObservableObject
 
     public IReadOnlyList<ExcludedPortRange>? MatchingExclusions => Diagnosis?.MatchingExclusions;
 
-    public IReadOnlyList<HttpSysRegistration>? HttpSysRegistrations => Diagnosis?.HttpSysRegistrations;
+    public IReadOnlyList<ExclusionRow>? ExclusionRows =>
+        Diagnosis?.MatchingExclusions
+            .Select(r => new ExclusionRow(
+                ExclusionRangeText(r),
+                ExclusionProtocolText(r),
+                ExclusionIpVersionText(r),
+                ExclusionAdministeredText(r)))
+            .ToList();
+
+    public IReadOnlyList<string>? HttpSysLines =>
+        Diagnosis?.HttpSysRegistrations
+            .Select(r => $"{_localizer["PortCheck.Pid"]} {r.ProcessId} ({r.ImageName})")
+            .ToList();
 
     public IReadOnlyList<UrlAclEntry>? MatchingUrlAcls => Diagnosis?.MatchingUrlAcls;
 
@@ -216,6 +257,7 @@ public partial class PortCheckViewModel : ObservableObject
             IsChecking = true;
             var result = await _engine.DiagnoseAsync(port, SelectedProtocol, ct);
             ApplyDiagnosis(result);
+            AddRecent(new RecentCheck(port, SelectedProtocol));
         }
         catch (OperationCanceledException)
         {
@@ -233,6 +275,36 @@ public partial class PortCheckViewModel : ObservableObject
         PortValue = favorite.Port;
         SelectedProtocolIndex = favorite.Protocol == PortProtocol.Udp ? 1 : 0;
         await CheckCommand.ExecuteAsync(null);
+    }
+
+    [RelayCommand]
+    private async Task CheckRecentAsync(RecentCheck recent)
+    {
+        PortValue = recent.Port;
+        SelectedProtocolIndex = recent.Protocol == PortProtocol.Udp ? 1 : 0;
+        await CheckCommand.ExecuteAsync(null);
+    }
+
+    private void AddRecent(RecentCheck recent)
+    {
+        var existing = Recents.IndexOf(recent);
+        if (existing >= 0)
+            Recents.RemoveAt(existing);
+
+        Recents.Insert(0, recent);
+        while (Recents.Count > MaxRecents)
+            Recents.RemoveAt(Recents.Count - 1);
+
+        OnPropertyChanged(nameof(HasRecents));
+    }
+
+    public async void ShowCopied()
+    {
+        IsCopied = true;
+        var version = ++_copyNoticeVersion;
+        await Task.Delay(2000);
+        if (version == _copyNoticeVersion)
+            IsCopied = false;
     }
 
     [RelayCommand]
@@ -276,6 +348,7 @@ public partial class PortCheckViewModel : ObservableObject
         var package = new DataPackage();
         package.SetText(text);
         Clipboard.SetContent(package);
+        ShowCopied();
     }
 
     [RelayCommand]
@@ -296,6 +369,7 @@ public partial class PortCheckViewModel : ObservableObject
             var package = new DataPackage();
             package.SetText(commands);
             Clipboard.SetContent(package);
+            ShowCopied();
             return;
         }
 
@@ -362,8 +436,8 @@ public partial class PortCheckViewModel : ObservableObject
             {
                 BeforeAfterText = _localizer.Format(
                     "PortCheck.BeforeAfter",
-                    before.ToString(),
-                    Diagnosis.Verdict.ToString());
+                    _localizer[$"Verdict.{before}.Short"],
+                    _localizer[$"Verdict.{Diagnosis.Verdict}.Short"]);
             }
         }
     }
@@ -374,8 +448,8 @@ public partial class PortCheckViewModel : ObservableObject
         {
             BeforeAfterText = _localizer.Format(
                 "PortCheck.BeforeAfter",
-                _previousVerdict.ToString(),
-                diagnosis.Verdict.ToString());
+                _localizer[$"Verdict.{_previousVerdict}.Short"],
+                _localizer[$"Verdict.{diagnosis.Verdict}.Short"]);
         }
 
         _previousVerdict = diagnosis.Verdict;
@@ -393,7 +467,8 @@ public partial class PortCheckViewModel : ObservableObject
             ProcessRows.Add(new ProcessRowViewModel(
                 proc,
                 _localizer,
-                ExecuteRemediationForProcessAsync));
+                ExecuteRemediationForProcessAsync,
+                ShowCopied));
         }
 
         HealthWarnings.Clear();
@@ -407,16 +482,30 @@ public partial class PortCheckViewModel : ObservableObject
                 ExecuteRemediationCommand));
         }
 
+        RebuildRemediations();
+        NotifyEvidenceProperties();
+    }
+
+    private void RebuildRemediations()
+    {
         RemediationActions.Clear();
-        foreach (var option in AugmentRemediations(diagnosis.Remediations))
+        if (Diagnosis is null)
+            return;
+
+        var options = AugmentRemediations(Diagnosis.Remediations);
+        var primary = options
+            .Where(o => o.Id != "COPY_COMMANDS")
+            .OrderBy(o => o.Risk)
+            .FirstOrDefault(o => o.Risk is RemediationRisk.Low or RemediationRisk.Medium);
+
+        foreach (var option in options)
         {
             RemediationActions.Add(new RemediationOptionViewModel(
                 option,
                 _localizer,
-                ExecuteRemediationInternalAsync));
+                ExecuteRemediationInternalAsync,
+                option == primary));
         }
-
-        NotifyEvidenceProperties();
     }
 
     private static IReadOnlyList<RemediationOption> AugmentRemediations(
@@ -511,6 +600,14 @@ public partial class PortCheckViewModel : ObservableObject
         OnPropertyChanged(nameof(AdministeredYes));
         OnPropertyChanged(nameof(AdministeredNo));
         OnPropertyChanged(nameof(DiagnosticsElevationText));
+        OnPropertyChanged(nameof(CopiedText));
+        OnPropertyChanged(nameof(RecentLabel));
+        OnPropertyChanged(nameof(CheckingLabel));
+        OnPropertyChanged(nameof(DurationLabel));
+        OnPropertyChanged(nameof(ElevationLabel));
+        OnPropertyChanged(nameof(RegistryReservedLabel));
+        OnPropertyChanged(nameof(ExclusionRows));
+        OnPropertyChanged(nameof(HttpSysLines));
 
         if (Diagnosis is not null)
         {
@@ -520,17 +617,7 @@ public partial class PortCheckViewModel : ObservableObject
                 : null;
         }
 
-        RemediationActions.Clear();
-        if (Diagnosis is not null)
-        {
-            foreach (var option in AugmentRemediations(Diagnosis.Remediations))
-            {
-                RemediationActions.Add(new RemediationOptionViewModel(
-                    option,
-                    _localizer,
-                    ExecuteRemediationInternalAsync));
-            }
-        }
+        RebuildRemediations();
     }
 
     private void NotifyEvidenceProperties()
@@ -545,7 +632,8 @@ public partial class PortCheckViewModel : ObservableObject
         OnPropertyChanged(nameof(SocketOwners));
         OnPropertyChanged(nameof(Probes));
         OnPropertyChanged(nameof(MatchingExclusions));
-        OnPropertyChanged(nameof(HttpSysRegistrations));
+        OnPropertyChanged(nameof(ExclusionRows));
+        OnPropertyChanged(nameof(HttpSysLines));
         OnPropertyChanged(nameof(MatchingUrlAcls));
         OnPropertyChanged(nameof(MatchingPortProxies));
         OnPropertyChanged(nameof(CollectionErrors));
@@ -564,7 +652,7 @@ public partial class PortCheckViewModel : ObservableObject
     public string RemediationTitle(RemediationOption option) => _localizer[option.TitleKey];
 
     public string ExclusionRangeText(ExcludedPortRange range) =>
-        $"{range.StartPort}-{range.EndPort}";
+        $"{range.StartPort}–{range.EndPort}";
 
     public string ExclusionProtocolText(ExcludedPortRange range) =>
         range.Protocol == PortProtocol.Tcp ? "TCP" : "UDP";
@@ -573,7 +661,7 @@ public partial class PortCheckViewModel : ObservableObject
         range.IsIPv6 ? "IPv6" : "IPv4";
 
     public string ExclusionAdministeredText(ExcludedPortRange range) =>
-        range.IsAdministered ? AdministeredYes : AdministeredNo;
+        _localizer[range.IsAdministered ? "PortCheck.Exclusion.Administered" : "PortCheck.Exclusion.Auto"];
 
     public string ProbeResultText(BindProbeResult probe) =>
         probe.Succeeded ? "Succeeded" : probe.SocketErrorName;

@@ -3,6 +3,7 @@ using FoPid.App.Services;
 using FoPid.App.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Windows.ApplicationModel.DataTransfer;
 
 namespace FoPid.App.Views;
 
@@ -49,6 +50,17 @@ public sealed partial class SettingsPage : Page
         _suppressThemeChange = true;
         ThemeCombo.SelectedIndex = (int)ViewModel.SelectedTheme;
         _suppressThemeChange = false;
+    }
+
+    private async void CopyButton_Click(object sender, RoutedEventArgs e)
+    {
+        var package = new DataPackage();
+        package.SetText(ViewModel.AboutCopyText);
+        Clipboard.SetContent(package);
+
+        CopiedText.Visibility = Visibility.Visible;
+        await Task.Delay(2000);
+        CopiedText.Visibility = Visibility.Collapsed;
     }
 
     private void LanguageRadio_Checked(object sender, RoutedEventArgs e)

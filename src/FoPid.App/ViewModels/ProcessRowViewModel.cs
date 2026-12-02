@@ -13,15 +13,18 @@ public sealed partial class ProcessRowViewModel : ObservableObject
 {
     private readonly ILocalizer _localizer;
     private readonly Func<RemediationOption, Task> _executeRemediationAsync;
+    private readonly Action? _onCopied;
 
     public ProcessRowViewModel(
         ProcessModel process,
         ILocalizer localizer,
-        Func<RemediationOption, Task> executeRemediationAsync)
+        Func<RemediationOption, Task> executeRemediationAsync,
+        Action? onCopied = null)
     {
         Process = process;
         _localizer = localizer;
         _executeRemediationAsync = executeRemediationAsync;
+        _onCopied = onCopied;
     }
 
     public ProcessModel Process { get; }
@@ -60,7 +63,9 @@ public sealed partial class ProcessRowViewModel : ObservableObject
 
     public string CopyPidLabel => _localizer["PortCheck.Action.CopyPid"];
 
-    public string CopyLabel => _localizer["Common.Copy"];
+    public string CopyCommandLineLabel => _localizer["PortCheck.Action.CopyCommandLine"];
+
+    public string MoreLabel => _localizer["PortCheck.More"];
 
     [RelayCommand(CanExecute = nameof(CanExecuteEndTask))]
     private Task EndTaskAsync() =>
@@ -107,6 +112,7 @@ public sealed partial class ProcessRowViewModel : ObservableObject
         var package = new DataPackage();
         package.SetText(Process.ProcessId.ToString());
         Clipboard.SetContent(package);
+        _onCopied?.Invoke();
     }
 
     [RelayCommand]
@@ -118,6 +124,7 @@ public sealed partial class ProcessRowViewModel : ObservableObject
         var package = new DataPackage();
         package.SetText(Process.CommandLine);
         Clipboard.SetContent(package);
+        _onCopied?.Invoke();
     }
 
     private bool CanExecuteEndTask() => !Process.IsProtected;
