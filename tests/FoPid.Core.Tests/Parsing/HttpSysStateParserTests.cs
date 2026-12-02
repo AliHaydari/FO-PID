@@ -79,5 +79,31 @@ Request queue name: Request queue is unnamed.
     Assert.Equal("test.exe", registrations[0].ImageName);
     Assert.Equal(2, registrations[0].ServiceNames.Count);
     Assert.Single(registrations[0].RegisteredUrls);
+    }
+
+  [Fact]
+  public void Parse_keeps_urls_when_queue_name_repeats_inside_url_group()
+  {
+    // Real netsh layout: the queue name is repeated, indented, inside "URL groups".
+    const string output = """
+      Request queue name: TestAppPool
+          Version: 2.0
+          State: Active
+          Processes:
+              ID: 6616, image: C:\app\app.exe
+          URL groups:
+          URL group ID: FE00000420000001
+              State: Active
+              Request queue name: TestAppPool
+                  Number of registered URLs: 1
+                  Registered URLs:
+                      HTTP://LOCALHOST:18765/
+      """;
+
+    var registrations = HttpSysStateParser.Parse(output);
+
+    var registration = Assert.Single(registrations);
+    Assert.Equal("TestAppPool", registration.RequestQueueName);
+    Assert.Equal(["HTTP://LOCALHOST:18765/"], registration.RegisteredUrls);
   }
 }

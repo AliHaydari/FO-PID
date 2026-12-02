@@ -84,7 +84,8 @@ internal static partial class HttpSysStateParser
         return registrations;
     }
 
-    [GeneratedRegex(@"^\s*Request queue name:\s*(.+?)\s*$", RegexOptions.IgnoreCase | RegexOptions.Compiled)]
+    // Top-level only: the same label repeats indented inside "URL groups" and must not start a new queue.
+    [GeneratedRegex(@"^Request queue name:\s*(.+?)\s*$", RegexOptions.IgnoreCase | RegexOptions.Compiled)]
     private static partial Regex QueueLineRegex();
 
     [GeneratedRegex(@"^\s*ID:\s*(\d+),\s*image:\s*(.+?)\s*$", RegexOptions.Compiled)]

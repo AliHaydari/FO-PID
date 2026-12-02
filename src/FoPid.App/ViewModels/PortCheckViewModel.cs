@@ -566,7 +566,7 @@ public partial class PortCheckViewModel : ObservableObject
                 _localizer.Format(
                     "Verdict.OccupiedByHttpSys.Headline",
                     port,
-                    diagnosis.HttpSysRegistrations.FirstOrDefault()?.ImageName ?? "<?>"),
+                    Path.GetFileName(diagnosis.HttpSysRegistrations.FirstOrDefault()?.ImageName) is { Length: > 0 } image ? image : "<?>"),
             PortVerdict.BlockedByExclusion =>
                 _localizer.Format("Verdict.BlockedByExclusion.Headline", port),
             PortVerdict.BlockedByReservation =>

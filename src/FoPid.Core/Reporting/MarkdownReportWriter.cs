@@ -30,6 +30,17 @@ public static class MarkdownReportWriter
             p => [p.Endpoint, p.Succeeded ? "Succeeded" : p.SocketErrorName, p.NativeErrorCode.ToString()]);
         WriteTable(sb, "Port exclusion ranges", ["Protocol", "Start", "End", "Administered"], diagnosis.MatchingExclusions,
             r => [r.Protocol.ToString(), r.StartPort.ToString(), r.EndPort.ToString(), r.IsAdministered.ToString()]);
+        WriteTable(sb, "Owner hints", ["Kind", "Name", "Detail"], diagnosis.OwnerHints,
+            h => [h.Kind.ToString(), h.Name, h.Detail ?? ""]);
+        WriteTable(sb, "HTTP.SYS registrations", ["PID", "Image", "Request queue", "URLs"], diagnosis.HttpSysRegistrations,
+            r => [r.ProcessId.ToString(), r.ImageName, r.RequestQueueName ?? "", string.Join(", ", r.RegisteredUrls)]);
+        if (diagnosis.Firewall is { } fw)
+        {
+            sb.AppendLine($"**Firewall:** {fw.Status} (profiles: {fw.ActiveProfiles})");
+            sb.AppendLine();
+            WriteTable(sb, "Firewall rules", ["Action", "Name", "Program"], fw.Rules,
+                r => [r.Allow ? "Allow" : "Block", r.Name, r.ProgramPath ?? ""]);
+        }
         WriteTable(sb, "Port proxy rules", ["Kind", "Listen", "Connect"], diagnosis.MatchingPortProxies,
             e => [e.Kind, $"{e.ListenAddress}:{e.ListenPort}", $"{e.ConnectAddress}:{e.ConnectPort}"]);
 

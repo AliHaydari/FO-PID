@@ -22,6 +22,15 @@ public static class PlainTextReportWriter
         WriteSection(sb, "Bind probe results", diagnosis.Probes, WriteProbe);
         WriteSection(sb, "Port exclusion ranges", diagnosis.MatchingExclusions, WriteExclusion);
         WriteSection(sb, "HTTP.SYS registrations", diagnosis.HttpSysRegistrations, WriteHttpSys);
+        WriteSection(sb, "Owner hints", diagnosis.OwnerHints,
+            (b, h) => b.AppendLine($"  {h.Kind}: {h.Name}{(string.IsNullOrEmpty(h.Detail) ? "" : $" ({h.Detail})")}"));
+        if (diagnosis.Firewall is { } fw)
+        {
+            sb.AppendLine($"--- Firewall: {fw.Status} (profiles: {fw.ActiveProfiles}) ---");
+            foreach (var rule in fw.Rules)
+                sb.AppendLine($"  {(rule.Allow ? "Allow" : "Block")} {rule.Name}{(rule.ProgramPath is null ? "" : $" program={rule.ProgramPath}")}");
+            sb.AppendLine();
+        }
         WriteSection(sb, "URL ACLs", diagnosis.MatchingUrlAcls, WriteUrlAcl);
         WriteSection(sb, "Port proxy rules", diagnosis.MatchingPortProxies, WritePortProxy);
 
