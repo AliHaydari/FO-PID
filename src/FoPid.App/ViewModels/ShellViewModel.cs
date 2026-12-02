@@ -19,6 +19,7 @@ public partial class ShellViewModel : ObservableObject
     private readonly ILocalizer _localizer;
     private readonly ISettingsStore _settingsStore;
     private readonly IUpdateChecker _updateChecker;
+    private readonly IToastService _toast;
     private Type? _currentPageType;
 
     [ObservableProperty]
@@ -44,6 +45,9 @@ public partial class ShellViewModel : ObservableObject
         UpdateMessage = string.Format(Loc["Update.Available"], result.Version);
         UpdateUri = Uri.TryCreate(result.Url, UriKind.Absolute, out var uri) ? uri : null;
         IsUpdateBarOpen = true;
+        // The InfoBar is invisible while the window is hidden in the tray.
+        if (_settingsStore.Load().StartMinimizedToTray)
+            _toast.Show("FO-PID", UpdateMessage);
     }
 
     public ShellViewModel(
@@ -52,8 +56,10 @@ public partial class ShellViewModel : ObservableObject
         IDialogService dialogService,
         PortCheckNavigationState portCheckNav,
         ISettingsStore settingsStore,
-        IUpdateChecker updateChecker)
+        IUpdateChecker updateChecker,
+        IToastService toast)
     {
+        _toast = toast;
         _settingsStore = settingsStore;
         _updateChecker = updateChecker;
         Loc = loc;
