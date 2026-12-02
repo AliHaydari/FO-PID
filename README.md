@@ -1,73 +1,224 @@
-# FO-PID — Find Out Why That Port Is Blocked
+<div align="center">
 
-FO-PID is a Windows desktop app that explains **why a port is blocked or in use** on your machine. It combines live socket tables, Windows exclusion ranges, bind probes, HTTP.SYS state, URL ACLs, and registry reservations into one diagnosis — with safe remediation actions and a plain-text report you can paste into a ticket.
+# FO-PID
 
-![Port Check screenshot placeholder](docs/screenshots/port-check.png)
+**Find out why that port is blocked.** A Windows port-diagnostics app and CLI that explains who, or what, is holding a port.
 
-## What is an excluded port range?
+**English** · [فارسی](README.fa.md)
 
-Windows maintains **excluded port ranges** — intervals of ports that user processes cannot bind, even when nothing appears to be listening. Hyper-V, WSL, Docker, and some VPN clients reserve these via the **Windows NAT (winnat)** service.
+![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4?logo=windows&logoColor=white)
+![.NET](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)
+![UI](https://img.shields.io/badge/UI-WinUI%203-0067C0)
+[![Latest release](https://img.shields.io/github/v/release/AliHaydari/FO-PID?label=release)](https://github.com/AliHaydari/FO-PID/releases/latest)
 
-- **Non-administered ranges** (no trailing `*` in `netsh`) are auto-generated — you cannot delete them directly; restarting winnat or reserving the port persistently is the usual fix.
-- **Administered ranges** (trailing `*`) were created by a user or policy — they can be removed with `netsh delete excludedportrange`.
+<img src="docs/screenshots/port-check.png" alt="FO-PID Port Check" width="860">
 
-FO-PID reads all four exclusion tables (TCP/UDP × IPv4/IPv6) and flags any checked or scanned port inside a matching range as **Excluded** before looking for a process.
+[Full user guide](docs/guide-en.md) · [Download](https://github.com/AliHaydari/FO-PID/releases/latest)
 
-![All Ports screenshot placeholder](docs/screenshots/all-ports.png)
+</div>
 
-## Features
+---
 
-- **Port Check** — single-port verdict with evidence expanders and remediation actions
-- **All Ports** — virtualized list of TCP/UDP sockets with search, sort, and filters
-- **Range Scan** — fast scan of a port range using socket table + exclusions (optional deep bind probe)
-- **Settings** — English / فارسی (RTL), light/dark/system theme, elevation options
+## Table of contents
 
-## Build and run
+- [What is FO-PID and why](#what-is-fo-pid-and-why)
+- [Requirements](#requirements)
+- [Install](#install)
+- [Quick start](#quick-start)
+- [Features in detail](#features-in-detail)
+  - [Port Check](#port-check)
+  - [All Ports](#all-ports)
+  - [Range Scan](#range-scan)
+  - [Settings](#settings)
+  - [Tray, hotkey, single instance, updates](#tray-hotkey-single-instance-updates)
+  - [Command line (fopid-cli)](#command-line-fopid-cli)
+- [Keyboard shortcuts](#keyboard-shortcuts)
+- [Screenshot gallery](#screenshot-gallery)
+- [FAQ and troubleshooting](#faq-and-troubleshooting)
+- [netsh cheat-sheet](#netsh-cheat-sheet)
+- [Build from source](#build-from-source)
+- [Project structure](#project-structure)
+- [Releasing](#releasing)
+- [Contributing](#contributing)
+- [Documentation](#documentation)
 
-From the repository root (`e:\Workspaces\Xperimental\FO-PID`):
+---
 
-```powershell
-dotnet restore FO-PID.sln
-dotnet build FO-PID.sln -c Debug
+## What is FO-PID and why
 
-# Unit tests (exclude live integration tests)
-dotnet test tests\FoPid.Core.Tests\FoPid.Core.Tests.csproj --filter "Category!=Integration"
+On Windows you can get **"port already in use"** or **"access denied"** while `netstat` and Task Manager show nothing. Typical causes: Windows **excluded port ranges** reserved by Hyper-V, WSL, Docker or VPN clients (via the Windows NAT service, `winnat`), HTTP.SYS registrations (PID 4), URL ACLs, portproxy rules, registry-reserved ports, or a firewall that blocks inbound traffic.
 
-# Integration tests against the live machine
-dotnet test tests\FoPid.Core.Tests\FoPid.Core.Tests.csproj --filter "Category=Integration"
+- **Non-administered ranges** (no trailing `*` in `netsh`) are automatic and cannot be deleted directly; restarting winnat or reserving the port persistently is the usual fix.
+- **Administered ranges** (trailing `*`) were created by a user or policy and can be removed with `netsh ... delete excludedportrange`.
 
-# Run the app
-dotnet run --project src\FoPid.App\FoPid.App.csproj -c Debug -p:Platform=x64
+FO-PID combines live sockets, all four exclusion tables (TCP/UDP x IPv4/IPv6), real bind probes, HTTP.SYS state, URL ACLs, portproxy, registry reservations, the dynamic port range and Windows Firewall into **one verdict**, with evidence, safe fixes, nearby free ports and an exportable report.
 
-# Portable + installer (self-contained win-x64)
-# Requires Inno Setup 6.3 or newer (ISCC on PATH) for Setup.exe — or pass -SkipInstaller
-powershell -File scripts\build-release.ps1
-# Optional: powershell -File scripts\build-release.ps1 -Version 1.2.3 -SkipInstaller
-# PowerShell 7+: pwsh -File scripts\build-release.ps1
-```
+## Requirements
 
-Release build:
+- Windows 10 version 1809 or later, or Windows 11 (x64)
+- Running a release needs nothing else (self-contained, runtime included)
+- Building from source: .NET 10 SDK (Windows App SDK 1.8 is referenced by the project; Inno Setup 6.3+ only for the installer)
+- Administrator rights are optional: diagnosis works without them, but some details (owning process, services, http.sys, firewall) and all fixes that change the system need elevation
 
-```powershell
-dotnet build FO-PID.sln -c Release -p:Platform=x64
-```
+## Install
 
-## Command line (`fopid-cli`)
+Download from the [Releases](https://github.com/AliHaydari/FO-PID/releases) page:
 
-`fopid-cli.exe` ships next to `FoPid.exe` (ZIP and Setup; the installer has an optional "Add fopid-cli to PATH" task).
+| File | Use |
+|------|-----|
+| `FO-PID-Setup-<version>.exe` | Per-user installer (no admin needed). Optional tasks: desktop icon and **Add fopid-cli to PATH**. |
+| `FO-PID-<version>-win-x64.zip` | Portable: extract anywhere, run `FoPid.exe`. `fopid-cli.exe` is next to it. |
+
+User data (`settings.json`, `favorites.json`, `profiles.json`, `logs`) lives in `%LocalAppData%\FO-PID`.
+
+## Quick start
+
+1. Start FO-PID. You land on **Port Check**.
+2. Type a port (for example `8080`), pick **TCP** or **UDP**, press **Check** (or `Enter`).
+3. Read the **verdict**, open the **evidence** sections, and use a remediation card if one fits.
+4. Port not free? Click one of the **Nearest free ports** to copy it.
+5. Use **Export report** to copy or save the result as text, Markdown or JSON.
+
+Prefer a terminal? `fopid-cli check 8080`.
+
+## Features in detail
+
+### Port Check
+
+![Port Check](docs/screenshots/port-check.png)
+
+Enter a port and protocol and FO-PID runs a full diagnosis (budget about 10 seconds; one failing data source never aborts it).
+
+**Verdicts.** One of eight:
+
+| Verdict | Meaning |
+|---------|---------|
+| Free | A bind probe succeeded. |
+| Occupied by process | A real socket is bound; owner name and PID shown. |
+| Occupied by HTTP.SYS | Held by HTTP.SYS (PID 4); the real owner is in the evidence. |
+| Blocked by exclusion | Inside a Windows excluded port range; no process owns it. |
+| Blocked by reservation | Permanently reserved in the registry (`ReservedPorts`). |
+| Occupied by portproxy | A `netsh` portproxy rule uses it. |
+| Blocked by the system | Access denied (`10013`) without a clearer cause. |
+| Could not determine | Not enough data; check the evidence. |
+
+**Owner hints.** Under the verdict: the **Docker container** (matched via `docker ps` when Docker is on PATH), the **WSL** distributions (when the owner is a WSL helper such as `wslrelay` or `vmmem`), or the **IIS application pool** (when HTTP.SYS holds the port and the request queue is named).
+
+**Nearest free ports.** When the port is not free, up to five nearby free ports appear (click to copy); **Find free port** does it on demand. Ports with a socket, in an exclusion range, registry-reserved, a portproxy listen port, or in the dynamic range are skipped.
+
+**Remediation cards.** Each fix shows a description, a risk badge (Low / Medium / High), and **Requires admin** / **Requires reboot** badges, plus an **Apply** button that opens a confirmation dialog showing the command:
+
+End process, End process tree, Stop service, Restart WinNAT, Delete exclusion range, Reserve port permanently, Restore default dynamic port range (reboot), Delete URL ACL, Delete portproxy rule, Restart as Administrator, Copy commands.
+
+Critical system processes (PID 0/4, `lsass`, `csrss`, ...) can never be ended; sensitive ones (`svchost`, `explorer`, ...) get an extra warning.
+
+**Health warnings.** TIME_WAIT, abnormal TCP dynamic range, many Hyper-V exclusions, port inside the dynamic range, not running as Administrator, and *Firewall may block inbound connections*; some carry a one-click fix.
+
+**Evidence sections.** Processes holding the port (with End task, End process tree, Stop service, Open file location, Copy PID, Copy command line), Socket bindings, Bind probe results (`10048` in use / `10013` denied), matching Exclusion ranges (Administered yes/no), HTTP.SYS registrations, URL ACLs / portproxy / registry reservations, **Firewall** (status, active profiles, matching rules) and Diagnostic details.
+
+![Evidence](docs/screenshots/port-check-evidence.png)
+
+**Favorites, Recent, Profiles.**
+- **Favorite** toggle saves a port/protocol with a label; chips are shown under the input (six defaults: Cosmos DB Emulator 8081, PostgreSQL 5432, SQL Server 1433, Redis 6379, ASP.NET Core 5000/7001).
+- **Recent** keeps the last 8 checks of the session.
+- **Profiles** are named port sets for a project (`5432, 6379/udp, 8080`); **Check all** diagnoses them together and shows a summary row per port.
+
+**Watch.** Re-checks the port every 3 seconds and shows a Windows toast when the verdict or owner changes (for example "Port 8080 is now free"). Stops when you change the port.
+
+**Export report.** Copy as text, Markdown or JSON, or save to `.md` / `.json` / `.txt`.
+
+### All Ports
+
+![All Ports](docs/screenshots/all-ports.png)
+
+A live, virtualized table of every TCP/UDP socket: search by port, process or PID, filter by protocol, **Listening only**, **Auto-refresh (5 s)**, sort by any column (Port, Protocol, Address, State, Process, PID, Services). **Take snapshot** then **Show changes** marks sockets that are **New** or **Gone** since the snapshot. Double-click (or `Enter`) opens the row in Port Check; right-click or **…** offers End task, Copy PID and Open file location. Use it to see what is listening right now.
+
+### Range Scan
+
+![Range Scan](docs/screenshots/range-scan.png)
+
+Scans a From-To range for **Free**, **In use** and **Excluded** ports and shows colored tiles plus a summary. The default is fast (socket table plus exclusion ranges); **Deep probe (bind test)** binds every port momentarily for accuracy and is capped at 2000 ports. **Show only problems** (on by default) hides free tiles. Click a tile to open that port in Port Check; `Esc` cancels. Use it to find a free port block or spot exclusion blocks.
+
+### Settings
+
+![Settings](docs/screenshots/settings.png)
+
+- **Appearance:** language (English / فارسی, with right-to-left layout) and theme (System / Light / Dark).
+- **Behavior:** Always run as Administrator, Confirm before killing processes (default on), Close to tray, Start minimized to tray, Global hotkey Ctrl+Alt+P (default on), Check for updates on startup (default on) with a **Check now** button.
+- **Keyboard shortcuts** reference and **About** (app, Windows App SDK and .NET versions, elevation state).
+
+### Tray, hotkey, single instance, updates
+
+- A tray icon opens the window and jumps straight to Port Check, All Ports or Range Scan; **Exit** quits. With **Close to tray**, closing the window hides it.
+- **Ctrl+Alt+P** shows FO-PID and opens Port Check from anywhere.
+- Only one instance runs; launching again focuses the existing window.
+- On startup FO-PID checks the latest GitHub release of `AliHaydari/FO-PID` and, if newer, shows a bar with a **Download** button. Nothing is installed automatically.
+
+### Command line (fopid-cli)
+
+`fopid-cli.exe` ships next to `FoPid.exe` (ZIP and Setup; the installer has the optional **Add fopid-cli to PATH** task). It never elevates itself.
 
 ```powershell
 fopid-cli check 8080 [--udp] [--json|--md]        # diagnosis report; exit 0 = free, 1 = blocked
-fopid-cli free 8080 [--count 5] [--udp] [--allow-dynamic] [--json]
+fopid-cli free [<near-port>] [--count 5] [--udp] [--allow-dynamic] [--json]   # default near 8080
 fopid-cli scan 8000-8100 [--udp] [--all] [--json]  # non-free ports only, unless --all
 fopid-cli --help | --version
 ```
 
-Exit codes: 0 success/free, 1 port blocked/occupied, 2 usage error, 3 unexpected error. Some details (owning process, services, http.sys, firewall) need an elevated prompt; the tool never elevates itself.
+| Exit code | Meaning |
+|-----------|---------|
+| 0 | Success / port free |
+| 1 | Port blocked or occupied (`scan`: a non-free port was listed; `free`: none found) |
+| 2 | Usage error |
+| 3 | Unexpected error |
 
-## Manual `netsh` cheat-sheet
+`scan` prints one line per port: `port status process/pid`.
 
-Use these when you want to inspect the same data FO-PID collects, or when running without the app.
+## Keyboard shortcuts
+
+| Keys | Action |
+|------|--------|
+| `Ctrl+1` / `Ctrl+2` / `Ctrl+3` | Port Check / All Ports / Range Scan |
+| `Ctrl+,` | Settings |
+| `Ctrl+Alt+P` | Global: show app and open Port Check |
+| `Enter` | Run check / start scan / open selected row |
+| `F5` | Re-check (Port Check) / refresh (All Ports) |
+| `Ctrl+F` | Focus search (All Ports) |
+| `Ctrl+Shift+C` | Copy report as Markdown (Port Check) |
+| `Esc` | Cancel scan (Range Scan) |
+
+## Screenshot gallery
+
+| | | |
+|---|---|---|
+| <img src="docs/screenshots/port-check-evidence.png" alt="Evidence" width="280"> | <img src="docs/screenshots/all-ports.png" alt="All Ports" width="280"> | <img src="docs/screenshots/range-scan.png" alt="Range Scan" width="280"> |
+| Evidence and warnings | All Ports | Range Scan |
+| <img src="docs/screenshots/settings.png" alt="Settings" width="280"> | <img src="docs/screenshots/port-check-fa-dark.png" alt="Persian dark Port Check" width="280"> | <img src="docs/screenshots/range-scan-fa-dark.png" alt="Persian dark Range Scan" width="280"> |
+| Settings | Persian UI, dark theme | Persian UI, dark theme |
+
+## FAQ and troubleshooting
+
+**Port is "in use" but Task Manager shows nothing.** Probably *Blocked by exclusion*. Open the exclusion evidence: if the range is not administered, use **Restart WinNAT** or **Reserve port permanently**; if administered, **Delete exclusion range**; or pick a nearby free port.
+
+**PID 4 / System owns the port.** HTTP.SYS. The HTTP.SYS evidence and the IIS app pool hint show the real owner; a matching URL ACL can be removed.
+
+**Some details are missing or buttons are disabled.** You are probably not elevated. Click the badge in the title bar (or use **Restart as Administrator**).
+
+**Works locally, not from another machine.** Check the **Firewall** evidence and the firewall warning.
+
+**The hotkey does nothing.** Another program may already own Ctrl+Alt+P; turn the hotkey off in Settings or free the combination.
+
+**The window disappeared after closing.** **Close to tray** is on; use the tray icon (Open / Exit).
+
+**Where are logs and settings?** `%LocalAppData%\FO-PID` (`logs` folder, `settings.json`, `favorites.json`, `profiles.json`).
+
+**Is anything changed without asking?** No. Every fix shows a confirmation with the exact command, and **Copy commands** lets you run it yourself.
+
+More scenarios: [docs/guide-en.md](docs/guide-en.md).
+
+## netsh cheat-sheet
+
+Inspect the same data FO-PID collects, or work without the app.
 
 | What | Command |
 |------|---------|
@@ -85,7 +236,7 @@ Use these when you want to inspect the same data FO-PID collects, or when runnin
 **Common remediations** (require elevation):
 
 ```powershell
-# Restart Windows NAT (may clear auto-generated exclusions)
+# Restart Windows NAT (may clear automatic exclusions)
 net stop winnat
 net start winnat
 
@@ -99,37 +250,72 @@ netsh int ipv4 delete excludedportrange protocol=tcp startport=8080 numberofport
 netsh int ipv4 set dynamicport tcp start=49152 num=16384
 ```
 
-## Requirements
+## Build from source
 
-- Windows 10 1809+ / Windows 11
-- .NET 10 SDK
-- Windows App SDK 1.8 (referenced by the project)
+From the repository root:
+
+```powershell
+dotnet restore FO-PID.sln
+dotnet build FO-PID.sln -c Debug
+
+# Unit tests (exclude live integration tests)
+dotnet test tests\FoPid.Core.Tests\FoPid.Core.Tests.csproj --filter "Category!=Integration"
+
+# Integration tests against the live machine
+dotnet test tests\FoPid.Core.Tests\FoPid.Core.Tests.csproj --filter "Category=Integration"
+
+# Run the app
+dotnet run --project src\FoPid.App\FoPid.App.csproj -c Debug -p:Platform=x64
+
+# Release build
+dotnet build FO-PID.sln -c Release -p:Platform=x64
+
+# Portable + installer (self-contained win-x64)
+# Requires Inno Setup 6.3 or newer (ISCC on PATH) for Setup.exe, or pass -SkipInstaller
+powershell -File scripts\build-release.ps1
+# Optional: powershell -File scripts\build-release.ps1 -Version 1.2.3 -SkipInstaller
+# PowerShell 7+: pwsh -File scripts\build-release.ps1
+```
+
+## Project structure
+
+| Path | Contents |
+|------|----------|
+| `src/FoPid.App` | WinUI 3 desktop app (views, view models, localization EN/FA, tray, settings, update check) |
+| `src/FoPid.Core` | Diagnostics engine: socket/exclusion/HTTP.SYS/firewall providers, remediation, report writers |
+| `src/FoPid.Cli` | `fopid-cli` command-line tool built on `FoPid.Core` |
+| `tests/FoPid.Core.Tests` | Unit and integration tests for the core |
+| `installer` | Inno Setup script (`FoPid.iss`) |
+| `scripts` | `build-release.ps1` |
+| `tools/icons` | Icon assets and tooling |
+| `.github/workflows` | Release workflow |
+| `docs` | User guides and screenshots |
 
 ## Releasing
 
-Artifacts: `FO-PID-<version>-win-x64.zip` (portable) and `FO-PID-Setup-<version>.exe` (Inno Setup). Default version lives in `Directory.Build.props`.
+Artifacts: `FO-PID-<version>-win-x64.zip` (portable, includes `fopid-cli.exe`) and `FO-PID-Setup-<version>.exe` (Inno Setup). The default version lives in `Directory.Build.props`.
 
-### Local
+**Local:** install [Inno Setup 6.3 or newer](https://jrsoftware.org/isinfo.php) (ISCC on PATH or in the default Program Files location), run `powershell -File scripts\build-release.ps1` (add `-SkipInstaller` for the ZIP only), and find the outputs under `artifacts\`.
 
-1. Install [Inno Setup 6.3 or newer](https://jrsoftware.org/isinfo.php) and ensure `ISCC.exe` is on PATH (or use the default install path under Program Files).
-2. From repo root: `powershell -File scripts\build-release.ps1` (add `-SkipInstaller` to build only the portable ZIP).
-3. Find outputs under `artifacts\`.
+**GitHub Releases** (workflow `.github/workflows/release.yml`; it runs the non-integration tests, publishes the app and CLI self-contained for win-x64, zips, builds the installer and uploads):
 
-### GitHub Releases
-
-1. Enable Actions on the repository (Settings → Actions → General).
-2. Allow workflows to create releases with `GITHUB_TOKEN` if your org restricts this.
-3. Confirm or bump `<Version>` in `Directory.Build.props`, commit, and push the branch.
-4. Tag and push:
+1. Enable Actions on the repository, and allow workflows to create releases with `GITHUB_TOKEN` if your org restricts this.
+2. Confirm or bump `<Version>` in `Directory.Build.props`, commit and push.
+3. Tag and push:
    ```powershell
    git tag v1.0.0
    git push origin v1.0.0
    ```
-5. Open the **Actions** tab and wait for the **Release** workflow to finish.
-6. Open the **Releases** tab — ZIP and Setup.exe are attached.
+4. Wait for the **Release** workflow; the **Releases** tab then holds the ZIP and Setup.exe.
 
-To test the pipeline without publishing a Release: **Actions → Release → Run workflow** and enter a version (e.g. `1.0.0`). That run uploads workflow artifacts only.
+To test the pipeline without publishing: **Actions > Release > Run workflow** and enter a version (for example `1.0.0`). That run uploads workflow artifacts only.
 
-## License
+## Contributing
 
-See repository license file.
+Issues and pull requests are welcome at [github.com/AliHaydari/FO-PID](https://github.com/AliHaydari/FO-PID). Please run the unit tests (`--filter "Category!=Integration"`) before opening a PR, keep UI strings in both languages (`src/FoPid.App/Localization/Strings.cs`), and describe the Windows version you tested on.
+
+## Documentation
+
+- **[User guide (English)](docs/guide-en.md)**: step-by-step manual, scenarios, safety notes, under the hood
+- **[راهنمای کاربر (فارسی)](docs/guide-fa.md)**
+- [README فارسی](README.fa.md)

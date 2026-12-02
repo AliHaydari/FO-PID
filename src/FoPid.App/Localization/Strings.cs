@@ -514,7 +514,7 @@ public static class Strings
         ["Update.Failed"] = "بررسی به‌روزرسانی انجام نشد",
         ["Update.Checking"] = "در حال بررسی...",
         ["Update.Download"] = "دریافت",
-        ["Settings.Shortcut.Check"] = "بررسی پورت (بررسی پورت)",
+        ["Settings.Shortcut.Check"] = "اجرای بررسی (بررسی پورت)",
         ["Settings.Shortcut.Refresh"] = "بررسی مجدد / تازه‌سازی",
         ["Settings.Shortcut.Search"] = "جست‌وجو (همه پورت‌ها)",
         ["Settings.Shortcut.Cancel"] = "لغو اسکن (اسکن بازه)",
