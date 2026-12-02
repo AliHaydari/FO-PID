@@ -18,6 +18,10 @@ jobs:
   build:
     runs-on: windows-latest
     timeout-minutes: 45
+    env:
+      NUGET_PACKAGES: ${{ github.workspace }}\.nuget\packages
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -43,6 +47,13 @@ jobs:
           "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           Write-Host "Resolved version: $v"
 
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.NUGET_PACKAGES }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Build.props') }}
+          restore-keys: nuget-${{ runner.os }}-
+
       - name: Restore
         run: dotnet restore FO-PID.sln -p:Platform=x64
 
@@ -62,9 +73,17 @@ jobs:
         run: >
           dotnet publish src/FoPid.Cli/FoPid.Cli.csproj
           -c Release -r win-x64 --self-contained true
-          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none
+          -p:DebugType=none
           -p:Version=${{ steps.ver.outputs.version }}
           -o artifacts/publish/win-x64
+
+      - name: Check shared runtime
+        shell: pwsh
+        run: |
+          # The CLI shares the app's .NET runtime files, so both must target the same runtime version.
+          $rt = "FoPid", "fopid-cli" | ForEach-Object { (Get-Content "artifacts/publish/win-x64/$_.runtimeconfig.json" -Raw | ConvertFrom-Json).runtimeOptions.includedFrameworks[0].version }
+          if ($rt[0] -ne $rt[1]) { throw "App and CLI target different .NET runtimes: $($rt -join ' vs ')" }
+          Write-Host "Shared .NET runtime: $($rt[0])"
 
       - name: Zip portable
         shell: pwsh

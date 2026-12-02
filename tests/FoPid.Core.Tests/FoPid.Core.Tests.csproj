@@ -6,6 +6,9 @@
     <IsTestProject>true</IsTestProject>
     <!-- Tests are not a WinRT/AOT component; collection expressions on IReadOnlyList are fine here. -->
     <NoWarn>$(NoWarn);CsWinRT1032</NoWarn>
+    <!-- Same as the app: no separate Windows App Runtime install (and no install prompt on CI). -->
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />

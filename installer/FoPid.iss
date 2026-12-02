@@ -49,7 +49,32 @@ Root: HKCU; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; Value
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
 
+[UninstallDelete]
+Type: dirifempty; Name: "{app}"
+
 [Code]
+// On upgrade, remove the previous version's files so stale DLLs never linger.
+// Only runs when the folder already holds FO-PID, and keeps the uninstaller files.
+procedure CurStepChanged(CurStep: TSetupStep);
+var Dir: string; F: TFindRec;
+begin
+  if CurStep <> ssInstall then Exit;
+  Dir := ExpandConstant('{app}');
+  if not FileExists(Dir + '\{#MyAppExeName}') then Exit;
+  if FindFirst(Dir + '\*', F) then
+  try
+    repeat
+      if (F.Name = '.') or (F.Name = '..') or (Pos('unins', Lowercase(F.Name)) = 1) then Continue;
+      if F.Attributes and FILE_ATTRIBUTE_DIRECTORY <> 0 then
+        DelTree(Dir + '\' + F.Name, True, True, True)
+      else
+        DeleteFile(Dir + '\' + F.Name);
+    until not FindNext(F);
+  finally
+    FindClose(F);
+  end;
+end;
+
 function NeedsAddPath(Dir: string): Boolean;
 var Paths: string;
 begin
