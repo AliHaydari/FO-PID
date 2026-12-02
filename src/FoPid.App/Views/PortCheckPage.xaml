@@ -28,6 +28,10 @@
         </Style>
     </Page.Resources>
 
+    <Page.KeyboardAccelerators>
+        <KeyboardAccelerator Key="C" Modifiers="Control,Shift" Invoked="CopyMarkdown_Invoked" />
+    </Page.KeyboardAccelerators>
+
     <ScrollViewer>
         <StackPanel
             Padding="24"
@@ -84,7 +88,21 @@
                         Content="{x:Bind ViewModel.FavoriteLabel, Mode=OneWay}"
                         IsChecked="{x:Bind ViewModel.IsFavorite, Mode=OneWay}"
                         Command="{x:Bind ViewModel.ToggleFavoriteCommand}" />
+                    <ToggleButton
+                        VerticalAlignment="Bottom"
+                        Content="{x:Bind ViewModel.WatchLabel, Mode=OneWay}"
+                        IsChecked="{x:Bind ViewModel.IsWatching, Mode=TwoWay}" />
+                    <Button
+                        VerticalAlignment="Bottom"
+                        Content="{x:Bind ViewModel.FindFreeLabel, Mode=OneWay}"
+                        Command="{x:Bind ViewModel.FindFreePortCommand}" />
                 </StackPanel>
+
+                <TextBlock
+                    Text="{x:Bind ViewModel.WatchStatusText, Mode=OneWay}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Visibility="{x:Bind ViewModel.IsWatching, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
 
                 <ItemsRepeater ItemsSource="{x:Bind ViewModel.Favorites, Mode=OneWay}">
                     <ItemsRepeater.Layout>
@@ -119,6 +137,82 @@
                         </DataTemplate>
                     </ItemsRepeater.ItemTemplate>
                 </ItemsRepeater>
+
+                <Expander
+                    Header="{x:Bind ViewModel.ProfileSectionLabel, Mode=OneWay}"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Stretch">
+                    <StackPanel Spacing="8">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <ComboBox
+                                Width="220"
+                                VerticalAlignment="Bottom"
+                                Header="{x:Bind ViewModel.ProfileSelectLabel, Mode=OneWay}"
+                                ItemsSource="{x:Bind ViewModel.Profiles, Mode=OneWay}"
+                                DisplayMemberPath="Name"
+                                SelectedItem="{x:Bind ViewModel.SelectedProfile, Mode=TwoWay}" />
+                            <Button
+                                VerticalAlignment="Bottom"
+                                Content="{x:Bind ViewModel.ProfileNewLabel, Mode=OneWay}"
+                                Command="{x:Bind ViewModel.NewProfileCommand}" />
+                            <Button
+                                VerticalAlignment="Bottom"
+                                Content="{x:Bind ViewModel.ProfileEditLabel, Mode=OneWay}"
+                                Command="{x:Bind ViewModel.EditProfileCommand}"
+                                IsEnabled="{x:Bind ViewModel.HasSelectedProfile, Mode=OneWay}" />
+                            <Button
+                                VerticalAlignment="Bottom"
+                                Content="{x:Bind ViewModel.ProfileDeleteLabel, Mode=OneWay}"
+                                Command="{x:Bind ViewModel.DeleteProfileCommand}"
+                                IsEnabled="{x:Bind ViewModel.HasSelectedProfile, Mode=OneWay}" />
+                            <Button
+                                VerticalAlignment="Bottom"
+                                Style="{StaticResource AccentButtonStyle}"
+                                Content="{x:Bind ViewModel.ProfileCheckAllLabel, Mode=OneWay}"
+                                Command="{x:Bind ViewModel.CheckProfileCommand}"
+                                IsEnabled="{x:Bind ViewModel.HasSelectedProfile, Mode=OneWay}" />
+                            <ProgressRing
+                                Width="24"
+                                Height="24"
+                                VerticalAlignment="Bottom"
+                                IsActive="{x:Bind ViewModel.IsProfileChecking, Mode=OneWay}"
+                                Visibility="{x:Bind ViewModel.IsProfileChecking, Mode=OneWay}"
+                                AutomationProperties.Name="{x:Bind ViewModel.CheckingLabel, Mode=OneWay}" />
+                        </StackPanel>
+                        <ItemsRepeater ItemsSource="{x:Bind ViewModel.ProfileResults}">
+                            <ItemsRepeater.Layout>
+                                <StackLayout Orientation="Vertical" Spacing="4" />
+                            </ItemsRepeater.Layout>
+                            <ItemsRepeater.ItemTemplate>
+                                <DataTemplate x:DataType="viewmodels:ProfileResultRow">
+                                    <Button
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Stretch"
+                                        Click="ProfileRow_Click"
+                                        Tag="{x:Bind}"
+                                        AutomationProperties.Name="{x:Bind Label}">
+                                        <Grid ColumnSpacing="12">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="100" />
+                                                <ColumnDefinition Width="28" />
+                                                <ColumnDefinition Width="160" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{x:Bind Label}" Style="{StaticResource MonoText}" />
+                                            <FontIcon Grid.Column="1" Glyph="{x:Bind Glyph}" FontSize="16" />
+                                            <TextBlock Grid.Column="2" Text="{x:Bind Verdict}" />
+                                            <TextBlock
+                                                Grid.Column="3"
+                                                Text="{x:Bind Owner}"
+                                                TextTrimming="CharacterEllipsis"
+                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsRepeater.ItemTemplate>
+                        </ItemsRepeater>
+                    </StackPanel>
+                </Expander>
             </StackPanel>
 
             <Border
@@ -144,6 +238,57 @@
                     <TextBlock
                         Text="{x:Bind ViewModel.BeforeAfterText, Mode=OneWay}"
                         Visibility="{x:Bind ViewModel.BeforeAfterText, Mode=OneWay, Converter={StaticResource NullOrEmptyToVis}}" />
+                    <ItemsRepeater
+                        ItemsSource="{x:Bind ViewModel.OwnerHintRows, Mode=OneWay}"
+                        Visibility="{x:Bind ViewModel.HasOwnerHints, Mode=OneWay, Converter={StaticResource BoolToVis}}">
+                        <ItemsRepeater.Layout>
+                            <StackLayout Orientation="Vertical" Spacing="4" />
+                        </ItemsRepeater.Layout>
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate x:DataType="viewmodels:OwnerHintRow">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="{x:Bind Glyph}" FontSize="16" AutomationProperties.Name="{x:Bind Text}" />
+                                    <TextBlock Text="{x:Bind Text}" TextWrapping="WrapWholeWords" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+                </StackPanel>
+            </Border>
+
+            <Border
+                Padding="12"
+                CornerRadius="8"
+                BorderThickness="1"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                Visibility="{x:Bind ViewModel.ShowFreePorts, Mode=OneWay, Converter={StaticResource BoolToVis}}">
+                <StackPanel Spacing="8">
+                    <TextBlock
+                        Text="{x:Bind ViewModel.NearestFreeLabel, Mode=OneWay}"
+                        FontWeight="SemiBold" />
+                    <TextBlock
+                        Text="{x:Bind ViewModel.NearestFreeNone, Mode=OneWay}"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Visibility="{x:Bind ViewModel.FreePortsEmpty, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
+                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.FreePorts}">
+                        <ItemsRepeater.Layout>
+                            <controls:WrapLayout HorizontalSpacing="8" VerticalSpacing="8" />
+                        </ItemsRepeater.Layout>
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate x:DataType="x:Int32">
+                                <Button
+                                    Content="{x:Bind}"
+                                    Click="FreePortChip_Click"
+                                    Tag="{x:Bind}"
+                                    AutomationProperties.Name="{x:Bind}" />
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+                    <TextBlock
+                        Text="{x:Bind ViewModel.NearestFreeHint, Mode=OneWay}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
             </Border>
 
@@ -151,11 +296,7 @@
                 ItemsSource="{x:Bind ViewModel.RemediationActions, Mode=OneWay}"
                 Visibility="{x:Bind ViewModel.HasDiagnosis, Mode=OneWay, Converter={StaticResource BoolToVis}}">
                 <ItemsRepeater.Layout>
-                    <UniformGridLayout
-                        MinItemWidth="320"
-                        MinColumnSpacing="8"
-                        MinRowSpacing="8"
-                        ItemsStretch="Fill" />
+                    <StackLayout Spacing="8" />
                 </ItemsRepeater.Layout>
                 <ItemsRepeater.ItemTemplate>
                     <DataTemplate x:DataType="viewmodels:RemediationOptionViewModel">
@@ -247,7 +388,7 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <Expander
+            <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                 Header="{x:Bind ViewModel.EvidenceProcesses, Mode=OneWay}"
                 IsExpanded="{x:Bind ViewModel.HasProcesses, Mode=OneWay}"
                 Visibility="{x:Bind ViewModel.HasProcesses, Mode=OneWay, Converter={StaticResource BoolToVis}}">
@@ -325,7 +466,7 @@
                 </ItemsRepeater>
             </Expander>
 
-            <Expander
+            <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                 Header="{x:Bind ViewModel.EvidenceSockets, Mode=OneWay}"
                 IsExpanded="{x:Bind ViewModel.HasSockets, Mode=OneWay}"
                 Visibility="{x:Bind ViewModel.HasSockets, Mode=OneWay, Converter={StaticResource BoolToVis}}">
@@ -367,7 +508,7 @@
                 </StackPanel>
             </Expander>
 
-            <Expander
+            <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                 Header="{x:Bind ViewModel.EvidenceBindProbe, Mode=OneWay}"
                 IsExpanded="{x:Bind ViewModel.HasProbes, Mode=OneWay}"
                 Visibility="{x:Bind ViewModel.HasProbes, Mode=OneWay, Converter={StaticResource BoolToVis}}">
@@ -401,7 +542,7 @@
                 </StackPanel>
             </Expander>
 
-            <Expander
+            <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                 Header="{x:Bind ViewModel.EvidenceExclusions, Mode=OneWay}"
                 IsExpanded="{x:Bind ViewModel.HasExclusions, Mode=OneWay}"
                 Visibility="{x:Bind ViewModel.HasExclusions, Mode=OneWay, Converter={StaticResource BoolToVis}}">
@@ -439,7 +580,7 @@
                 </StackPanel>
             </Expander>
 
-            <Expander
+            <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                 Header="{x:Bind ViewModel.EvidenceHttpSys, Mode=OneWay}"
                 IsExpanded="{x:Bind ViewModel.HasHttpSys, Mode=OneWay}"
                 Visibility="{x:Bind ViewModel.HasHttpSys, Mode=OneWay, Converter={StaticResource BoolToVis}}">
@@ -452,7 +593,7 @@
                 </ItemsRepeater>
             </Expander>
 
-            <Expander
+            <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                 Header="{x:Bind ViewModel.EvidenceUrlAclPortProxy, Mode=OneWay}"
                 IsExpanded="{x:Bind ViewModel.HasUrlAclPortProxyRegistry, Mode=OneWay}"
                 Visibility="{x:Bind ViewModel.HasUrlAclPortProxyRegistry, Mode=OneWay, Converter={StaticResource BoolToVis}}">
@@ -482,7 +623,87 @@
                 </StackPanel>
             </Expander>
 
-            <Expander
+            <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                Header="{x:Bind ViewModel.EvidenceFirewall, Mode=OneWay}"
+                IsExpanded="{x:Bind ViewModel.HasFirewall, Mode=OneWay}"
+                Visibility="{x:Bind ViewModel.HasFirewall, Mode=OneWay, Converter={StaticResource BoolToVis}}">
+                <StackPanel Spacing="8">
+                    <Grid>
+                        <Border
+                            Style="{StaticResource Badge}"
+                            HorizontalAlignment="Left"
+                            Background="{ThemeResource SystemFillColorSuccessBackgroundBrush}"
+                            Visibility="{x:Bind ViewModel.FwAllowed, Mode=OneWay}">
+                            <TextBlock
+                                Text="{x:Bind ViewModel.FirewallStatusText, Mode=OneWay}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource SystemFillColorSuccessBrush}" />
+                        </Border>
+                        <Border
+                            Style="{StaticResource Badge}"
+                            HorizontalAlignment="Left"
+                            Background="{ThemeResource SystemFillColorCriticalBackgroundBrush}"
+                            Visibility="{x:Bind ViewModel.FwCritical, Mode=OneWay}">
+                            <TextBlock
+                                Text="{x:Bind ViewModel.FirewallStatusText, Mode=OneWay}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+                        </Border>
+                        <Border
+                            Style="{StaticResource Badge}"
+                            HorizontalAlignment="Left"
+                            Background="{ThemeResource SystemFillColorCautionBackgroundBrush}"
+                            Visibility="{x:Bind ViewModel.FwCaution, Mode=OneWay}">
+                            <TextBlock
+                                Text="{x:Bind ViewModel.FirewallStatusText, Mode=OneWay}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+                        </Border>
+                        <Border
+                            Style="{StaticResource Badge}"
+                            HorizontalAlignment="Left"
+                            Visibility="{x:Bind ViewModel.FwNeutral, Mode=OneWay}">
+                            <TextBlock
+                                Text="{x:Bind ViewModel.FirewallStatusText, Mode=OneWay}"
+                                Style="{StaticResource CaptionTextBlockStyle}" />
+                        </Border>
+                    </Grid>
+                    <TextBlock
+                        Text="{x:Bind ViewModel.FirewallProfilesText, Mode=OneWay}"
+                        Visibility="{x:Bind ViewModel.FirewallProfilesText, Mode=OneWay, Converter={StaticResource NullOrEmptyToVis}}" />
+                    <TextBlock
+                        Text="{x:Bind ViewModel.FirewallError, Mode=OneWay}"
+                        Style="{StaticResource MonoText}"
+                        TextWrapping="Wrap"
+                        Visibility="{x:Bind ViewModel.FirewallError, Mode=OneWay, Converter={StaticResource NullOrEmptyToVis}}" />
+                    <TextBlock
+                        Text="{x:Bind ViewModel.FirewallRulesLabel, Mode=OneWay}"
+                        Style="{StaticResource HeaderCell}"
+                        Visibility="{x:Bind ViewModel.HasFirewallRules, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
+                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.FirewallRuleRows, Mode=OneWay}">
+                        <ItemsRepeater.Layout>
+                            <StackLayout Orientation="Vertical" Spacing="4" />
+                        </ItemsRepeater.Layout>
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate x:DataType="viewmodels:FirewallRuleRow">
+                                <StackPanel Spacing="2">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBlock Text="{x:Bind Name}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{x:Bind Action}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </StackPanel>
+                                    <TextBlock
+                                        Text="{x:Bind Program}"
+                                        Style="{StaticResource MonoText}"
+                                        TextTrimming="CharacterEllipsis"
+                                        ToolTipService.ToolTip="{x:Bind Program}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+                </StackPanel>
+            </Expander>
+
+            <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                 Header="{x:Bind ViewModel.EvidenceDiagnostics, Mode=OneWay}"
                 IsExpanded="False"
                 Visibility="{x:Bind ViewModel.HasDiagnosis, Mode=OneWay, Converter={StaticResource BoolToVis}}">
@@ -507,10 +728,19 @@
                 </StackPanel>
             </Expander>
 
-            <Button
-                Content="{x:Bind ViewModel.CopyReportLabel, Mode=OneWay}"
-                Command="{x:Bind ViewModel.CopyReportCommand}"
-                Visibility="{x:Bind ViewModel.HasDiagnosis, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
+            <DropDownButton
+                Content="{x:Bind ViewModel.ExportMenuLabel, Mode=OneWay}"
+                Visibility="{x:Bind ViewModel.HasDiagnosis, Mode=OneWay, Converter={StaticResource BoolToVis}}">
+                <DropDownButton.Flyout>
+                    <MenuFlyout Placement="TopEdgeAlignedLeft">
+                        <MenuFlyoutItem Text="{x:Bind ViewModel.ExportTextLabel, Mode=OneWay}" Command="{x:Bind ViewModel.CopyReportCommand}" />
+                        <MenuFlyoutItem Text="{x:Bind ViewModel.ExportMarkdownLabel, Mode=OneWay}" Command="{x:Bind ViewModel.CopyMarkdownCommand}" />
+                        <MenuFlyoutItem Text="{x:Bind ViewModel.ExportJsonLabel, Mode=OneWay}" Command="{x:Bind ViewModel.CopyJsonCommand}" />
+                        <MenuFlyoutSeparator />
+                        <MenuFlyoutItem Text="{x:Bind ViewModel.ExportSaveLabel, Mode=OneWay}" Command="{x:Bind ViewModel.SaveReportCommand}" />
+                    </MenuFlyout>
+                </DropDownButton.Flyout>
+            </DropDownButton>
         </StackPanel>
     </ScrollViewer>
 </Page>

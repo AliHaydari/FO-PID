@@ -20,9 +20,13 @@
         </Style>
     </Page.Resources>
 
-    <ScrollViewer>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+        <Grid FlowDirection="{x:Bind ViewModel.FlowDirection, Mode=OneWay}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" MaxWidth="1000" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
         <StackPanel
-            MaxWidth="900"
             Padding="24"
             HorizontalAlignment="Stretch"
             FlowDirection="{x:Bind ViewModel.FlowDirection, Mode=OneWay}"
@@ -145,6 +149,75 @@
                 </Grid>
             </Border>
 
+            <Border Style="{StaticResource SettingsCardStyle}">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon Grid.Column="0" Glyph="&#xE8A7;" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="{x:Bind ViewModel.CloseToTrayLabel, Mode=OneWay}" />
+                        <TextBlock Style="{StaticResource SettingsDescriptionStyle}" Text="{x:Bind ViewModel.CloseToTrayDescription, Mode=OneWay}" />
+                    </StackPanel>
+                    <ToggleSwitch
+                        Grid.Column="2"
+                        MinWidth="0"
+                        VerticalAlignment="Center"
+                        AutomationProperties.Name="{x:Bind ViewModel.CloseToTrayLabel, Mode=OneWay}"
+                        IsOn="{x:Bind ViewModel.CloseToTray, Mode=TwoWay}"
+                        OffContent=""
+                        OnContent="" />
+                </Grid>
+            </Border>
+
+            <Border Style="{StaticResource SettingsCardStyle}">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon Grid.Column="0" Glyph="&#xE921;" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="{x:Bind ViewModel.StartMinimizedLabel, Mode=OneWay}" />
+                        <TextBlock Style="{StaticResource SettingsDescriptionStyle}" Text="{x:Bind ViewModel.StartMinimizedDescription, Mode=OneWay}" />
+                    </StackPanel>
+                    <ToggleSwitch
+                        Grid.Column="2"
+                        MinWidth="0"
+                        VerticalAlignment="Center"
+                        AutomationProperties.Name="{x:Bind ViewModel.StartMinimizedLabel, Mode=OneWay}"
+                        IsOn="{x:Bind ViewModel.StartMinimizedToTray, Mode=TwoWay}"
+                        OffContent=""
+                        OnContent="" />
+                </Grid>
+            </Border>
+
+            <Border Style="{StaticResource SettingsCardStyle}">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon Grid.Column="0" Glyph="&#xE765;" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="{x:Bind ViewModel.HotkeyLabel, Mode=OneWay}" />
+                        <TextBlock Style="{StaticResource SettingsDescriptionStyle}" Text="{x:Bind ViewModel.HotkeyDescription, Mode=OneWay}" />
+                    </StackPanel>
+                    <ToggleSwitch
+                        Grid.Column="2"
+                        MinWidth="0"
+                        VerticalAlignment="Center"
+                        AutomationProperties.Name="{x:Bind ViewModel.HotkeyLabel, Mode=OneWay}"
+                        IsOn="{x:Bind ViewModel.GlobalHotkeyEnabled, Mode=TwoWay}"
+                        OffContent=""
+                        OnContent="" />
+                </Grid>
+            </Border>
+
             <TextBlock
                 Margin="0,16,0,0"
                 Style="{StaticResource SubtitleTextBlockStyle}"
@@ -234,6 +307,46 @@
                     </StackPanel>
                 </Grid>
             </Border>
+
+            <Border Style="{StaticResource SettingsCardStyle}" Visibility="{x:Bind ViewModel.UpdatesVisibility}">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon Grid.Column="0" VerticalAlignment="Top" Glyph="&#xE895;" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                        <TextBlock Text="{x:Bind ViewModel.CheckUpdatesLabel, Mode=OneWay}" />
+                        <TextBlock Style="{StaticResource SettingsDescriptionStyle}" Text="{x:Bind ViewModel.CheckUpdatesDescription, Mode=OneWay}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                Text="{x:Bind ViewModel.UpdateStatus, Mode=OneWay}"
+                                TextWrapping="Wrap" />
+                            <HyperlinkButton
+                                Content="{x:Bind ViewModel.DownloadLabel, Mode=OneWay}"
+                                NavigateUri="{x:Bind ViewModel.UpdateUri, Mode=OneWay}"
+                                Visibility="{x:Bind ViewModel.UpdateLinkVisibility, Mode=OneWay}" />
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="8">
+                        <ToggleSwitch
+                            MinWidth="0"
+                            HorizontalAlignment="Right"
+                            AutomationProperties.Name="{x:Bind ViewModel.CheckUpdatesLabel, Mode=OneWay}"
+                            IsOn="{x:Bind ViewModel.CheckForUpdatesOnStartup, Mode=TwoWay}"
+                            OffContent=""
+                            OnContent="" />
+                        <Button
+                            HorizontalAlignment="Right"
+                            AutomationProperties.Name="{x:Bind ViewModel.CheckNowLabel, Mode=OneWay}"
+                            Command="{x:Bind ViewModel.CheckNowCommand}"
+                            Content="{x:Bind ViewModel.CheckNowLabel, Mode=OneWay}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
         </StackPanel>
+        </Grid>
     </ScrollViewer>
 </Page>

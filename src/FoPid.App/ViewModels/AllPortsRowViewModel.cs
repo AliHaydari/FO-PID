@@ -1,7 +1,10 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using FoPid.App.Localization;
 using FoPid.Core.Model;
 
 namespace FoPid.App.ViewModels;
+
+public enum RowChange { None, New, Gone }
 
 public sealed partial class AllPortsRowViewModel : ObservableObject
 {
@@ -16,6 +19,24 @@ public sealed partial class AllPortsRowViewModel : ObservableObject
     }
 
     public SocketOwner Socket { get; }
+
+    public string Key => Socket.Protocol == PortProtocol.Tcp && Socket.State != TcpConnState.Listen
+        ? $"{Socket.Protocol}|{Socket.LocalAddress}|{Socket.LocalPort}|{Socket.ProcessId}|{Socket.RemoteAddress}:{Socket.RemotePort}"
+        : $"{Socket.Protocol}|{Socket.LocalAddress}|{Socket.LocalPort}|{Socket.ProcessId}";
+
+    public ILocalizer? Loc { get; init; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNew), nameof(IsGone), nameof(ChangeText), nameof(RowOpacity))]
+    private RowChange _change;
+
+    public bool IsNew => Change == RowChange.New;
+
+    public bool IsGone => Change == RowChange.Gone;
+
+    public double RowOpacity => IsGone ? 0.6 : 1;
+
+    public string ChangeText => Loc?[IsGone ? "AllPorts.Badge.Gone" : "AllPorts.Badge.New"] ?? string.Empty;
 
     public int Port => Socket.LocalPort;
 

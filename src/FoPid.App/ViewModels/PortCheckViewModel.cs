@@ -38,8 +38,15 @@ public partial class PortCheckViewModel : ObservableObject
         IFavoritesStore favoritesStore,
         ISettingsStore settingsStore,
         IDialogService dialogService,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        IFreePortFinder freePortFinder,
+        IProfilesStore profilesStore,
+        IToastService toast)
     {
+        _freePortFinder = freePortFinder;
+        _profilesStore = profilesStore;
+        _toast = toast;
+        Profiles = new ObservableCollection<ProjectProfile>(_profilesStore.Load());
         _engine = engine;
         _executor = executor;
         _favoritesStore = favoritesStore;
@@ -238,9 +245,17 @@ public partial class PortCheckViewModel : ObservableObject
     public PortProtocol SelectedProtocol =>
         SelectedProtocolIndex == 1 ? PortProtocol.Udp : PortProtocol.Tcp;
 
-    partial void OnPortValueChanged(double value) => UpdateFavoriteState();
+    partial void OnPortValueChanged(double value)
+    {
+        UpdateFavoriteState();
+        StopWatchIfTargetChanged();
+    }
 
-    partial void OnSelectedProtocolIndexChanged(int value) => UpdateFavoriteState();
+    partial void OnSelectedProtocolIndexChanged(int value)
+    {
+        UpdateFavoriteState();
+        StopWatchIfTargetChanged();
+    }
 
     [RelayCommand]
     private async Task CheckAsync()
@@ -484,6 +499,7 @@ public partial class PortCheckViewModel : ObservableObject
 
         RebuildRemediations();
         NotifyEvidenceProperties();
+        OnDiagnosisApplied(diagnosis);
     }
 
     private void RebuildRemediations()
@@ -618,6 +634,7 @@ public partial class PortCheckViewModel : ObservableObject
         }
 
         RebuildRemediations();
+        RefreshExtras();
     }
 
     private void NotifyEvidenceProperties()

@@ -8,7 +8,7 @@
         <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="Find_Invoked" />
     </Page.KeyboardAccelerators>
     <Page.Resources>
-        <GridLength x:Key="ColPortWidth">60</GridLength>
+        <GridLength x:Key="ColPortWidth">130</GridLength>
         <GridLength x:Key="ColProtocolWidth">64</GridLength>
         <GridLength x:Key="ColAddressWidth">170</GridLength>
         <GridLength x:Key="ColStateWidth">90</GridLength>
@@ -87,6 +87,26 @@
                 Header="{x:Bind ViewModel.AutoRefreshLabel, Mode=OneWay}"
                 IsOn="{x:Bind ViewModel.AutoRefresh, Mode=TwoWay}"
                 Toggled="AutoRefresh_Toggled" />
+            <Button
+                VerticalAlignment="Bottom"
+                Content="{x:Bind ViewModel.TakeSnapshotLabel, Mode=OneWay}"
+                Command="{x:Bind ViewModel.TakeSnapshotCommand}" />
+            <TextBlock
+                VerticalAlignment="Bottom"
+                Margin="0,0,0,6"
+                Visibility="{x:Bind ViewModel.HasSnapshot, Mode=OneWay}"
+                Text="{x:Bind ViewModel.SnapshotLabel, Mode=OneWay}"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <ToggleSwitch
+                OnContent="" OffContent=""
+                Visibility="{x:Bind ViewModel.HasSnapshot, Mode=OneWay}"
+                Header="{x:Bind ViewModel.ShowChangesLabel, Mode=OneWay}"
+                IsOn="{x:Bind ViewModel.ShowChanges, Mode=TwoWay}" />
+            <Button
+                VerticalAlignment="Bottom"
+                Visibility="{x:Bind ViewModel.HasSnapshot, Mode=OneWay}"
+                Content="{x:Bind ViewModel.ClearSnapshotLabel, Mode=OneWay}"
+                Command="{x:Bind ViewModel.ClearSnapshotCommand}" />
             </StackPanel>
         </StackPanel>
 
@@ -189,7 +209,7 @@
                 KeyDown="PortsList_KeyDown">
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="viewmodels:AllPortsRowViewModel">
-                        <Grid Padding="8,6" ColumnSpacing="8" RightTapped="Row_RightTapped">
+                        <Grid Padding="8,6" ColumnSpacing="8" Opacity="{x:Bind RowOpacity, Mode=OneWay}" RightTapped="Row_RightTapped">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="{StaticResource ColPortWidth}" />
                                 <ColumnDefinition Width="{StaticResource ColProtocolWidth}" />
@@ -200,10 +220,30 @@
                                 <ColumnDefinition Width="{StaticResource ColServicesWidth}" MinWidth="80" />
                                 <ColumnDefinition Width="{StaticResource ColMoreWidth}" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock
-                                Grid.Column="0"
-                                Style="{StaticResource MonoText}"
-                                Text="{x:Bind Port}" />
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6">
+                                <TextBlock
+                                    Style="{StaticResource MonoText}"
+                                    VerticalAlignment="Center"
+                                    Text="{x:Bind Port}" />
+                                <Border
+                                    Padding="6,1"
+                                    CornerRadius="4"
+                                    VerticalAlignment="Center"
+                                    Visibility="{x:Bind IsNew, Mode=OneWay}"
+                                    Background="{ThemeResource SystemFillColorSuccessBackgroundBrush}"
+                                    AutomationProperties.Name="{x:Bind ChangeText, Mode=OneWay}">
+                                    <TextBlock FontSize="11" Text="{x:Bind ChangeText, Mode=OneWay}" />
+                                </Border>
+                                <Border
+                                    Padding="6,1"
+                                    CornerRadius="4"
+                                    VerticalAlignment="Center"
+                                    Visibility="{x:Bind IsGone, Mode=OneWay}"
+                                    Background="{ThemeResource SystemFillColorCriticalBackgroundBrush}"
+                                    AutomationProperties.Name="{x:Bind ChangeText, Mode=OneWay}">
+                                    <TextBlock FontSize="11" Text="{x:Bind ChangeText, Mode=OneWay}" />
+                                </Border>
+                            </StackPanel>
                             <TextBlock
                                 Grid.Column="1"
                                 Style="{StaticResource MonoText}"

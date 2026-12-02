@@ -43,6 +43,7 @@ public partial class App : Application
 
         window.DispatcherQueue.TryEnqueue(() =>
         {
+            window.AppWindow.Show();
             window.Activate();
             var hwnd = WindowNative.GetWindowHandle(window);
             ShowWindow(hwnd, SwRestore);
@@ -54,7 +55,21 @@ public partial class App : Application
     {
         MainWindow = new MainWindow(GetService<ViewModels.ShellViewModel>());
         MainWindow.Activate();
-        GetService<IThemeService>().Apply(GetService<ISettingsStore>().Load().Theme);
+        try
+        {
+            Microsoft.Windows.AppNotifications.AppNotificationManager.Default.NotificationInvoked +=
+                (_, _) => ActivateMainWindow();
+            Microsoft.Windows.AppNotifications.AppNotificationManager.Default.Register();
+        }
+        catch
+        {
+            // Toasts are optional.
+        }
+
+        var settings = GetService<ISettingsStore>().Load();
+        GetService<IThemeService>().Apply(settings.Theme);
+        if (settings.StartMinimizedToTray)
+            MainWindow.AppWindow.Hide();
     }
 
     private const int SwRestore = 9;

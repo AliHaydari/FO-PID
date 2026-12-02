@@ -17,14 +17,45 @@ public partial class ShellViewModel : ObservableObject
     private readonly IDialogService _dialogService;
     private readonly PortCheckNavigationState _portCheckNav;
     private readonly ILocalizer _localizer;
+    private readonly ISettingsStore _settingsStore;
+    private readonly IUpdateChecker _updateChecker;
     private Type? _currentPageType;
+
+    [ObservableProperty]
+    private bool _isUpdateBarOpen;
+
+    [ObservableProperty]
+    private string _updateMessage = string.Empty;
+
+    [ObservableProperty]
+    private Uri? _updateUri;
+
+    public string UpdateDownloadText => Loc["Update.Download"];
+
+    public async Task CheckForUpdatesOnStartupAsync()
+    {
+        if (!AppInfo.UpdatesEnabled || !_settingsStore.Load().CheckForUpdatesOnStartup)
+            return;
+
+        var result = await _updateChecker.CheckAsync(FoPid.Core.Versioning.AppVersionFormatter.FromAssembly(typeof(App).Assembly));
+        if (!result.Succeeded || !result.IsNewer)
+            return;
+
+        UpdateMessage = string.Format(Loc["Update.Available"], result.Version);
+        UpdateUri = Uri.TryCreate(result.Url, UriKind.Absolute, out var uri) ? uri : null;
+        IsUpdateBarOpen = true;
+    }
 
     public ShellViewModel(
         ILocalizer loc,
         IElevationContext elevation,
         IDialogService dialogService,
-        PortCheckNavigationState portCheckNav)
+        PortCheckNavigationState portCheckNav,
+        ISettingsStore settingsStore,
+        IUpdateChecker updateChecker)
     {
+        _settingsStore = settingsStore;
+        _updateChecker = updateChecker;
         Loc = loc;
         _elevation = elevation;
         _dialogService = dialogService;

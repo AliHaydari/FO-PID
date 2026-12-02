@@ -23,6 +23,10 @@ public partial class AllPortsViewModel : ObservableObject
     private List<AllPortsRowViewModel> _allRows = [];
     private bool _loaded;
     private int _copyTicket;
+    private Dictionary<string, AllPortsRowViewModel>? _snapshot;
+    private DateTime _snapshotTime;
+    private int _newCount;
+    private int _goneCount;
 
     public AllPortsViewModel(
         ISocketTableProvider socketTable,
@@ -74,12 +78,31 @@ public partial class AllPortsViewModel : ObservableObject
     [ObservableProperty]
     private bool _isCopyNoticeOpen;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SnapshotLabel))]
+    private bool _hasSnapshot;
+
+    [ObservableProperty]
+    private bool _showChanges;
+
     public bool IsIdle => !IsRefreshing;
 
-    public string CountText => string.Format(_localizer["AllPorts.Count"], FilteredRows.Count, _allRows.Count);
+    private bool InChangesView => ShowChanges && _snapshot is not null;
+
+    public string CountText => InChangesView
+        ? string.Format(_localizer["AllPorts.ChangesCount"], _newCount, _goneCount, _snapshotTime.ToString("HH:mm:ss"))
+        : string.Format(_localizer["AllPorts.Count"], FilteredRows.Count, _allRows.Count);
+
+    public string SnapshotLabel => HasSnapshot ? string.Format(_localizer["AllPorts.Snapshot.Time"], _snapshotTime.ToString("HH:mm:ss")) : string.Empty;
+
+    public string TakeSnapshotLabel => _localizer["AllPorts.Snapshot.Take"];
+
+    public string ShowChangesLabel => _localizer["AllPorts.Snapshot.ShowChanges"];
+
+    public string ClearSnapshotLabel => _localizer["AllPorts.Snapshot.Clear"];
 
     public string EmptyText => _localizer[
-        !string.IsNullOrWhiteSpace(SearchText) || ProtocolFilterIndex != 0 ? "AllPorts.EmptyFiltered" : "AllPorts.Empty"];
+        InChangesView ? "AllPorts.NoChanges" : !string.IsNullOrWhiteSpace(SearchText) || ProtocolFilterIndex != 0 ? "AllPorts.EmptyFiltered" : "AllPorts.Empty"];
 
     public Visibility EmptyVisibility => _loaded && FilteredRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
@@ -144,12 +167,36 @@ public partial class AllPortsViewModel : ObservableObject
 
     partial void OnListeningOnlyChanged(bool value) => ApplyFilterAndSort();
 
+    partial void OnShowChangesChanged(bool value) => ApplyFilterAndSort();
+
     partial void OnSortColumnChanged(string value) => ApplyFilterAndSort();
 
     partial void OnSortDescendingChanged(bool value) => ApplyFilterAndSort();
 
     [RelayCommand]
     private Task RefreshAsync() => LoadSocketsAsync();
+
+    [RelayCommand]
+    private void TakeSnapshot()
+    {
+        _snapshot = new Dictionary<string, AllPortsRowViewModel>();
+        foreach (var row in _allRows)
+            _snapshot.TryAdd(row.Key, row);
+
+        _snapshotTime = DateTime.Now;
+        HasSnapshot = true;
+        OnPropertyChanged(nameof(SnapshotLabel));
+        ApplyFilterAndSort();
+    }
+
+    [RelayCommand]
+    private void ClearSnapshot()
+    {
+        _snapshot = null;
+        HasSnapshot = false;
+        ShowChanges = false;
+        ApplyFilterAndSort();
+    }
 
     [RelayCommand]
     private void SortBy(string column)
@@ -283,6 +330,7 @@ public partial class AllPortsViewModel : ObservableObject
                 : "—";
             return new AllPortsRowViewModel(s, proc?.Name, services)
             {
+                Loc = _localizer,
                 ExecutablePath = proc?.ExecutablePath,
                 IsProtected = proc?.IsProtected == true,
             };
@@ -291,7 +339,17 @@ public partial class AllPortsViewModel : ObservableObject
 
     private void ApplyFilterAndSort()
     {
+        var current = _allRows.Select(r => r.Key).ToHashSet();
+        foreach (var row in _allRows)
+            row.Change = _snapshot is not null && !_snapshot.ContainsKey(row.Key) ? RowChange.New : RowChange.None;
+
         IEnumerable<AllPortsRowViewModel> query = _allRows;
+        if (InChangesView)
+        {
+            var gone = _snapshot!.Where(p => !current.Contains(p.Key)).Select(p => p.Value).ToList();
+            gone.ForEach(r => r.Change = RowChange.Gone);
+            query = _allRows.Where(r => r.IsNew).Concat(gone);
+        }
 
         if (ProtocolFilterIndex == 1)
             query = query.Where(r => r.Socket.Protocol == PortProtocol.Tcp);
@@ -338,8 +396,10 @@ public partial class AllPortsViewModel : ObservableObject
         };
 
         var sorted = query.ToList();
+        _newCount = sorted.Count(r => r.IsNew);
+        _goneCount = sorted.Count(r => r.IsGone);
         var unchanged = sorted.Count == FilteredRows.Count
-            && sorted.Zip(FilteredRows).All(p => p.First.Socket == p.Second.Socket && p.First.ProcessName == p.Second.ProcessName);
+            && sorted.Zip(FilteredRows).All(p => p.First.Socket == p.Second.Socket && p.First.ProcessName == p.Second.ProcessName && p.First.Change == p.Second.Change);
 
         // Identical results are left untouched so scroll and selection survive auto-refresh ticks.
         if (!unchanged)
@@ -417,6 +477,10 @@ public partial class AllPortsViewModel : ObservableObject
         OnPropertyChanged(nameof(MenuOpenLocation));
         OnPropertyChanged(nameof(MenuMore));
         OnPropertyChanged(nameof(AutoRefreshLabel));
+        OnPropertyChanged(nameof(TakeSnapshotLabel));
+        OnPropertyChanged(nameof(ShowChangesLabel));
+        OnPropertyChanged(nameof(ClearSnapshotLabel));
+        OnPropertyChanged(nameof(SnapshotLabel));
         OnPropertyChanged(nameof(CopiedMessage));
         OnPropertyChanged(nameof(LoadingLabel));
         OnPropertyChanged(nameof(HintText));

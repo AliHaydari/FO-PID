@@ -17,10 +17,13 @@ public static class AppServiceRegistration
 
         services.AddSingleton<ISettingsStore, JsonSettingsStore>();
         services.AddSingleton<IFavoritesStore, FavoritesStore>();
+        services.AddSingleton<IProfilesStore, ProfilesStore>();
+        services.AddSingleton<IToastService, ToastService>();
         services.AddSingleton<ILocalizer, Localizer>();
         services.AddSingleton<PortCheckNavigationState>();
         services.AddSingleton<IThemeService, ThemeService>();
         services.AddSingleton<IDialogService, DialogService>();
+        services.AddSingleton<IUpdateChecker, UpdateChecker>();
         services.AddSingleton<ShellViewModel>();
         // Singletons so results survive page navigation (pages themselves are recreated).
         services.AddSingleton<PortCheckViewModel>();

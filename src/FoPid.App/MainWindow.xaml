@@ -48,6 +48,22 @@
             </Button>
         </Grid>
 
+        <InfoBar
+            Grid.Row="1"
+            Margin="16,0,16,0"
+            VerticalAlignment="Top"
+            Canvas.ZIndex="1"
+            FlowDirection="{x:Bind ViewModel.FlowDirection, Mode=OneWay}"
+            IsOpen="{x:Bind ViewModel.IsUpdateBarOpen, Mode=TwoWay}"
+            Message="{x:Bind ViewModel.UpdateMessage, Mode=OneWay}"
+            Severity="Informational">
+            <InfoBar.ActionButton>
+                <HyperlinkButton
+                    Content="{x:Bind ViewModel.UpdateDownloadText, Mode=OneWay}"
+                    NavigateUri="{x:Bind ViewModel.UpdateUri, Mode=OneWay}" />
+            </InfoBar.ActionButton>
+        </InfoBar>
+
         <NavigationView
             x:Name="NavView"
             Grid.Row="1"

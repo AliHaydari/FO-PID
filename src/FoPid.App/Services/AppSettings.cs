@@ -11,4 +11,12 @@ public sealed class AppSettings
     public bool AlwaysRunAsAdministrator { get; set; }
 
     public bool ConfirmBeforeKill { get; set; } = true;
+
+    public bool CloseToTray { get; set; }
+
+    public bool StartMinimizedToTray { get; set; }
+
+    public bool GlobalHotkeyEnabled { get; set; } = true;
+
+    public bool CheckForUpdatesOnStartup { get; set; } = true;
 }

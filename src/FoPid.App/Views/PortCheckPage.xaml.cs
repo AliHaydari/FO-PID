@@ -99,6 +99,24 @@ public sealed partial class PortCheckPage : Page
             await ViewModel.CheckRecentCommand.ExecuteAsync(recent);
     }
 
+    private void FreePortChip_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: int port })
+            ViewModel.CopyPortCommand.Execute(port);
+    }
+
+    private async void ProfileRow_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: ProfileResultRow row })
+            await ViewModel.LoadProfileRowCommand.ExecuteAsync(row);
+    }
+
+    private void CopyMarkdown_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        ViewModel.CopyMarkdownCommand.Execute(null);
+    }
+
     private async void StopService_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: ServiceInfo service })

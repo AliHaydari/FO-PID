@@ -13,13 +13,16 @@ public partial class SettingsViewModel : ObservableObject
     private readonly ISettingsStore _settingsStore;
     private readonly IElevationContext _elevation;
     private readonly IThemeService _themeService;
+    private readonly IUpdateChecker _updateChecker;
 
     public SettingsViewModel(
         ILocalizer localizer,
         ISettingsStore settingsStore,
         IElevationContext elevation,
-        IThemeService themeService)
+        IThemeService themeService,
+        IUpdateChecker updateChecker)
     {
+        _updateChecker = updateChecker;
         _localizer = localizer;
         _settingsStore = settingsStore;
         _elevation = elevation;
@@ -30,6 +33,10 @@ public partial class SettingsViewModel : ObservableObject
         _selectedTheme = settings.Theme;
         _alwaysRunAsAdministrator = settings.AlwaysRunAsAdministrator;
         _confirmBeforeKill = settings.ConfirmBeforeKill;
+        _closeToTray = settings.CloseToTray;
+        _startMinimizedToTray = settings.StartMinimizedToTray;
+        _globalHotkeyEnabled = settings.GlobalHotkeyEnabled;
+        _checkForUpdatesOnStartup = settings.CheckForUpdatesOnStartup;
 
         _localizer.PropertyChanged += (_, e) =>
         {
@@ -83,6 +90,32 @@ public partial class SettingsViewModel : ObservableObject
 
     public string ConfirmKillDescription => _localizer["Settings.ConfirmKill.Desc"];
 
+    public string CloseToTrayLabel => _localizer["Settings.CloseToTray"];
+
+    public string CloseToTrayDescription => _localizer["Settings.CloseToTray.Desc"];
+
+    public string StartMinimizedLabel => _localizer["Settings.StartMinimized"];
+
+    public string StartMinimizedDescription => _localizer["Settings.StartMinimized.Desc"];
+
+    public string HotkeyLabel => _localizer["Settings.Hotkey"];
+
+    public string HotkeyDescription => _localizer["Settings.Hotkey.Desc"];
+
+    public string CheckUpdatesLabel => _localizer["Settings.CheckUpdates"];
+
+    public string CheckUpdatesDescription => _localizer["Settings.CheckUpdates.Desc"];
+
+    public string CheckNowLabel => _localizer["Settings.CheckNow"];
+
+    public string DownloadLabel => _localizer["Update.Download"];
+
+    public Visibility UpdatesVisibility => AppInfo.UpdatesEnabled ? Visibility.Visible : Visibility.Collapsed;
+
+    public Visibility UpdateLinkVisibility => UpdateUrl is null ? Visibility.Collapsed : Visibility.Visible;
+
+    public Uri? UpdateUri => Uri.TryCreate(UpdateUrl, UriKind.Absolute, out var uri) ? uri : null;
+
     public string CopyLabel => _localizer["Settings.Copy"];
 
     public string CopiedLabel => _localizer["Settings.Copied"];
@@ -96,6 +129,8 @@ public partial class SettingsViewModel : ObservableObject
         new("Ctrl+2", _localizer["Shell.Nav.AllPorts"]),
         new("Ctrl+3", _localizer["Shell.Nav.RangeScan"]),
         new("Ctrl+,", _localizer["Shell.Nav.Settings"]),
+        new("Ctrl+Alt+P", _localizer["Settings.Shortcut.Hotkey"]),
+        new("Ctrl+Shift+C", _localizer["Settings.Shortcut.CopyMarkdown"]),
         new("Enter", _localizer["Settings.Shortcut.Check"]),
         new("F5", _localizer["Settings.Shortcut.Refresh"]),
         new("Ctrl+F", _localizer["Settings.Shortcut.Search"]),
@@ -142,6 +177,18 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private bool _confirmBeforeKill;
 
+    [ObservableProperty]
+    private bool _closeToTray;
+
+    [ObservableProperty]
+    private bool _startMinimizedToTray;
+
+    [ObservableProperty]
+    private bool _globalHotkeyEnabled;
+
+    [ObservableProperty]
+    private bool _checkForUpdatesOnStartup;
+
     partial void OnSelectedLanguageChanged(AppLanguage value)
     {
         if (_localizer.Language != value)
@@ -165,6 +212,42 @@ public partial class SettingsViewModel : ObservableObject
 
     partial void OnConfirmBeforeKillChanged(bool value) => PersistSettings();
 
+    partial void OnCloseToTrayChanged(bool value) => PersistSettings();
+
+    partial void OnStartMinimizedToTrayChanged(bool value) => PersistSettings();
+
+    partial void OnCheckForUpdatesOnStartupChanged(bool value) => PersistSettings();
+
+    partial void OnGlobalHotkeyEnabledChanged(bool value)
+    {
+        PersistSettings();
+        App.MainWindow?.SetHotkeyEnabled(value);
+    }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(UpdateLinkVisibility), nameof(UpdateUri))]
+    private string? _updateUrl;
+
+    [ObservableProperty]
+    private string _updateStatus = string.Empty;
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private async Task CheckNowAsync()
+    {
+        UpdateUrl = null;
+        UpdateStatus = _localizer["Update.Checking"];
+        var result = await _updateChecker.CheckAsync(AppVersion);
+        if (!result.Succeeded)
+            UpdateStatus = _localizer["Update.Failed"];
+        else if (result.IsNewer)
+        {
+            UpdateStatus = string.Format(_localizer["Update.Available"], result.Version);
+            UpdateUrl = result.Url;
+        }
+        else
+            UpdateStatus = _localizer["Update.UpToDate"];
+    }
+
     private void PersistSettings()
     {
         _settingsStore.Save(new AppSettings
@@ -173,6 +256,10 @@ public partial class SettingsViewModel : ObservableObject
             Theme = SelectedTheme,
             AlwaysRunAsAdministrator = AlwaysRunAsAdministrator,
             ConfirmBeforeKill = ConfirmBeforeKill,
+            CloseToTray = CloseToTray,
+            StartMinimizedToTray = StartMinimizedToTray,
+            GlobalHotkeyEnabled = GlobalHotkeyEnabled,
+            CheckForUpdatesOnStartup = CheckForUpdatesOnStartup,
         });
     }
 }

@@ -57,6 +57,37 @@ public sealed partial class MainWindow : Window
 
         Activated += OnActivated;
         SizeChanged += OnSizeChanged;
+
+        _tray = new TrayHost(this);
+        appWindow.Closing += (_, e) =>
+        {
+            if (_isExiting || !App.GetService<ISettingsStore>().Load().CloseToTray)
+                return;
+
+            e.Cancel = true;
+            appWindow.Hide();
+        };
+        Closed += (_, _) => _tray.Dispose();
+
+        _ = ViewModel.CheckForUpdatesOnStartupAsync();
+    }
+
+    private readonly TrayHost _tray;
+    private bool _isExiting;
+
+    public void SetHotkeyEnabled(bool enabled) => _tray.SetHotkeyEnabled(enabled);
+
+    public void ShowPage(string tag)
+    {
+        App.ActivateMainWindow();
+        OnRequestNavSelection(tag);
+    }
+
+    public void ExitApplication()
+    {
+        _isExiting = true;
+        _tray.Dispose();
+        Application.Current.Exit();
     }
 
     private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
