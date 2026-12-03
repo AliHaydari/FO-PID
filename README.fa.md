@@ -12,6 +12,7 @@
 ![.NET](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)
 ![UI](https://img.shields.io/badge/UI-WinUI%203-0067C0)
 [![Latest release](https://img.shields.io/github/v/release/AliHaydari/FO-PID?label=release)](https://github.com/AliHaydari/FO-PID/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 <img src="docs/screenshots/port-check-fa-dark.png" alt="FO-PID بررسی پورت" width="860">
 
@@ -43,6 +44,7 @@
 - [انتشار](#انتشار)
 - [مشارکت](#مشارکت)
 - [مستندات](#مستندات)
+- [مجوز](#مجوز)
 
 > نام دکمه‌ها مطابق رابط فارسی برنامه است؛ رابط انگلیسی همان‌ها را با نام انگلیسی نشان می‌دهد.
 
@@ -345,5 +347,9 @@ issue و pull request در [github.com/AliHaydari/FO-PID](https://github.com/Ali
 - **[راهنمای کاربر (فارسی)](docs/guide-fa.md)**: راهنمای گام‌به‌گام، سناریوها، نکات ایمنی، پشت صحنه
 - **[User guide (English)](docs/guide-en.md)**
 - [README به انگلیسی](README.md)
+
+## مجوز
+
+FO-PID تحت [مجوز MIT](LICENSE) منتشر شده است.
 
 </div>

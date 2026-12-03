@@ -10,6 +10,7 @@
 ![.NET](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)
 ![UI](https://img.shields.io/badge/UI-WinUI%203-0067C0)
 [![Latest release](https://img.shields.io/github/v/release/AliHaydari/FO-PID?label=release)](https://github.com/AliHaydari/FO-PID/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 <img src="docs/screenshots/port-check.png" alt="FO-PID Port Check" width="860">
 
@@ -41,6 +42,7 @@
 - [Releasing](#releasing)
 - [Contributing](#contributing)
 - [Documentation](#documentation)
+- [License](#license)
 
 ---
 
@@ -319,3 +321,7 @@ Issues and pull requests are welcome at [github.com/AliHaydari/FO-PID](https://g
 - **[User guide (English)](docs/guide-en.md)**: step-by-step manual, scenarios, safety notes, under the hood
 - **[راهنمای کاربر (فارسی)](docs/guide-fa.md)**
 - [README فارسی](README.fa.md)
+
+## License
+
+FO-PID is released under the [MIT License](LICENSE).
