@@ -165,9 +165,10 @@ Below the verdict, each available fix is a card with a description, badges and a
 | Action | When it appears | Notes |
 |--------|-----------------|-------|
 | **Stop service** | A Windows service owns the port | One per stoppable service. |
-| **Restart WinNAT** | Exclusion-related blocks | Releases automatic exclusions. May briefly drop Docker/WSL connections. |
+| **Restart WinNAT** | Exclusion-related blocks, or *Blocked by the system* | Releases automatic exclusions. May briefly drop Docker/WSL connections. |
 | **Delete exclusion range** | An **administered** exclusion matches | Not for automatic Hyper-V ranges. |
 | **Reserve port permanently** | An exclusion blocks a port you want | Creates a persistent administered exclusion so Hyper-V cannot reclaim it. |
+| **Remove port from reserved ranges** | *Blocked by reservation* | Edits the registry `ReservedPorts` value so only this port is removed; other reserved ports are kept. **Reboot required.** |
 | **Restore default dynamic port range** | Abnormal TCP dynamic range | Resets to 49152–65535. **Reboot required.** |
 | **Delete URL ACL** | A URL reservation matches | Removes the reservation. |
 | **Delete portproxy rule** | A portproxy rule matches | Removes the forwarding rule. |

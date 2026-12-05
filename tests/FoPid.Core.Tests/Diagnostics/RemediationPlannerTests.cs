@@ -103,19 +103,69 @@ public sealed class RemediationPlannerTests
     Assert.DoesNotContain(reserve.EquivalentCommands, c => c.StartsWith("netsh int ipv4", StringComparison.Ordinal));
   }
 
+  [Theory]
+  [InlineData(1000, "reg add \"HKLM\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\" /v ReservedPorts /t REG_MULTI_SZ /d \"1001-1010\" /f")]
+  [InlineData(1005, "reg add \"HKLM\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\" /v ReservedPorts /t REG_MULTI_SZ /d \"1000-1004\\01006-1010\" /f")]
+  [InlineData(1010, "reg add \"HKLM\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\" /v ReservedPorts /t REG_MULTI_SZ /d \"1000-1009\" /f")]
+  public void RemoveReservedPort_splits_the_range_around_the_port(int port, string expected)
+  {
+    var option = RemediationPlanner.CreateRemoveReservedPort(port, [(1000, 1010)]);
+
+    Assert.Equal("REMOVE_RESERVED_PORT", option.Id);
+    Assert.Equal(expected, Assert.Single(option.EquivalentCommands));
+    Assert.True(option.RequiresElevation);
+    Assert.True(option.RequiresReboot);
+    Assert.Equal(RemediationRisk.Medium, option.Risk);
+  }
+
+  [Fact]
+  public void RemoveReservedPort_keeps_other_entries_in_order_and_drops_a_one_port_range()
+  {
+    var option = RemediationPlanner.CreateRemoveReservedPort(50, [(10, 20), (50, 50), (30, 40), (45, 55)]);
+
+    Assert.Contains(@"/d ""10-20\030-40\045-49\051-55""", Assert.Single(option.EquivalentCommands));
+  }
+
+  [Fact]
+  public void RemoveReservedPort_deletes_the_value_when_nothing_remains()
+  {
+    var option = RemediationPlanner.CreateRemoveReservedPort(50, [(50, 50)]);
+
+    Assert.Equal(
+      @"reg delete ""HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters"" /v ReservedPorts /f",
+      Assert.Single(option.EquivalentCommands));
+  }
+
+  [Fact]
+  public void Plan_BlockedPrivileged_offers_relaunch_first_then_winnat_when_not_elevated()
+  {
+    var options = _planner.Plan(MakeDiagnosis(PortVerdict.BlockedPrivileged, wasElevated: false));
+
+    Assert.Equal(["RELAUNCH_ELEVATED", "RESTART_WINNAT"], options.Select(o => o.Id));
+  }
+
+  [Fact]
+  public void Plan_BlockedPrivileged_offers_only_winnat_when_elevated()
+  {
+    var options = _planner.Plan(MakeDiagnosis(PortVerdict.BlockedPrivileged));
+
+    Assert.Equal("RESTART_WINNAT", Assert.Single(options).Id);
+  }
+
   private static PortDiagnosis MakeDiagnosis(
     PortVerdict verdict,
     int port = 8283,
     IReadOnlyList<ProcessInfo>? processes = null,
     IReadOnlyList<ExcludedPortRange>? exclusions = null,
-    PortProtocol protocol = PortProtocol.Tcp) =>
+    PortProtocol protocol = PortProtocol.Tcp,
+    bool wasElevated = true) =>
     new(
       port,
       protocol,
       verdict,
       DateTimeOffset.UtcNow,
       TimeSpan.Zero,
-      true,
+      wasElevated,
       [],
       [],
       processes ?? [],

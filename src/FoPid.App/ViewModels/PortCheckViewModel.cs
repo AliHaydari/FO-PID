@@ -471,6 +471,14 @@ public partial class PortCheckViewModel : ObservableObject
             return;
         }
 
+        if (option.RequiresReboot)
+        {
+            await _dialogService.ShowMessageAsync(
+                _localizer[option.TitleKey],
+                _localizer["Dialog.RebootRequired"],
+                _localizer["Dialog.Close"]);
+        }
+
         if (result.RequiresReDiagnosis)
         {
             await CheckCommand.ExecuteAsync(null);
@@ -518,8 +526,12 @@ public partial class PortCheckViewModel : ObservableObject
 
         HealthWarnings.Clear();
         SystemWarnings.Clear();
-        foreach (var warning in diagnosis.Warnings)
+        foreach (var original in diagnosis.Warnings)
         {
+            // A fix already offered as a remediation card is not repeated on the warning.
+            var warning = original.Fix is { } fix && diagnosis.Remediations.Any(r => r.Id == fix.Id)
+                ? original with { Fix = null }
+                : original;
             (IsSystemWide(warning.Id) ? SystemWarnings : HealthWarnings).Add(new HealthWarningViewModel(
                 warning,
                 WarningTitle(warning),

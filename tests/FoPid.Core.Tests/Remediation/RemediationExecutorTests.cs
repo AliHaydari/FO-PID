@@ -235,6 +235,22 @@ public sealed class RemediationExecutorTests
         Assert.False(processRunner.Tokens[1].CanBeCanceled);
     }
 
+    [Fact]
+    public async Task ExecuteAsync_remove_reserved_port_runs_reg_with_arguments_unchanged()
+    {
+        var processRunner = new RecordingProcessRunner();
+        var executor = new RemediationExecutor(
+            processRunner, new StubNetshRunner(), new StubElevationContext(isElevated: true), new StubProcessInspector());
+        var option = FoPid.Core.Diagnostics.RemediationPlanner.CreateRemoveReservedPort(1005, [(1000, 1010)]);
+
+        var result = await executor.ExecuteAsync(option, EmptyDiagnosis(), CancellationToken.None);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(
+            [option.EquivalentCommands[0]["reg ".Length..]],
+            processRunner.Arguments);
+    }
+
     private static RemediationExecutor CreateExecutor(
         bool isElevated,
         IProcessInspector? processInspector = null) =>

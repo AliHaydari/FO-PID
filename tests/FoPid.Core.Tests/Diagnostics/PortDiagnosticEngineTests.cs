@@ -341,6 +341,33 @@ public sealed class PortDiagnosticEngineTests
     Assert.DoesNotContain(warnings, w => w.Id == "PORT_INSIDE_DYNAMIC_RANGE");
   }
 
+  [Fact]
+  public async Task Diagnose_BlockedByReservation_offers_removing_only_this_port()
+  {
+    var h = new DiagnosticTestHarness();
+    h.Probe.ProbeAllResults = [new BindProbeResult(false, 10013, "AccessDenied", $"0.0.0.0:{Port}")];
+    h.ReservedPorts.Ranges = [(Port - 1, Port + 1)];
+
+    var result = await h.CreateEngine().DiagnoseAsync(Port, PortProtocol.Tcp, CancellationToken.None);
+
+    var fix = result.Remediations.Single(r => r.Id == "REMOVE_RESERVED_PORT");
+    Assert.Contains($@"/d ""{Port - 1}-{Port - 1}\0{Port + 1}-{Port + 1}""", Assert.Single(fix.EquivalentCommands));
+  }
+
+  [Theory]
+  [InlineData(false, new[] { "RELAUNCH_ELEVATED", "RESTART_WINNAT" })]
+  [InlineData(true, new[] { "RESTART_WINNAT" })]
+  public async Task Diagnose_BlockedPrivileged_offers_fixes_without_duplicates(bool elevated, string[] expected)
+  {
+    var h = new DiagnosticTestHarness { IsElevated = elevated };
+    h.Probe.ProbeAllResults = [new BindProbeResult(false, 10013, "AccessDenied", $"0.0.0.0:{Port}")];
+
+    var result = await h.CreateEngine().DiagnoseAsync(Port, PortProtocol.Tcp, CancellationToken.None);
+
+    Assert.Equal(PortVerdict.BlockedPrivileged, result.Verdict);
+    Assert.Equal(expected, result.Remediations.Select(r => r.Id));
+  }
+
   private static ProcessInfo MakeProcess(int pid, string name) =>
     new(pid, name, null, null, null, null, null, null, null, null, false, null, false, null, []);
 }
