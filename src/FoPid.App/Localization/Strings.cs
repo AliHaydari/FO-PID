@@ -278,11 +278,13 @@ public static class Strings
         ["RangeScan.Status.NotListed"] = "Not listed",
         ["RangeScan.Status.Occupied"] = "In use",
         ["RangeScan.Status.Excluded"] = "Excluded",
+        ["RangeScan.Status.ExcludedRange"] = "Excluded · {0} ports",
         ["RangeScan.OnlyProblems"] = "Show only problems",
         ["RangeScan.NoProblems"] = "No problems found in this range.",
         ["RangeScan.RangeError"] = "\"From\" must not be greater than \"To\".",
         ["RangeScan.ProgressName"] = "Scan progress",
         ["RangeScan.TileName"] = "Port {0}, {1}",
+        ["RangeScan.RangeTileName"] = "Ports {0}, {1}",
 
         // Dialogs
         ["Dialog.Confirm"] = "Confirm",
@@ -578,11 +580,13 @@ public static class Strings
         ["RangeScan.Status.NotListed"] = "در جدول نیست",
         ["RangeScan.Status.Occupied"] = "در حال استفاده",
         ["RangeScan.Status.Excluded"] = "مستثنی",
+        ["RangeScan.Status.ExcludedRange"] = "مستثنی · {0} پورت",
         ["RangeScan.OnlyProblems"] = "فقط مشکلات را نشان بده",
         ["RangeScan.NoProblems"] = "در این بازه مشکلی پیدا نشد.",
         ["RangeScan.RangeError"] = "مقدار «از» نباید بزرگ‌تر از «تا» باشد.",
         ["RangeScan.ProgressName"] = "پیشرفت اسکن",
         ["RangeScan.TileName"] = "پورت {0}، {1}",
+        ["RangeScan.RangeTileName"] = "پورت‌های {0}، {1}",
 
         // Dialogs
         ["Dialog.Confirm"] = "تأیید",

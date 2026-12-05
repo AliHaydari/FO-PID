@@ -134,7 +134,7 @@
                 ItemsSource="{x:Bind ViewModel.Results, Mode=OneWay}">
                 <ItemsRepeater.Layout>
                     <UniformGridLayout
-                        MinItemWidth="104"
+                        MinItemWidth="136"
                         MinItemHeight="56"
                         ItemsStretch="Fill" />
                 </ItemsRepeater.Layout>
@@ -147,6 +147,7 @@
                             HorizontalAlignment="Stretch"
                             VerticalAlignment="Stretch"
                             AutomationProperties.Name="{x:Bind AutomationName}"
+                            ToolTipService.ToolTip="{x:Bind AutomationName}"
                             Click="ResultTile_Click">
                             <Grid>
                                 <Border
@@ -162,7 +163,7 @@
                                     <TextBlock
                                         HorizontalAlignment="Center"
                                         Style="{StaticResource MonoText}"
-                                        Text="{x:Bind Port}" />
+                                        Text="{x:Bind PortLabel}" />
                                     <StackPanel
                                         HorizontalAlignment="Center"
                                         Orientation="Horizontal"

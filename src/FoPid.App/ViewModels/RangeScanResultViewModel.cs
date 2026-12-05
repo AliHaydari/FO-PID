@@ -11,9 +11,10 @@ public enum RangeScanStatus
 
 public sealed partial class RangeScanResultViewModel : ObservableObject
 {
-    public RangeScanResultViewModel(int port, RangeScanStatus status, string statusText, string automationName)
+    public RangeScanResultViewModel(int port, RangeScanStatus status, string statusText, string automationName, int? endPort = null)
     {
         Port = port;
+        EndPort = endPort ?? port;
         Status = status;
         StatusText = statusText;
         AutomationName = automationName;
@@ -26,6 +27,12 @@ public sealed partial class RangeScanResultViewModel : ObservableObject
     }
 
     public int Port { get; }
+
+    public int EndPort { get; }
+
+    public bool IsRange => EndPort > Port;
+
+    public string PortLabel => IsRange ? $"{Port}–{EndPort}" : $"{Port}";
 
     public RangeScanStatus Status { get; }
 
