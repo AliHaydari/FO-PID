@@ -403,12 +403,18 @@ For manual inspection of the same data, see the `netsh` cheat-sheet in [`README.
 | `fopid-cli check <port> [--udp] [--json\|--md]` | Full diagnosis report (plain text by default) |
 | `fopid-cli free [<near-port>] [--count N] [--udp] [--allow-dynamic] [--json]` | Nearest free ports (default near 8080, count 5; `--allow-dynamic` also allows ports in the dynamic range) |
 | `fopid-cli scan <from>-<to> [--udp] [--all] [--json]` | Occupied and excluded ports in a range, one per line: `port status process/pid` (`--all` also lists `unlisted` ports, i.e. absent from the socket table) |
+| `fopid-cli kill <port> [--udp] [--tree] [--yes]` | End the process holding the port (`--tree`: with its child processes). Asks per process unless `--yes`; `--yes` is required when input is redirected. Protected system processes are refused |
+| `fopid-cli wait <port> [--udp] [--until free\|listening] [--timeout <seconds>]` | Wait until the port is free (default) or listening; default timeout 60 s, `0` = no limit |
 | `fopid-cli --help`, `--version` | Usage and version |
 
 ```powershell
 fopid-cli check 8080 --md
 fopid-cli free 8080 --count 3 --json
 fopid-cli scan 8000-8100 --all
+fopid-cli kill 3000 --tree
+fopid-cli wait 3000 --until listening --timeout 30
 ```
 
-Exit codes: `0` success/free, `1` port blocked or occupied (for `scan`: any occupied or excluded port listed; for `free`: no free port found), `2` usage error, `3` unexpected error. This makes it easy to use in scripts: run the command, then test `$LASTEXITCODE`.
+Exit codes: `0` success/free, `1` port blocked or occupied (for `scan`: any occupied or excluded port listed; for `free`: no free port found; for `wait`: timed out; for `kill`: nothing killable or not confirmed), `2` usage error, `3` unexpected error. This makes it easy to use in scripts: run the command, then test `$LASTEXITCODE`.
+
+`kill` only ends a process that really owns the port (for http.sys, portproxy, reservations or exclusions it does nothing and suggests `fopid-cli check`). `wait` polls every 500 ms; Ctrl+C stops it with exit code 3.
