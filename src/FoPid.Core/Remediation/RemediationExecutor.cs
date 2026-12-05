@@ -282,11 +282,25 @@ public sealed class RemediationExecutor : IRemediationExecutor
             return Fail($"No commands are defined for {option.Id}.");
 
         CommandResult? lastResult = null;
+        var stoppedServices = new List<string>();
         foreach (var command in option.EquivalentCommands)
         {
             lastResult = await RunShellCommandAsync(command, ct);
             if (lastResult.ExitCode != 0)
-                return Fail(FormatCommandFailure(option.Id, lastResult));
+            {
+                var message = FormatCommandFailure(option.Id, lastResult);
+                foreach (var service in stoppedServices)
+                {
+                    var restart = await RunShellCommandAsync($"net start {service}", CancellationToken.None);
+                    if (restart.ExitCode != 0)
+                        message += $" Could not restart {service} afterwards.";
+                }
+
+                return Fail(message);
+            }
+
+            if (command.StartsWith("net stop ", StringComparison.OrdinalIgnoreCase))
+                stoppedServices.Add(command["net stop ".Length..].Trim());
         }
 
         return Success(FormatSuccessMessage(option, lastResult));

@@ -168,6 +168,37 @@ public sealed class RemediationExecutorTests
         Assert.Contains("cancel", result.Message, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public async Task ExecuteAsync_restarts_stopped_service_when_a_later_command_fails()
+    {
+        var processRunner = new RecordingProcessRunner();
+        var executor = new RemediationExecutor(
+            processRunner,
+            new FailingNetshRunner(),
+            new StubElevationContext(isElevated: true),
+            new StubProcessInspector());
+
+        var option = new RemediationOption(
+            "RESERVE_PORT_PERSISTENT",
+            "Remediation.ReservePortPersistent.Title",
+            "Remediation.ReservePortPersistent.Description",
+            "port 8283",
+            RequiresElevation: true,
+            RequiresReboot: false,
+            RemediationRisk.Medium,
+            "Remediation.ReservePortPersistent.Confirm",
+            [
+                "net stop winnat",
+                "netsh int ipv4 add excludedportrange protocol=tcp startport=8283 numberofports=1 store=persistent",
+                "net start winnat"
+            ]);
+
+        var result = await executor.ExecuteAsync(option, EmptyDiagnosis(), CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(["stop winnat", "start winnat"], processRunner.Arguments);
+    }
+
     private static RemediationExecutor CreateExecutor(
         bool isElevated,
         IProcessInspector? processInspector = null) =>
@@ -208,6 +239,32 @@ public sealed class RemediationExecutorTests
             bool elevate,
             CancellationToken ct) =>
             Task.FromResult(new CommandResult(0, string.Empty, string.Empty, false));
+    }
+
+    private sealed class RecordingProcessRunner : IProcessRunner
+    {
+        public List<string> Arguments { get; } = [];
+
+        public Task<CommandResult> RunAsync(
+            string fileName,
+            string arguments,
+            TimeSpan timeout,
+            bool elevate,
+            CancellationToken ct)
+        {
+            Arguments.Add(arguments);
+            return Task.FromResult(new CommandResult(0, string.Empty, string.Empty, false));
+        }
+    }
+
+    private sealed class FailingNetshRunner : INetshRunner
+    {
+        public Task<CommandResult> RunAsync(
+            string arguments,
+            TimeSpan timeout,
+            bool elevate,
+            CancellationToken ct) =>
+            Task.FromResult(new CommandResult(1, string.Empty, "failed", false));
     }
 
     private sealed class StubNetshRunner : INetshRunner
