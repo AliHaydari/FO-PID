@@ -56,6 +56,7 @@ public sealed class RemediationExecutor : IRemediationExecutor
                 "RESERVE_PORT_PERSISTENT" => await RunEquivalentCommandsAsync(option, ct),
                 "FIX_DYNAMIC_PORT_RANGE" => await RunEquivalentCommandsAsync(option, ct),
                 "REMOVE_RESERVED_PORT" => await RunEquivalentCommandsAsync(option, ct),
+                "ADD_FIREWALL_RULE" => await RunEquivalentCommandsAsync(option, ct),
                 "DELETE_URLACL" => await DeleteUrlAclAsync(option, ct),
                 "DELETE_PORTPROXY" => await DeletePortProxyAsync(option, ct),
                 "RELAUNCH_ELEVATED" => await RelaunchElevatedAsync(),

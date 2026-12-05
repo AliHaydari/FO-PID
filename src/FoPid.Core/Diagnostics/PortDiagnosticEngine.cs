@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using FoPid.Core.Model;
 using FoPid.Core.Parsing;
 using FoPid.Core.Platform;
@@ -143,7 +144,15 @@ public sealed class PortDiagnosticEngine : IPortDiagnosticEngine
             errors.Add($"Firewall: {fwError}");
 
         var diagnosisWarnings = new List<SystemHealthWarning>(portWarnings);
-        if (verdict is PortVerdict.OccupiedByProcess or PortVerdict.Free
+        var loopbackOnly = verdict == PortVerdict.OccupiedByProcess && IsLoopbackOnly(portSockets, protocol);
+        if (loopbackOnly)
+            diagnosisWarnings.Add(new SystemHealthWarning(
+                "LOOPBACK_ONLY",
+                "Warning.LoopbackOnly.Title",
+                "Warning.LoopbackOnly.Detail",
+                port.ToString(),
+                null));
+        else if (verdict is PortVerdict.OccupiedByProcess or PortVerdict.Free
             && firewall?.Status is FirewallStatus.Blocked or FirewallStatus.NoRuleDefaultBlock)
             diagnosisWarnings.Add(new SystemHealthWarning(
                 "FIREWALL_INBOUND_BLOCKED",
@@ -173,7 +182,10 @@ public sealed class PortDiagnosticEngine : IPortDiagnosticEngine
             _elevation.IsElevated, probes, portSockets, processes,
             matchingHttp, matchingExclusions, matchingUrlAcls, matchingPortProxies,
             isInRegistryReserved, tcpDynamicV4, isInsideDynamic,
-            [], diagnosisWarnings, errors));
+            [], diagnosisWarnings, errors)
+        {
+            Firewall = firewall
+        });
 
         if (verdict == PortVerdict.OccupiedByProcess && errors.Any(e => e.Contains(ElevationNote)))
             remediations = [RemediationPlanner.CreateRelaunchElevated(), .. remediations];
@@ -298,6 +310,14 @@ public sealed class PortDiagnosticEngine : IPortDiagnosticEngine
             return rows.Count > 0;
 
         return rows.Any(r => r.State == TcpConnState.Listen);
+    }
+
+    /// <summary>True when the port has listeners and every one of them is bound to a loopback address.</summary>
+    public static bool IsLoopbackOnly(IReadOnlyList<SocketOwner> rows, PortProtocol protocol)
+    {
+        var listeners = rows.Where(r => protocol == PortProtocol.Udp || r.State == TcpConnState.Listen).ToList();
+        return listeners.Count > 0
+            && listeners.All(r => IPAddress.TryParse(r.LocalAddress, out var ip) && IPAddress.IsLoopback(ip));
     }
 
     private static bool IsTimeWaitOnly(IReadOnlyList<SocketOwner> rows, PortProtocol protocol)

@@ -251,6 +251,17 @@ public sealed class RemediationExecutorTests
             processRunner.Arguments);
     }
 
+    [Fact]
+    public async Task ExecuteAsync_add_firewall_rule_is_dispatched_to_the_command_runner()
+    {
+        var executor = CreateExecutor(isElevated: true);
+        var option = FoPid.Core.Diagnostics.RemediationPlanner.CreateAddFirewallRule(8080, PortProtocol.Tcp);
+
+        var result = await executor.ExecuteAsync(option, EmptyDiagnosis(), CancellationToken.None);
+
+        Assert.True(result.Succeeded);
+    }
+
     private static RemediationExecutor CreateExecutor(
         bool isElevated,
         IProcessInspector? processInspector = null) =>

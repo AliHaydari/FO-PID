@@ -12,6 +12,12 @@ public sealed class RemediationPlanner
         switch (diagnosis.Verdict)
         {
             case PortVerdict.OccupiedByProcess:
+                AddProcessRemediations(options, diagnosis);
+                if (diagnosis.Firewall?.Status == FirewallStatus.NoRuleDefaultBlock
+                    && !PortDiagnosticEngine.IsLoopbackOnly(diagnosis.SocketOwners, diagnosis.Protocol))
+                    options.Add(CreateAddFirewallRule(diagnosis.Port, diagnosis.Protocol));
+                break;
+
             case PortVerdict.OccupiedByHttpSys:
                 AddProcessRemediations(options, diagnosis);
                 break;
@@ -185,6 +191,21 @@ public sealed class RemediationPlanner
             Risk: RemediationRisk.Medium,
             "Remediation.RemoveReservedPort.Confirm",
             [command]);
+    }
+
+    public static RemediationOption CreateAddFirewallRule(int port, PortProtocol protocol)
+    {
+        var proto = protocol == PortProtocol.Tcp ? "TCP" : "UDP";
+        return new(
+            "ADD_FIREWALL_RULE",
+            "Remediation.AddFirewallRule.Title",
+            "Remediation.AddFirewallRule.Description",
+            $"{proto} {port}",
+            RequiresElevation: true,
+            RequiresReboot: false,
+            Risk: RemediationRisk.Medium,
+            "Remediation.AddFirewallRule.Confirm",
+            [$"netsh advfirewall firewall add rule name=\"FO-PID {proto} {port}\" dir=in action=allow protocol={proto} localport={port}"]);
     }
 
     public static RemediationOption CreateRestartWinnat() =>

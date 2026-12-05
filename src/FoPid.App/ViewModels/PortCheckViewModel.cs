@@ -568,12 +568,12 @@ public partial class PortCheckViewModel : ObservableObject
         }
     }
 
-    // Deleting a URL ACL removes a permission and never frees a port, so it is never the recommended action.
+    // Deleting a URL ACL or adding a firewall rule never frees a port, so neither is the recommended action.
     public static RemediationOption? PickPrimary(IReadOnlyList<RemediationOption> options, PortVerdict verdict) =>
         verdict == PortVerdict.Free
             ? null
             : options
-                .Where(o => o.Id is not ("COPY_COMMANDS" or "DELETE_URLACL"))
+                .Where(o => o.Id is not ("COPY_COMMANDS" or "DELETE_URLACL" or "ADD_FIREWALL_RULE"))
                 .OrderBy(o => o.Risk)
                 .FirstOrDefault(o => o.Risk is RemediationRisk.Low or RemediationRisk.Medium);
 

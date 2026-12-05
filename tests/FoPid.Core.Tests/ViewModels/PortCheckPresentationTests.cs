@@ -41,9 +41,9 @@ public sealed class PortCheckPresentationTests
         Assert.Null(PortCheckViewModel.PickPrimary([Option("STOP_SERVICE")], PortVerdict.Free));
 
     [Fact]
-    public void No_primary_card_when_only_url_acl_and_copy_remain() =>
+    public void No_primary_card_when_only_url_acl_firewall_rule_and_copy_remain() =>
         Assert.Null(PortCheckViewModel.PickPrimary(
-            [Option("DELETE_URLACL"), Option("COPY_COMMANDS")], PortVerdict.OccupiedByHttpSys));
+            [Option("DELETE_URLACL"), Option("ADD_FIREWALL_RULE"), Option("COPY_COMMANDS")], PortVerdict.OccupiedByProcess));
 
     [Fact]
     public void Stop_service_is_primary_next_to_url_acl()
