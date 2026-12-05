@@ -39,7 +39,10 @@ public partial class PortCheckViewModel
     public ObservableCollection<ProfileResultRow> ProfileResults { get; } = new();
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanFindFreePort))]
     public partial bool ShowFreePorts { get; set; }
+
+    public bool CanFindFreePort => !ShowFreePorts;
 
     [ObservableProperty]
     public partial bool FreePortsEmpty { get; set; }

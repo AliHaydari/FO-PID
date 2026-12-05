@@ -4,7 +4,6 @@ using FoPid.Core.Model;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
 
 namespace FoPid.App.Views;
@@ -115,29 +114,5 @@ public sealed partial class PortCheckPage : Page
     {
         args.Handled = true;
         ViewModel.CopyMarkdownCommand.Execute(null);
-    }
-
-    private async void StopService_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not Button { Tag: ServiceInfo service })
-            return;
-
-        var row = FindDataContext<ProcessRowViewModel>(sender as DependencyObject);
-        if (row is not null)
-            await row.StopServiceCommand.ExecuteAsync(service);
-    }
-
-    private static T? FindDataContext<T>(DependencyObject? start) where T : class
-    {
-        var current = start;
-        while (current is not null)
-        {
-            if (current is FrameworkElement { DataContext: T ctx })
-                return ctx;
-
-            current = VisualTreeHelper.GetParent(current);
-        }
-
-        return null;
     }
 }
