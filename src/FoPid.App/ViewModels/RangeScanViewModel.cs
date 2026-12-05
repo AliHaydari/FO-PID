@@ -197,13 +197,13 @@ public partial class RangeScanViewModel : ObservableObject
         FromPort = from;
         ToPort = to;
 
-        if (DeepProbe && to - from + 1 > DeepProbeMaxPorts)
+        _deepScan = DeepProbe;
+        if (_deepScan && to - from + 1 > DeepProbeMaxPorts)
             to = from + DeepProbeMaxPorts - 1;
 
         _scanCts?.Cancel();
         _scanCts = new CancellationTokenSource();
         var ct = _scanCts.Token;
-        _deepScan = DeepProbe;
 
         try
         {
@@ -215,7 +215,6 @@ public partial class RangeScanViewModel : ObservableObject
             HasResults = false;
             ShowEmptyState = false;
             SummaryText = string.Empty;
-            var dispatcher = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
 
             var protocol = SelectedProtocol;
             var sockets = _socketTable.GetAll();
@@ -237,8 +236,16 @@ public partial class RangeScanViewModel : ObservableObject
 
             var total = to - from + 1;
             var resultBag = new List<RangeScanResultViewModel>(total);
+            IProgress<int> progress = new Progress<int>(done =>
+            {
+                if (!IsScanning || ct.IsCancellationRequested)
+                    return;
 
-            if (!DeepProbe)
+                Progress = done * 100.0 / total;
+                ProgressText = $"{done} / {total}";
+            });
+
+            if (!_deepScan)
             {
                 var step = Math.Max(1, Math.Min(256, total / 100));
                 var scanned = await Task.Run(() =>
@@ -250,11 +257,7 @@ public partial class RangeScanViewModel : ObservableObject
                         list.Add(CreateResult(p, ClassifyPort(p, occupied, excluded)));
                         var done = p - from + 1;
                         if (done % step == 0 || done == total)
-                            dispatcher?.TryEnqueue(() =>
-                            {
-                                Progress = done * 100.0 / total;
-                                ProgressText = $"{done} / {total}";
-                            });
+                            progress.Report(done);
                     }
 
                     return list;
@@ -281,13 +284,7 @@ public partial class RangeScanViewModel : ObservableObject
                         lock (resultBag)
                         {
                             resultBag.Add(CreateResult(p, status));
-                            completed++;
-                            var done = completed;
-                            dispatcher?.TryEnqueue(() =>
-                            {
-                                Progress = done * 100.0 / total;
-                                ProgressText = $"{done} / {total}";
-                            });
+                            progress.Report(++completed);
                         }
 
                         return ValueTask.CompletedTask;

@@ -171,9 +171,9 @@ public partial class PortCheckViewModel
                 {
                     ApplyDiagnosis(result);
                 }
-                else if (result.Verdict != previous.Verdict || OwnerPid(result) != OwnerPid(previous))
+                else if ((result.Verdict != previous.Verdict || OwnerPid(result) != OwnerPid(previous))
+                    && ApplyDiagnosis(result))
                 {
-                    ApplyDiagnosis(result);
                     NotifyWatchChange(result);
                 }
             }
@@ -267,25 +267,25 @@ public partial class PortCheckViewModel
         OnPropertyChanged(nameof(FirewallRuleRows));
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(HasDiagnosis))]
     private void CopyMarkdown()
     {
-        if (Diagnosis is not null)
-            CopyText(MarkdownReportWriter.Write(Diagnosis));
+        if (HasDiagnosis && Diagnosis is { } diagnosis)
+            CopyText(MarkdownReportWriter.Write(diagnosis));
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(HasDiagnosis))]
     private void CopyJson()
     {
-        if (Diagnosis is not null)
-            CopyText(JsonReportWriter.Write(Diagnosis));
+        if (HasDiagnosis && Diagnosis is { } diagnosis)
+            CopyText(JsonReportWriter.Write(diagnosis));
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(HasDiagnosis))]
     private async Task SaveReportAsync()
     {
         var d = Diagnosis;
-        if (d is null)
+        if (!HasDiagnosis || d is null)
             return;
 
         try

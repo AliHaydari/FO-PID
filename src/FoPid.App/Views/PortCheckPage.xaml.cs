@@ -112,6 +112,9 @@ public sealed partial class PortCheckPage : Page
 
     private void CopyMarkdown_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
+        if (!ViewModel.CopyMarkdownCommand.CanExecute(null))
+            return;
+
         args.Handled = true;
         ViewModel.CopyMarkdownCommand.Execute(null);
     }
