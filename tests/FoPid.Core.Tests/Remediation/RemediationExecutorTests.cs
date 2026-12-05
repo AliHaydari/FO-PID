@@ -199,6 +199,42 @@ public sealed class RemediationExecutorTests
         Assert.Equal(["stop winnat", "start winnat"], processRunner.Arguments);
     }
 
+    [Fact]
+    public async Task ExecuteAsync_restores_WinNAT_when_netsh_cannot_start()
+    {
+        var processRunner = new RecordingProcessRunner();
+        var netsh = new FailingNetshRunner(_ => throw new System.ComponentModel.Win32Exception(5));
+        var executor = new RemediationExecutor(
+            processRunner, netsh, new StubElevationContext(isElevated: true), new StubProcessInspector());
+        var option = FoPid.Core.Diagnostics.RemediationPlanner.CreateReservePortPersistent(8283, PortProtocol.Tcp, [false]);
+
+        var result = await executor.ExecuteAsync(option, EmptyDiagnosis(), CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(["stop winnat", "start winnat"], processRunner.Arguments);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_restores_WinNAT_before_propagating_cancellation()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var processRunner = new RecordingProcessRunner();
+        var netsh = new FailingNetshRunner(token =>
+        {
+            cancellation.Cancel();
+            return Task.FromCanceled<CommandResult>(token);
+        });
+        var executor = new RemediationExecutor(
+            processRunner, netsh, new StubElevationContext(isElevated: true), new StubProcessInspector());
+        var option = FoPid.Core.Diagnostics.RemediationPlanner.CreateReservePortPersistent(8283, PortProtocol.Tcp, [false]);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            executor.ExecuteAsync(option, EmptyDiagnosis(), cancellation.Token));
+
+        Assert.Equal(["stop winnat", "start winnat"], processRunner.Arguments);
+        Assert.False(processRunner.Tokens[1].CanBeCanceled);
+    }
+
     private static RemediationExecutor CreateExecutor(
         bool isElevated,
         IProcessInspector? processInspector = null) =>
@@ -244,6 +280,7 @@ public sealed class RemediationExecutorTests
     private sealed class RecordingProcessRunner : IProcessRunner
     {
         public List<string> Arguments { get; } = [];
+        public List<CancellationToken> Tokens { get; } = [];
 
         public Task<CommandResult> RunAsync(
             string fileName,
@@ -253,18 +290,20 @@ public sealed class RemediationExecutorTests
             CancellationToken ct)
         {
             Arguments.Add(arguments);
+            Tokens.Add(ct);
             return Task.FromResult(new CommandResult(0, string.Empty, string.Empty, false));
         }
     }
 
-    private sealed class FailingNetshRunner : INetshRunner
+    private sealed class FailingNetshRunner(
+        Func<CancellationToken, Task<CommandResult>>? fail = null) : INetshRunner
     {
         public Task<CommandResult> RunAsync(
             string arguments,
             TimeSpan timeout,
             bool elevate,
             CancellationToken ct) =>
-            Task.FromResult(new CommandResult(1, string.Empty, "failed", false));
+            fail?.Invoke(ct) ?? Task.FromResult(new CommandResult(1, string.Empty, "failed", false));
     }
 
     private sealed class StubNetshRunner : INetshRunner

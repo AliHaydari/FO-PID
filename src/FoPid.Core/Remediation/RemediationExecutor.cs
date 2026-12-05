@@ -281,29 +281,67 @@ public sealed class RemediationExecutor : IRemediationExecutor
         if (option.EquivalentCommands.Count == 0)
             return Fail($"No commands are defined for {option.Id}.");
 
+        const string startWinnat = "net start winnat";
         CommandResult? lastResult = null;
-        var stoppedServices = new List<string>();
-        foreach (var command in option.EquivalentCommands)
+        string? failure = null;
+        OperationCanceledException? cancellation = null;
+        var winnatStopped = false;
+        try
         {
-            lastResult = await RunShellCommandAsync(command, ct);
-            if (lastResult.ExitCode != 0)
+            foreach (var command in option.EquivalentCommands)
             {
-                var message = FormatCommandFailure(option.Id, lastResult);
-                foreach (var service in stoppedServices)
+                ct.ThrowIfCancellationRequested();
+                var isStop = command.Equals("net stop winnat", StringComparison.OrdinalIgnoreCase);
+                var isStart = command.Equals(startWinnat, StringComparison.OrdinalIgnoreCase);
+                // Wait for service transitions so cancellation cannot hide a successful stop.
+                lastResult = await RunShellCommandAsync(command, isStop || isStart ? CancellationToken.None : ct);
+                if (lastResult.ExitCode != 0)
                 {
-                    var restart = await RunShellCommandAsync($"net start {service}", CancellationToken.None);
-                    if (restart.ExitCode != 0)
-                        message += $" Could not restart {service} afterwards.";
+                    failure = FormatCommandFailure(option.Id, lastResult);
+                    break;
                 }
 
-                return Fail(message);
+                if (isStop || isStart)
+                    winnatStopped = isStop;
             }
 
-            if (command.StartsWith("net stop ", StringComparison.OrdinalIgnoreCase))
-                stoppedServices.Add(command["net stop ".Length..].Trim());
+            ct.ThrowIfCancellationRequested();
+        }
+        catch (OperationCanceledException ex)
+        {
+            if (ct.IsCancellationRequested)
+                cancellation = ex;
+            failure = "Operation cancelled.";
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            failure = "Operation cancelled.";
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
+        {
+            failure = $"{option.Id}: {ex.Message}";
+        }
+        finally
+        {
+            if (winnatStopped)
+            {
+                try
+                {
+                    var restart = await RunShellCommandAsync(startWinnat, CancellationToken.None);
+                    if (restart.ExitCode != 0)
+                        failure += " Could not restart WinNAT afterwards.";
+                }
+                catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or OperationCanceledException)
+                {
+                    failure += $" Could not restart WinNAT afterwards: {ex.Message}";
+                }
+            }
         }
 
-        return Success(FormatSuccessMessage(option, lastResult));
+        if (cancellation is not null)
+            throw new OperationCanceledException(failure, cancellation, ct);
+
+        return failure is null ? Success(FormatSuccessMessage(option, lastResult)) : Fail(failure);
     }
 
     private async Task<CommandResult> RunShellCommandAsync(string command, CancellationToken ct)
