@@ -36,6 +36,23 @@ public sealed class PortCheckPresentationTests
     public void Cards_have_no_copy_card_when_only_kill_options_exist() =>
         Assert.Empty(PortCheckViewModel.BuildCards([Option("KILL_PROCESS"), Option("KILL_PROCESS_TREE")]));
 
+    [Fact]
+    public void No_primary_card_when_the_port_is_free() =>
+        Assert.Null(PortCheckViewModel.PickPrimary([Option("STOP_SERVICE")], PortVerdict.Free));
+
+    [Fact]
+    public void No_primary_card_when_only_url_acl_and_copy_remain() =>
+        Assert.Null(PortCheckViewModel.PickPrimary(
+            [Option("DELETE_URLACL"), Option("COPY_COMMANDS")], PortVerdict.OccupiedByHttpSys));
+
+    [Fact]
+    public void Stop_service_is_primary_next_to_url_acl()
+    {
+        var stop = Option("STOP_SERVICE");
+        Assert.Equal(stop, PortCheckViewModel.PickPrimary(
+            [Option("DELETE_URLACL"), stop, Option("COPY_COMMANDS")], PortVerdict.OccupiedByProcess));
+    }
+
     [Theory]
     [InlineData("svchost", false, true, false)]
     [InlineData("node", false, false, true)]

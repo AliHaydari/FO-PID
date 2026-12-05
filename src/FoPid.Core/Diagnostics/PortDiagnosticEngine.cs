@@ -109,7 +109,7 @@ public sealed class PortDiagnosticEngine : IPortDiagnosticEngine
         var portSockets = FilterSockets(allSockets, port, protocol);
         var matchingExclusions = allExclusions.Where(e => e.Protocol == protocol && e.Contains(port)).ToList();
         var matchingPortProxies = allPortProxies.Where(p => protocol == PortProtocol.Tcp && p.ListenPort == port).ToList();
-        var matchingUrlAcls = allUrlAcls.Where(u => u.Port == port).ToList();
+        var matchingUrlAcls = allUrlAcls.Where(u => protocol == PortProtocol.Tcp && u.Port == port).ToList();
         var isInRegistryReserved = reservedRanges.Any(r => port >= r.Start && port <= r.End);
 
         var tcpDynamicV4 = dynamicRangeList.FirstOrDefault(r =>
