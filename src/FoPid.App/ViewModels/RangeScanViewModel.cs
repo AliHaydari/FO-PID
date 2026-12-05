@@ -84,6 +84,7 @@ public partial class RangeScanViewModel : ObservableObject
     public partial bool ShowEmptyState { get; set; }
 
     private readonly List<RangeScanResultViewModel> _all = new();
+    private bool _deepScan;
     private int _freeCount;
     private int _occupiedCount;
     private int _excludedCount;
@@ -96,7 +97,10 @@ public partial class RangeScanViewModel : ObservableObject
 
     public string ProgressName => _localizer["RangeScan.ProgressName"];
 
-    public string FreeLegend => $"{_localizer["RangeScan.Status.Free"]} ({_freeCount})";
+    public string FreeLegend => $"{FreeStatusText} ({_freeCount})";
+
+    // Without the bind test a port is only known to be absent from the socket table, not free.
+    private string FreeStatusText => _localizer[_deepScan ? "RangeScan.Status.Free" : "RangeScan.Status.NotListed"];
 
     public string OccupiedLegend => $"{_localizer["RangeScan.Status.Occupied"]} ({_occupiedCount})";
 
@@ -173,7 +177,7 @@ public partial class RangeScanViewModel : ObservableObject
         _freeCount = _all.Count(r => r.Status == RangeScanStatus.Free);
         _occupiedCount = _all.Count(r => r.Status == RangeScanStatus.Occupied);
         _excludedCount = _all.Count(r => r.Status == RangeScanStatus.Excluded);
-        SummaryText = _localizer.Format("RangeScan.Summary", _freeCount, _occupiedCount, _excludedCount);
+        SummaryText = _localizer.Format(_deepScan ? "RangeScan.Summary" : "RangeScan.SummaryQuick", _freeCount, _occupiedCount, _excludedCount);
         OnPropertyChanged(nameof(FreeLegend));
         OnPropertyChanged(nameof(OccupiedLegend));
         OnPropertyChanged(nameof(ExcludedLegend));
@@ -199,6 +203,7 @@ public partial class RangeScanViewModel : ObservableObject
         _scanCts?.Cancel();
         _scanCts = new CancellationTokenSource();
         var ct = _scanCts.Token;
+        _deepScan = DeepProbe;
 
         try
         {
@@ -331,7 +336,7 @@ public partial class RangeScanViewModel : ObservableObject
         {
             RangeScanStatus.Occupied => _localizer["RangeScan.Status.Occupied"],
             RangeScanStatus.Excluded => _localizer["RangeScan.Status.Excluded"],
-            _ => _localizer["RangeScan.Status.Free"],
+            _ => FreeStatusText,
         };
         return new RangeScanResultViewModel(port, status, text, _localizer.Format("RangeScan.TileName", port, text));
     }

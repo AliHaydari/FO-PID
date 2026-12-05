@@ -89,13 +89,13 @@ try
             {
                 if (sockets.TryGetValue(p, out var s)) rows.Add((p, "occupied", procs.Get(s.ProcessId).Name, s.ProcessId));
                 else if (exclusions.Any(e => e.Contains(p))) rows.Add((p, "excluded", null, null));
-                else if (flags.Contains("--all")) rows.Add((p, "free", null, null));
+                else if (flags.Contains("--all")) rows.Add((p, "unlisted", null, null));
             }
             if (flags.Contains("--json"))
                 Console.WriteLine(JsonSerializer.Serialize(rows.Select(r => new { port = r.Port, status = r.Status, process = r.Process, pid = r.Pid }), new JsonSerializerOptions { WriteIndented = true }));
             else foreach (var r in rows)
                 Console.WriteLine(r.Pid is null ? $"{r.Port} {r.Status}" : $"{r.Port} {r.Status} {r.Process}/{r.Pid}");
-            return rows.Any(r => r.Status != "free") ? Blocked : Ok;
+            return rows.Any(r => r.Status is "occupied" or "excluded") ? Blocked : Ok;
         }
         default:
             return Fail($"unknown command '{args[0]}'");

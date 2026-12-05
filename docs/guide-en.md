@@ -240,7 +240,7 @@ Use **All Ports** for "what is listening right now?", then open the suspicious r
 
 ## 6. Range Scan
 
-**Range Scan** checks every port in a range and shows whether each is **Free**, **In use** or **Excluded**.
+**Range Scan** checks every port in a range and shows whether each is **In use** or **Excluded**. Quick mode reports every other port as **Not listed** (it was only seen as absent from the socket table); **Deep probe (bind test)** confirms it as **Free**.
 
 ![Range Scan](screenshots/range-scan.png)
 
@@ -252,7 +252,7 @@ Use **All Ports** for "what is listening right now?", then open the suspicious r
 | **Deep probe (bind test)** | Off (default): socket table plus exclusion ranges, fast. On: binds each port momentarily, slower but more accurate. The range is capped at 2000 ports while on, and a warning says so. |
 | **Show only problems** | On by default: hides **Free** tiles so only In use and Excluded ports remain. Turn it off to see every port. If nothing is left you see *No problems found in this range.* |
 
-A progress bar shows the scan; the summary reads **N free · N in use · N excluded**. Each port is a colored tile; **click a tile** to open Port Check for that port.
+A progress bar shows the scan; the summary reads **N not listed · N in use · N excluded** (**N free** with Deep probe). Each port is a colored tile; **click a tile** to open Port Check for that port.
 
 | Status | Meaning |
 |--------|---------|
@@ -402,7 +402,7 @@ For manual inspection of the same data, see the `netsh` cheat-sheet in [`README.
 |---------|---------|
 | `fopid-cli check <port> [--udp] [--json\|--md]` | Full diagnosis report (plain text by default) |
 | `fopid-cli free [<near-port>] [--count N] [--udp] [--allow-dynamic] [--json]` | Nearest free ports (default near 8080, count 5; `--allow-dynamic` also allows ports in the dynamic range) |
-| `fopid-cli scan <from>-<to> [--udp] [--all] [--json]` | Non-free ports in a range, one per line: `port status process/pid` (`--all` also lists free ports) |
+| `fopid-cli scan <from>-<to> [--udp] [--all] [--json]` | Occupied and excluded ports in a range, one per line: `port status process/pid` (`--all` also lists `unlisted` ports, i.e. absent from the socket table) |
 | `fopid-cli --help`, `--version` | Usage and version |
 
 ```powershell
@@ -411,4 +411,4 @@ fopid-cli free 8080 --count 3 --json
 fopid-cli scan 8000-8100 --all
 ```
 
-Exit codes: `0` success/free, `1` port blocked or occupied (for `scan`: any non-free port listed; for `free`: no free port found), `2` usage error, `3` unexpected error. This makes it easy to use in scripts: run the command, then test `$LASTEXITCODE`.
+Exit codes: `0` success/free, `1` port blocked or occupied (for `scan`: any occupied or excluded port listed; for `free`: no free port found), `2` usage error, `3` unexpected error. This makes it easy to use in scripts: run the command, then test `$LASTEXITCODE`.
