@@ -105,6 +105,34 @@ public sealed class PortDiagnosticEngineTests
   }
 
   [Fact]
+  public async Task Diagnose_udp_ignores_tcp_only_portproxy()
+  {
+    var h = new DiagnosticTestHarness();
+    h.PortProxies.Entries = [
+      new PortProxyEntry("v4tov4", "0.0.0.0", Port, "172.17.0.2", Port)
+    ];
+
+    var result = await h.CreateEngine().DiagnoseAsync(Port, PortProtocol.Udp, CancellationToken.None);
+
+    Assert.NotEqual(PortVerdict.OccupiedByPortProxy, result.Verdict);
+    Assert.Empty(result.MatchingPortProxies);
+    Assert.DoesNotContain(result.Remediations, r => r.Id.Contains("PORTPROXY", StringComparison.OrdinalIgnoreCase));
+  }
+
+  [Fact]
+  public async Task Diagnose_tcp_ignores_udp_exclusion_range()
+  {
+    var h = new DiagnosticTestHarness();
+    h.Exclusions.Ranges = [
+      new ExcludedPortRange(PortProtocol.Udp, false, Port, Port, false)
+    ];
+
+    var result = await h.CreateEngine().DiagnoseAsync(Port, PortProtocol.Tcp, CancellationToken.None);
+
+    Assert.Empty(result.MatchingExclusions);
+  }
+
+  [Fact]
   public async Task Diagnose_probe_10013_with_exclusion_returns_BlockedByExclusion()
   {
     var h = new DiagnosticTestHarness();
