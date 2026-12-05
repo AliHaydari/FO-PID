@@ -13,7 +13,8 @@ public sealed class FreePortFinder(
     IExcludedPortRangeProvider excluded,
     IDynamicPortRangeProvider dynamicRanges,
     IReservedPortsProvider reserved,
-    IPortProxyProvider portProxies) : IFreePortFinder
+    IPortProxyProvider portProxies,
+    ISocketProbe probe) : IFreePortFinder
 {
     public async Task<IReadOnlyList<int>> FindNearestAsync(int port, PortProtocol protocol, int count = 5, bool avoidDynamicRange = true, CancellationToken ct = default)
     {
@@ -25,10 +26,15 @@ public sealed class FreePortFinder(
                 .Where(r => r.Protocol == protocol).ToList()
             : [];
         var reservedRanges = reserved.GetReservedRanges();
-        var proxied = (await portProxies.GetAllAsync(ct).ConfigureAwait(false))
-            .Select(p => p.ListenPort).ToHashSet();
+        // portproxy is TCP-only
+        var proxied = protocol == PortProtocol.Tcp
+            ? (await portProxies.GetAllAsync(ct).ConfigureAwait(false)).Select(p => p.ListenPort).ToHashSet()
+            : [];
 
         bool IsFree(int p) =>
+            IsFreeInTables(p) && probe.ProbeAll(p, protocol).All(r => r.Succeeded);
+
+        bool IsFreeInTables(int p) =>
             p is >= 1 and <= 65535
             && !bound.Contains(p)
             && !proxied.Contains(p)

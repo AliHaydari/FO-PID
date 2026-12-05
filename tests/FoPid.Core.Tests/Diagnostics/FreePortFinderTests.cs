@@ -12,8 +12,9 @@ public sealed class FreePortFinderTests
     private readonly FakeDynamicPortRangeProvider _dynamic = new();
     private readonly FakeReservedPortsProvider _reserved = new();
     private readonly FakePortProxyProvider _proxies = new();
+    private readonly FakeSocketProbe _probe = new();
 
-    private FreePortFinder Create() => new(_sockets, _excluded, _dynamic, _reserved, _proxies);
+    private FreePortFinder Create() => new(_sockets, _excluded, _dynamic, _reserved, _proxies, _probe);
 
     private static SocketOwner Listener(int port) =>
         new(PortProtocol.Tcp, "0.0.0.0", port, null, 0, TcpConnState.Listen, 1, false);
@@ -34,7 +35,20 @@ public sealed class FreePortFinderTests
         Assert.Equal([8002, 7997], await Create().FindNearestAsync(8000, PortProtocol.Tcp, 2));
     }
 
-   
+    [Fact]
+    public async Task Skips_ports_that_fail_the_bind_probe()
+    {
+        _probe.FailingPorts.Add(8000);
+        Assert.Equal([7999, 8001], await Create().FindNearestAsync(8000, PortProtocol.Tcp, 2));
+    }
+
+    [Fact]
+    public async Task Udp_search_ignores_portproxy_listen_ports()
+    {
+        _proxies.Entries = [new PortProxyEntry("v4tov4", "0.0.0.0", 8000, "127.0.0.1", 1)];
+        Assert.Equal([8000], await Create().FindNearestAsync(8000, PortProtocol.Udp, 1));
+    }
+
     [Fact]
     public async Task Skips_dynamic_range_only_when_requested()
     {
