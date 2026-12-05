@@ -139,7 +139,7 @@ A live, virtualized table of every TCP/UDP socket: search by port, process or PI
 
 ![Range Scan](docs/screenshots/range-scan.png)
 
-Scans a From-To range for **Free**, **In use** and **Excluded** ports and shows colored tiles plus a summary. The default is fast (socket table plus exclusion ranges); **Deep probe (bind test)** binds every port momentarily for accuracy and is capped at 2000 ports. **Show only problems** (on by default) hides free tiles. Click a tile to open that port in Port Check; `Esc` cancels. Use it to find a free port block or spot exclusion blocks.
+Scans a From-To range for **In use** and **Excluded** ports and shows colored tiles plus a summary. The default is fast (socket table plus exclusion ranges) and reports the rest as **Not listed** (only seen as absent from the socket table); **Deep probe (bind test)** binds every port momentarily, confirms **Free** and is capped at 2000 ports. **Show only problems** (on by default) hides the Free / Not listed tiles. Click a tile to open that port in Port Check; `Esc` cancels. Use it to find a free port block or spot exclusion blocks.
 
 ### Settings
 
@@ -163,14 +163,14 @@ Scans a From-To range for **Free**, **In use** and **Excluded** ports and shows 
 ```powershell
 fopid-cli check 8080 [--udp] [--json|--md]        # diagnosis report; exit 0 = free, 1 = blocked
 fopid-cli free [<near-port>] [--count 5] [--udp] [--allow-dynamic] [--json]   # default near 8080
-fopid-cli scan 8000-8100 [--udp] [--all] [--json]  # non-free ports only, unless --all
+fopid-cli scan 8000-8100 [--udp] [--all] [--json]  # occupied/excluded ports only; --all adds "unlisted" ports
 fopid-cli --help | --version
 ```
 
 | Exit code | Meaning |
 |-----------|---------|
 | 0 | Success / port free |
-| 1 | Port blocked or occupied (`scan`: a non-free port was listed; `free`: none found) |
+| 1 | Port blocked or occupied (`scan`: an occupied or excluded port was listed; `free`: none found) |
 | 2 | Usage error |
 | 3 | Unexpected error |
 
