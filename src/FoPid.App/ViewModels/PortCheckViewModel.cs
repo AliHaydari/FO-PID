@@ -105,6 +105,8 @@ public partial class PortCheckViewModel : ObservableObject
     public partial bool IsChecking { get; set; }
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CopyReportCommand), nameof(CopyMarkdownCommand),
+        nameof(CopyJsonCommand), nameof(SaveReportCommand))]
     public partial bool HasDiagnosis { get; set; }
 
     [ObservableProperty]
@@ -260,10 +262,9 @@ public partial class PortCheckViewModel : ObservableObject
     private void HideDiagnosisIfTargetChanged()
     {
         HasDiagnosis = IsSameTarget(Diagnosis, PortValue, SelectedProtocol);
-        if (HasDiagnosis)
-            return;
+        if (!HasDiagnosis)
+            BeforeAfterText = null;
 
-        BeforeAfterText = null;
         _freePortsVersion++;
         ShowFreePorts = false;
         FreePorts.Clear();
@@ -288,17 +289,19 @@ public partial class PortCheckViewModel : ObservableObject
     {
         var port = (int)Math.Clamp(Math.Round(PortValue), 1, 65535);
         PortValue = port;
+        var protocol = SelectedProtocol;
 
         _checkCts?.Cancel();
-        _checkCts = new CancellationTokenSource();
-        var ct = _checkCts.Token;
+        using var checkCts = new CancellationTokenSource();
+        _checkCts = checkCts;
+        var ct = checkCts.Token;
 
         try
         {
             IsChecking = true;
-            var result = await _engine.DiagnoseAsync(port, SelectedProtocol, ct);
-            ApplyDiagnosis(result);
-            AddRecent(new RecentCheck(port, SelectedProtocol));
+            var result = await _engine.DiagnoseAsync(port, protocol, ct);
+            if (!ct.IsCancellationRequested && ApplyDiagnosis(result))
+                AddRecent(new RecentCheck(port, protocol));
         }
         catch (OperationCanceledException)
         {
@@ -306,7 +309,11 @@ public partial class PortCheckViewModel : ObservableObject
         }
         finally
         {
-            IsChecking = false;
+            if (_checkCts == checkCts)
+            {
+                _checkCts = null;
+                IsChecking = false;
+            }
         }
     }
 
@@ -379,17 +386,11 @@ public partial class PortCheckViewModel : ObservableObject
         UpdateFavoriteState();
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(HasDiagnosis))]
     private void CopyReport()
     {
-        if (Diagnosis is null)
-            return;
-
-        var text = PlainTextReportWriter.Write(Diagnosis);
-        var package = new DataPackage();
-        package.SetText(text);
-        Clipboard.SetContent(package);
-        ShowCopied();
+        if (HasDiagnosis && Diagnosis is { } diagnosis)
+            CopyText(PlainTextReportWriter.Write(diagnosis));
     }
 
     [RelayCommand]
@@ -483,8 +484,11 @@ public partial class PortCheckViewModel : ObservableObject
         }
     }
 
-    private void ApplyDiagnosis(PortDiagnosis diagnosis)
+    private bool ApplyDiagnosis(PortDiagnosis diagnosis)
     {
+        if (!IsSameTarget(diagnosis, PortValue, SelectedProtocol))
+            return false;
+
         var sameTarget = IsSameTarget(_previousDiagnosis, diagnosis.Port, diagnosis.Protocol);
         BeforeAfterText = sameTarget && diagnosis.Verdict != _previousDiagnosis!.Verdict
             ? _localizer.Format(
@@ -495,8 +499,7 @@ public partial class PortCheckViewModel : ObservableObject
 
         _previousDiagnosis = diagnosis;
         Diagnosis = diagnosis;
-        // The input may have changed while the check was running.
-        HasDiagnosis = IsSameTarget(diagnosis, PortValue, SelectedProtocol);
+        HasDiagnosis = true;
 
         VerdictHeadline = BuildHeadline(diagnosis);
         VerdictSubtitle = diagnosis.Verdict == PortVerdict.BlockedByExclusion
@@ -531,6 +534,7 @@ public partial class PortCheckViewModel : ObservableObject
         RebuildRemediations();
         NotifyEvidenceProperties();
         OnDiagnosisApplied(diagnosis);
+        return true;
     }
 
     private void RebuildRemediations()
