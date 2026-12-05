@@ -95,7 +95,8 @@
                     <Button
                         VerticalAlignment="Bottom"
                         Content="{x:Bind ViewModel.FindFreeLabel, Mode=OneWay}"
-                        Command="{x:Bind ViewModel.FindFreePortCommand}" />
+                        Command="{x:Bind ViewModel.FindFreePortCommand}"
+                        Visibility="{x:Bind ViewModel.CanFindFreePort, Mode=OneWay}" />
                 </StackPanel>
 
                 <TextBlock
@@ -318,6 +319,15 @@
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <Border
                                         Style="{StaticResource Badge}"
+                                        Background="{ThemeResource AccentFillColorDefaultBrush}"
+                                        Visibility="{x:Bind IsPrimary}">
+                                        <TextBlock
+                                            Text="{x:Bind RecommendedText}"
+                                            Style="{StaticResource CaptionTextBlockStyle}"
+                                            Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                                    </Border>
+                                    <Border
+                                        Style="{StaticResource Badge}"
                                         Background="{ThemeResource SystemFillColorSuccessBackgroundBrush}"
                                         Visibility="{x:Bind IsLowRisk}">
                                         <TextBlock
@@ -404,10 +414,17 @@
                                     Text="{x:Bind ExecutablePath}"
                                     TextTrimming="CharacterEllipsis"
                                     ToolTipService.ToolTip="{x:Bind ExecutablePath}"
-                                    Style="{StaticResource MonoText}" />
-                                <StackPanel Orientation="Horizontal" Spacing="12">
-                                    <TextBlock Text="{x:Bind UserName}" />
-                                    <TextBlock Text="{x:Bind StartTimeText}" />
+                                    Style="{StaticResource MonoText}"
+                                    Visibility="{x:Bind HasExecutablePath}" />
+                                <TextBlock
+                                    Text="{x:Bind DetailsUnavailableText, Mode=OneWay}"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    TextWrapping="WrapWholeWords"
+                                    Visibility="{x:Bind IsExecutablePathMissing}" />
+                                <StackPanel Orientation="Horizontal" Spacing="12" Visibility="{x:Bind HasUserOrStartTime}">
+                                    <TextBlock Text="{x:Bind UserName}" Visibility="{x:Bind HasUserName}" />
+                                    <TextBlock Text="{x:Bind StartTimeText}" Visibility="{x:Bind HasStartTime}" />
                                 </StackPanel>
                                 <TextBlock
                                     Text="{x:Bind ServiceBadgesText}"
@@ -418,9 +435,10 @@
                                     Style="{StaticResource MonoText}"
                                     TextWrapping="Wrap"
                                     MaxWidth="700"
-                                    HorizontalAlignment="Left" />
+                                    HorizontalAlignment="Left"
+                                    Visibility="{x:Bind HasCommandLine}" />
                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind ShowKillButtons}">
                                         <StackPanel.Resources>
                                             <SolidColorBrush x:Key="ButtonBackground" Color="{ThemeResource SystemFillColorCriticalBackground}" />
                                             <SolidColorBrush x:Key="ButtonForeground" Color="{ThemeResource SystemFillColorCritical}" />
@@ -436,19 +454,6 @@
                                             Command="{x:Bind EndTreeCommand}"
                                             IsEnabled="{x:Bind CanEndTask}" />
                                     </StackPanel>
-                                    <ItemsRepeater ItemsSource="{x:Bind StoppableServices}">
-                                        <ItemsRepeater.Layout>
-                                            <StackLayout Orientation="Horizontal" Spacing="8" />
-                                        </ItemsRepeater.Layout>
-                                        <ItemsRepeater.ItemTemplate>
-                                            <DataTemplate x:DataType="model:ServiceInfo">
-                                                <Button
-                                                    Content="{x:Bind DisplayName}"
-                                                    Click="StopService_Click"
-                                                    Tag="{x:Bind}" />
-                                            </DataTemplate>
-                                        </ItemsRepeater.ItemTemplate>
-                                    </ItemsRepeater>
                                     <DropDownButton AutomationProperties.Name="{x:Bind MoreLabel}">
                                         <FontIcon Glyph="&#xE712;" FontSize="16" />
                                         <DropDownButton.Flyout>
@@ -456,6 +461,9 @@
                                                 <MenuFlyoutItem Text="{x:Bind OpenLocationLabel}" Command="{x:Bind OpenLocationCommand}" />
                                                 <MenuFlyoutItem Text="{x:Bind CopyPidLabel}" Command="{x:Bind CopyPidCommand}" />
                                                 <MenuFlyoutItem Text="{x:Bind CopyCommandLineLabel}" Command="{x:Bind CopyCommandLineCommand}" />
+                                                <MenuFlyoutSeparator Visibility="{x:Bind ShowKillInMenu}" />
+                                                <MenuFlyoutItem Text="{x:Bind EndTaskLabel}" Command="{x:Bind EndTaskCommand}" Visibility="{x:Bind ShowKillInMenu}" />
+                                                <MenuFlyoutItem Text="{x:Bind EndTreeLabel}" Command="{x:Bind EndTreeCommand}" Visibility="{x:Bind ShowKillInMenu}" />
                                             </MenuFlyout>
                                         </DropDownButton.Flyout>
                                     </DropDownButton>
@@ -700,6 +708,39 @@
                             </DataTemplate>
                         </ItemsRepeater.ItemTemplate>
                     </ItemsRepeater>
+                </StackPanel>
+            </Expander>
+
+            <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                Header="{x:Bind ViewModel.SystemStatusHeader, Mode=OneWay}"
+                IsExpanded="False"
+                Visibility="{x:Bind ViewModel.HasSystemWarnings, Mode=OneWay, Converter={StaticResource BoolToVis}}">
+                <StackPanel Spacing="8">
+                    <TextBlock
+                        Text="{x:Bind ViewModel.SystemStatusHint, Mode=OneWay}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        TextWrapping="WrapWholeWords" />
+                    <!-- ItemsControl, not ItemsRepeater: recycling InfoBar.ActionButton throws E_FAIL on collection reset. -->
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.SystemWarnings, Mode=OneWay}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="viewmodels:HealthWarningViewModel">
+                                <InfoBar
+                                    Margin="0,0,0,8"
+                                    Severity="Warning"
+                                    IsOpen="True"
+                                    IsClosable="True"
+                                    Title="{x:Bind Title}"
+                                    Message="{x:Bind Detail}">
+                                    <Button
+                                        Margin="0,0,0,12"
+                                        Content="{x:Bind ActionTitle}"
+                                        Command="{x:Bind ExecuteCommand}"
+                                        Visibility="{x:Bind HasAction}" />
+                                </InfoBar>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </StackPanel>
             </Expander>
 

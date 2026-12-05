@@ -46,6 +46,8 @@ public sealed partial class RemediationOptionViewModel : ObservableObject
 
     public string RequiresRebootText => _localizer["PortCheck.Badge.RequiresReboot"];
 
+    public string RecommendedText => _localizer["PortCheck.Recommended"];
+
     public string ApplyLabel => _localizer["PortCheck.Action.Apply"];
 
     public string Title { get; }

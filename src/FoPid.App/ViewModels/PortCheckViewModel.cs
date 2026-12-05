@@ -57,6 +57,7 @@ public partial class PortCheckViewModel : ObservableObject
         Favorites = new ObservableCollection<FavoritePort>(_favoritesStore.Load());
         ProcessRows = new ObservableCollection<ProcessRowViewModel>();
         HealthWarnings = new ObservableCollection<HealthWarningViewModel>();
+        SystemWarnings = new ObservableCollection<HealthWarningViewModel>();
         RemediationActions = new ObservableCollection<RemediationOptionViewModel>();
         Recents = new ObservableCollection<RecentCheck>();
 
@@ -76,6 +77,14 @@ public partial class PortCheckViewModel : ObservableObject
     public ObservableCollection<ProcessRowViewModel> ProcessRows { get; }
 
     public ObservableCollection<HealthWarningViewModel> HealthWarnings { get; }
+
+    public ObservableCollection<HealthWarningViewModel> SystemWarnings { get; }
+
+    public bool HasSystemWarnings => SystemWarnings.Count > 0;
+
+    public string SystemStatusHeader => _localizer.Format("PortCheck.SystemStatus", SystemWarnings.Count);
+
+    public string SystemStatusHint => _localizer["PortCheck.SystemStatus.Hint"];
 
     public ObservableCollection<RemediationOptionViewModel> RemediationActions { get; }
 
@@ -251,8 +260,13 @@ public partial class PortCheckViewModel : ObservableObject
     private void HideDiagnosisIfTargetChanged()
     {
         HasDiagnosis = IsSameTarget(Diagnosis, PortValue, SelectedProtocol);
-        if (!HasDiagnosis)
-            BeforeAfterText = null;
+        if (HasDiagnosis)
+            return;
+
+        BeforeAfterText = null;
+        _freePortsVersion++;
+        ShowFreePorts = false;
+        FreePorts.Clear();
     }
 
     partial void OnPortValueChanged(double value)
@@ -500,15 +514,19 @@ public partial class PortCheckViewModel : ObservableObject
         }
 
         HealthWarnings.Clear();
+        SystemWarnings.Clear();
         foreach (var warning in diagnosis.Warnings)
         {
-            HealthWarnings.Add(new HealthWarningViewModel(
+            (IsSystemWide(warning.Id) ? SystemWarnings : HealthWarnings).Add(new HealthWarningViewModel(
                 warning,
                 WarningTitle(warning),
                 WarningDetail(warning),
                 warning.Fix is null ? null : RemediationTitle(warning.Fix),
                 ExecuteRemediationCommand));
         }
+
+        OnPropertyChanged(nameof(HasSystemWarnings));
+        OnPropertyChanged(nameof(SystemStatusHeader));
 
         RebuildRemediations();
         NotifyEvidenceProperties();
@@ -521,7 +539,7 @@ public partial class PortCheckViewModel : ObservableObject
         if (Diagnosis is null)
             return;
 
-        var options = AugmentRemediations(Diagnosis.Remediations);
+        var options = BuildCards(Diagnosis.Remediations);
         var primary = options
             .Where(o => o.Id != "COPY_COMMANDS")
             .OrderBy(o => o.Risk)
@@ -536,6 +554,13 @@ public partial class PortCheckViewModel : ObservableObject
                 option == primary));
         }
     }
+
+    public static bool IsSystemWide(string warningId) =>
+        warningId is "TCP_DYNAMIC_RANGE_ABNORMAL" or "MANY_HYPERV_EXCLUSIONS";
+
+    // Killing lives in the process row, which has the process context; the CLI and reports still list it.
+    public static IReadOnlyList<RemediationOption> BuildCards(IReadOnlyList<RemediationOption> remediations) =>
+        AugmentRemediations(remediations.Where(r => r.Id is not ("KILL_PROCESS" or "KILL_PROCESS_TREE")).ToList());
 
     private static IReadOnlyList<RemediationOption> AugmentRemediations(
         IReadOnlyList<RemediationOption> remediations)
@@ -569,12 +594,10 @@ public partial class PortCheckViewModel : ObservableObject
         return diagnosis.Verdict switch
         {
             PortVerdict.Free => _localizer.Format("Verdict.Free.Headline", port),
+            PortVerdict.OccupiedByProcess when diagnosis.Processes.FirstOrDefault() is { } owner =>
+                _localizer.Format("Verdict.OccupiedByProcess.Headline", port, owner.Name, owner.ProcessId),
             PortVerdict.OccupiedByProcess =>
-                _localizer.Format(
-                    "Verdict.OccupiedByProcess.Headline",
-                    port,
-                    diagnosis.Processes.FirstOrDefault()?.Name ?? "<unknown>",
-                    diagnosis.Processes.FirstOrDefault()?.ProcessId ?? 0),
+                _localizer.Format("Verdict.OccupiedByProcess.HeadlineUnknownOwner", port),
             PortVerdict.OccupiedByHttpSys =>
                 _localizer.Format(
                     "Verdict.OccupiedByHttpSys.Headline",
@@ -615,6 +638,8 @@ public partial class PortCheckViewModel : ObservableObject
         OnPropertyChanged(nameof(EvidenceHttpSys));
         OnPropertyChanged(nameof(EvidenceUrlAclPortProxy));
         OnPropertyChanged(nameof(EvidenceDiagnostics));
+        OnPropertyChanged(nameof(SystemStatusHeader));
+        OnPropertyChanged(nameof(SystemStatusHint));
         OnPropertyChanged(nameof(ColProtocol));
         OnPropertyChanged(nameof(ColLocal));
         OnPropertyChanged(nameof(ColRemote));

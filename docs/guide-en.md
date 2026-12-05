@@ -160,11 +160,10 @@ When the port is not free, FO-PID lists up to five nearby free ports automatical
 
 ### Remediation cards
 
-Below the verdict, each available fix is a card with a description, badges and an **Apply** button. Badges show the **risk** (Low / Medium / High risk), **Requires admin** and **Requires reboot**. The most relevant fix is highlighted. Which cards appear depends on what was found:
+Below the verdict, each available fix is a card with a description, badges and an **Apply** button. Badges show the **risk** (Low / Medium / High risk), **Requires admin** and **Requires reboot**. The safest suggested fix carries a **Recommended** badge. Ending a process is not a card but an action in the process row (see Evidence expanders). Which cards appear depends on what was found:
 
 | Action | When it appears | Notes |
 |--------|-----------------|-------|
-| **End process** / **End process tree** | A user process holds the port | The tree variant also ends child processes. May be refused for protected processes. |
 | **Stop service** | A Windows service owns the port | One per stoppable service. |
 | **Restart WinNAT** | Exclusion-related blocks | Releases automatic exclusions. May briefly drop Docker/WSL connections. |
 | **Delete exclusion range** | An **administered** exclusion matches | Not for automatic Hyper-V ranges. |
@@ -190,7 +189,7 @@ Dismissible warning bars appear above the evidence:
 | **Not running as Administrator** | Some checks and fixes need elevation. |
 | **Firewall may block inbound connections** | Shown when the port is free or in use by a process but Windows Firewall has no allow rule (or a block rule) for it. |
 
-Warnings with a fix include an action button (for example **Restart WinNAT**).
+Warnings with a fix include an action button (for example **Restart WinNAT**). **Abnormal TCP dynamic port range** and **Many Hyper-V exclusions** describe the whole computer, not the checked port, so they are grouped in a collapsed **System status** section above **Diagnostic details**.
 
 ![Port Check evidence](screenshots/port-check-evidence.png)
 
@@ -198,7 +197,7 @@ Warnings with a fix include an action button (for example **Restart WinNAT**).
 
 Sections appear only when relevant data exists (except **Diagnostic details**, always shown after a check).
 
-- **Processes holding the port**: display name, path, user, start time, services and command line. Per-process actions: **End task**, **End process tree**, one **Stop service** per stoppable service, and a **…** menu with **Open file location**, **Copy PID** and **Copy command line**.
+- **Processes holding the port**: display name, path, user, start time, services and command line. Per-process actions: **End task**, **End process tree**, and a **…** menu with **Open file location**, **Copy PID** and **Copy command line**. For sensitive system processes (`svchost`, `explorer`, ...), **End task** and **End process tree** are in the **…** menu instead. Missing details (typically when not elevated) are hidden.
 - **Socket bindings**: protocol, local, remote, state and PID.
 - **Bind probe results**: what happened when FO-PID tried to bind: endpoint, result, native error. `10048` = address in use, `10013` = access denied.
 - **Port exclusion ranges matching this port**: range, protocol, IP version, and **Administered** (Yes = created by a user or policy and deletable; No = automatic, use Restart WinNAT or reserve the port instead).
@@ -328,7 +327,7 @@ The Persian UI uses the same layout, mirrored right-to-left:
 **Likely verdict:** Occupied by process.
 
 1. Run **Port Check**; read the owner hint (Docker container, WSL distro) if present.
-2. In **Processes holding the port**: **End task** / **End process tree** for your own app, or **Stop service** for a service.
+2. In **Processes holding the port**: **End task** / **End process tree** for your own app, or the **Stop service** card for a service.
 3. Protected processes are refused or need an extra confirmation (see Safety notes).
 
 ### PID 4 / System owns the port

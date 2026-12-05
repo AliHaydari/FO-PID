@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using FoPid.App.Localization;
 using FoPid.Core.Diagnostics;
 using FoPid.Core.Model;
+using FoPid.Core.Remediation;
 using System.Diagnostics;
 using Windows.ApplicationModel.DataTransfer;
 using ProcessModel = FoPid.Core.Model.ProcessInfo;
@@ -35,29 +36,41 @@ public sealed partial class ProcessRowViewModel : ObservableObject
 
     public string? CommandLine => Process.CommandLine;
 
-    public string? UserName => Process.UserName ?? "—";
+    public string? UserName => Process.UserName;
 
-    public string StartTimeText => Process.StartTime?.ToString("g") ?? "—";
+    public string? StartTimeText => Process.StartTime?.ToString("g");
+
+    public bool HasExecutablePath => !string.IsNullOrEmpty(Process.ExecutablePath);
+
+    public bool HasCommandLine => !string.IsNullOrEmpty(Process.CommandLine);
+
+    public bool HasUserName => !string.IsNullOrEmpty(Process.UserName);
+
+    public bool HasStartTime => Process.StartTime is not null;
+
+    public bool HasUserOrStartTime => HasUserName || HasStartTime;
+
+    public bool IsExecutablePathMissing => !HasExecutablePath;
+
+    public string DetailsUnavailableText => _localizer["PortCheck.Process.DetailsUnavailable"];
 
     public bool IsElevated => Process.IsElevated == true;
 
     public bool CanEndTask => !Process.IsProtected;
+
+    // Sensitive but killable processes (svchost, explorer) keep End task behind the "..." menu.
+    public bool ShowKillInMenu => CanEndTask && ProtectedProcesses.IsWarned(Process.Name);
+
+    public bool ShowKillButtons => !ShowKillInMenu;
 
     public bool HasServices => Process.Services.Count > 0;
 
     public string ServiceBadgesText =>
         string.Join(" · ", Process.Services.Select(s => s.DisplayName));
 
-    public IReadOnlyList<ServiceInfo> StoppableServices =>
-        Process.Services.Where(s => s.CanStop).ToList();
-
-    public bool HasStoppableServices => StoppableServices.Count > 0;
-
     public string EndTaskLabel => _localizer["PortCheck.Action.EndTask"];
 
     public string EndTreeLabel => _localizer["PortCheck.Action.EndTree"];
-
-    public string StopServiceLabel => _localizer["PortCheck.Action.StopService"];
 
     public string OpenLocationLabel => _localizer["PortCheck.Action.OpenLocation"];
 
@@ -74,23 +87,6 @@ public sealed partial class ProcessRowViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanExecuteEndTask))]
     private Task EndTreeAsync() =>
         _executeRemediationAsync(CreateKillOption(entireTree: true));
-
-    [RelayCommand]
-    private async Task StopServiceAsync(ServiceInfo service)
-    {
-        var option = new RemediationOption(
-            "STOP_SERVICE",
-            "Remediation.StopService.Title",
-            "Remediation.StopService.Description",
-            service.DisplayName,
-            RequiresElevation: true,
-            RequiresReboot: false,
-            Risk: RemediationRisk.Medium,
-            "Remediation.StopService.Confirm",
-            (string[])[$"sc stop {service.ServiceName}"]);
-
-        await _executeRemediationAsync(option);
-    }
 
     [RelayCommand]
     private void OpenLocation()

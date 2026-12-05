@@ -108,15 +108,15 @@ Enter a port and protocol and FO-PID runs a full diagnosis (budget about 10 seco
 
 **Nearest free ports.** When the port is not free, up to five nearby free ports appear (click to copy); **Find free port** does it on demand. Ports with a socket, in an exclusion range, registry-reserved, a portproxy listen port, or in the dynamic range are skipped.
 
-**Remediation cards.** Each fix shows a description, a risk badge (Low / Medium / High), and **Requires admin** / **Requires reboot** badges, plus an **Apply** button that opens a confirmation dialog showing the command:
+**Remediation cards.** Each fix shows a description, a risk badge (Low / Medium / High), and **Requires admin** / **Requires reboot** badges, plus an **Apply** button that opens a confirmation dialog showing the command. The safest suggested fix carries a **Recommended** badge. Ending a process is not a card but an action in the process row (see Evidence sections). The cards:
 
-End process, End process tree, Stop service, Restart WinNAT, Delete exclusion range, Reserve port permanently, Restore default dynamic port range (reboot), Delete URL ACL, Delete portproxy rule, Restart as Administrator, Copy commands.
+Stop service, Restart WinNAT, Delete exclusion range, Reserve port permanently, Restore default dynamic port range (reboot), Delete URL ACL, Delete portproxy rule, Restart as Administrator, Copy commands.
 
-Critical system processes (PID 0/4, `lsass`, `csrss`, ...) can never be ended; sensitive ones (`svchost`, `explorer`, ...) get an extra warning.
+Critical system processes (PID 0/4, `lsass`, `csrss`, ...) can never be ended; sensitive ones (`svchost`, `explorer`, ...) get an extra warning and their End task / End process tree sit behind the **…** menu.
 
-**Health warnings.** TIME_WAIT, abnormal TCP dynamic range, many Hyper-V exclusions, port inside the dynamic range, not running as Administrator, and *Firewall may block inbound connections*; some carry a one-click fix.
+**Health warnings.** TIME_WAIT, port inside the dynamic range, not running as Administrator, and *Firewall may block inbound connections*; some carry a one-click fix. Warnings about the whole computer (abnormal TCP dynamic range, many Hyper-V exclusions) are grouped under a collapsed **System status** section.
 
-**Evidence sections.** Processes holding the port (with End task, End process tree, Stop service, Open file location, Copy PID, Copy command line), Socket bindings, Bind probe results (`10048` in use / `10013` denied), matching Exclusion ranges (Administered yes/no), HTTP.SYS registrations, URL ACLs / portproxy / registry reservations, **Firewall** (status, active profiles, matching rules) and Diagnostic details.
+**Evidence sections.** Processes holding the port (with End task, End process tree, Open file location, Copy PID, Copy command line), Socket bindings, Bind probe results (`10048` in use / `10013` denied), matching Exclusion ranges (Administered yes/no), HTTP.SYS registrations, URL ACLs / portproxy / registry reservations, **Firewall** (status, active profiles, matching rules) and Diagnostic details.
 
 ![Evidence](docs/screenshots/port-check-evidence.png)
 
