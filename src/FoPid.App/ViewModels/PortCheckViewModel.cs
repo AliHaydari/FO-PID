@@ -30,7 +30,7 @@ public partial class PortCheckViewModel : ObservableObject
     private readonly IDialogService _dialogService;
     private readonly ILocalizer _localizer;
     private CancellationTokenSource? _checkCts;
-    private PortVerdict? _previousVerdict;
+    private PortDiagnosis? _previousDiagnosis;
 
     public PortCheckViewModel(
         IPortDiagnosticEngine engine,
@@ -245,14 +245,26 @@ public partial class PortCheckViewModel : ObservableObject
     public PortProtocol SelectedProtocol =>
         SelectedProtocolIndex == 1 ? PortProtocol.Udp : PortProtocol.Tcp;
 
+    public static bool IsSameTarget(PortDiagnosis? diagnosis, double port, PortProtocol protocol) =>
+        diagnosis is not null && diagnosis.Port == Math.Round(port) && diagnosis.Protocol == protocol;
+
+    private void HideDiagnosisIfTargetChanged()
+    {
+        HasDiagnosis = IsSameTarget(Diagnosis, PortValue, SelectedProtocol);
+        if (!HasDiagnosis)
+            BeforeAfterText = null;
+    }
+
     partial void OnPortValueChanged(double value)
     {
+        HideDiagnosisIfTargetChanged();
         UpdateFavoriteState();
         StopWatchIfTargetChanged();
     }
 
     partial void OnSelectedProtocolIndexChanged(int value)
     {
+        HideDiagnosisIfTargetChanged();
         UpdateFavoriteState();
         StopWatchIfTargetChanged();
     }
@@ -375,7 +387,7 @@ public partial class PortCheckViewModel : ObservableObject
 
     private async Task ExecuteRemediationInternalAsync(RemediationOption option)
     {
-        if (Diagnosis is null)
+        if (Diagnosis is null || !HasDiagnosis)
             return;
 
         if (option.Id == "COPY_COMMANDS")
@@ -459,17 +471,18 @@ public partial class PortCheckViewModel : ObservableObject
 
     private void ApplyDiagnosis(PortDiagnosis diagnosis)
     {
-        if (_previousVerdict is not null && diagnosis.Verdict != _previousVerdict)
-        {
-            BeforeAfterText = _localizer.Format(
+        var sameTarget = IsSameTarget(_previousDiagnosis, diagnosis.Port, diagnosis.Protocol);
+        BeforeAfterText = sameTarget && diagnosis.Verdict != _previousDiagnosis!.Verdict
+            ? _localizer.Format(
                 "PortCheck.BeforeAfter",
-                _localizer[$"Verdict.{_previousVerdict}.Short"],
-                _localizer[$"Verdict.{diagnosis.Verdict}.Short"]);
-        }
+                _localizer[$"Verdict.{_previousDiagnosis.Verdict}.Short"],
+                _localizer[$"Verdict.{diagnosis.Verdict}.Short"])
+            : null;
 
-        _previousVerdict = diagnosis.Verdict;
+        _previousDiagnosis = diagnosis;
         Diagnosis = diagnosis;
-        HasDiagnosis = true;
+        // The input may have changed while the check was running.
+        HasDiagnosis = IsSameTarget(diagnosis, PortValue, SelectedProtocol);
 
         VerdictHeadline = BuildHeadline(diagnosis);
         VerdictSubtitle = diagnosis.Verdict == PortVerdict.BlockedByExclusion
