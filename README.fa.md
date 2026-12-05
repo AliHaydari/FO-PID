@@ -170,6 +170,8 @@ FO-PID سوکت‌های زنده، هر چهار جدول استثنا (TCP/UDP
 fopid-cli check 8080 [--udp] [--json|--md]        # diagnosis report; exit 0 = free, 1 = blocked
 fopid-cli free [<near-port>] [--count 5] [--udp] [--allow-dynamic] [--json]   # default near 8080
 fopid-cli scan 8000-8100 [--udp] [--all] [--json]  # occupied/excluded ports only; --all adds "unlisted" ports
+fopid-cli kill 8080 [--udp] [--tree] [--yes]       # end the process holding the port (--tree: with its children); asks first unless --yes
+fopid-cli wait 8080 [--udp] [--until free|listening] [--timeout 60]   # block until the port is free (default) or listening; 0 = no limit
 fopid-cli --help | --version
 ```
 
@@ -178,11 +180,13 @@ fopid-cli --help | --version
 | کد خروج | معنی |
 |---------|------|
 | 0 | موفق / پورت آزاد |
-| 1 | پورت مسدود یا اشغال است (`scan`: پورت اشغال یا مستثنی فهرست شد؛ `free`: پورتی پیدا نشد) |
+| 1 | پورت مسدود یا اشغال است (`scan`: پورت اشغال یا مستثنی فهرست شد؛ `free`: پورتی پیدا نشد؛ `wait`: مهلت تمام شد؛ `kill`: چیزی برای بستن نبود یا تأیید داده نشد) |
 | 2 | خطای استفاده |
 | 3 | خطای غیرمنتظره |
 
 `scan` برای هر پورت یک خط چاپ می‌کند: `port status process/pid`.
+
+`kill` از همان بررسی‌ها و راه‌حل‌های بررسی پورت استفاده می‌کند؛ پس فرایندهای سیستمی محافظت‌شده رد می‌شوند و فقط فرایندی که واقعاً مالک پورت است بسته می‌شود. بدون `--yes` برای هر فرایند تأیید می‌گیرد (و وقتی ورودی ریدایرکت شده باشد، `--yes` الزامی است). `wait` هر ۵۰۰ میلی‌ثانیه بررسی می‌کند، با برقراری شرط با کد 0 و با پایان مهلت با کد 1 خارج می‌شود؛ Ctrl+C آن را با کد 3 متوقف می‌کند.
 
 ## میان‌برهای صفحه‌کلید
 

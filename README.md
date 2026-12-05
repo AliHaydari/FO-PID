@@ -164,17 +164,21 @@ Scans a From-To range for **In use** and **Excluded** ports and shows colored ti
 fopid-cli check 8080 [--udp] [--json|--md]        # diagnosis report; exit 0 = free, 1 = blocked
 fopid-cli free [<near-port>] [--count 5] [--udp] [--allow-dynamic] [--json]   # default near 8080
 fopid-cli scan 8000-8100 [--udp] [--all] [--json]  # occupied/excluded ports only; --all adds "unlisted" ports
+fopid-cli kill 8080 [--udp] [--tree] [--yes]       # end the process holding the port (--tree: with its children); asks first unless --yes
+fopid-cli wait 8080 [--udp] [--until free|listening] [--timeout 60]   # block until the port is free (default) or listening; 0 = no limit
 fopid-cli --help | --version
 ```
 
 | Exit code | Meaning |
 |-----------|---------|
 | 0 | Success / port free |
-| 1 | Port blocked or occupied (`scan`: an occupied or excluded port was listed; `free`: none found) |
+| 1 | Port blocked or occupied (`scan`: an occupied or excluded port was listed; `free`: none found; `wait`: timed out; `kill`: nothing killable, or declined) |
 | 2 | Usage error |
 | 3 | Unexpected error |
 
 `scan` prints one line per port: `port status process/pid`.
+
+`kill` uses the same checks and remediation as Port Check, so protected system processes are refused and only a process that really owns the port is ended; without `--yes` it asks per process (and requires `--yes` when input is redirected). `wait` polls every 500 ms, exits 0 when the condition is met and 1 on timeout; Ctrl+C stops it with exit code 3.
 
 ## Keyboard shortcuts
 

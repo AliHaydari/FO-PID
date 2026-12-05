@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
@@ -5,6 +6,7 @@ using FoPid.Core;
 using FoPid.Core.Diagnostics;
 using FoPid.Core.Model;
 using FoPid.Core.Providers;
+using FoPid.Core.Remediation;
 using FoPid.Core.Reporting;
 using FoPid.Core.Versioning;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,21 +22,32 @@ const string Help = """
       fopid-cli check <port> [--udp] [--json|--md]
       fopid-cli free [<near-port>] [--count N] [--udp] [--allow-dynamic] [--json]
       fopid-cli scan <from>-<to> [--udp] [--all] [--json]
+      fopid-cli kill <port> [--udp] [--tree] [--yes]
+      fopid-cli wait <port> [--udp] [--until free|listening] [--timeout <seconds>]
       fopid-cli --help | --version
 
-    Exit codes: 0 success/free, 1 port blocked/occupied, 2 usage error, 3 unexpected error.
+    kill ends the process holding the port (--tree: with its children); it asks per process
+    unless --yes is given (required when input is redirected).
+    wait polls every 500 ms (default: --until free, --timeout 60; 0 = no limit).
+    Ctrl+C stops kill/wait cleanly with exit code 3.
+
+    Exit codes: 0 success/free, 1 port blocked/occupied (wait: timed out), 2 usage error, 3 unexpected error.
     Some details (owning process, services, http.sys, firewall) need an elevated prompt.
     """;
 
 if (args.Length == 0 || args[0] is "-h" or "--help" or "help") { Console.WriteLine(Help); return Ok; }
 if (args[0] is "--version") { Console.WriteLine(AppVersionFormatter.FromAssembly(Assembly.GetExecutingAssembly())); return Ok; }
 
+using var cts = new CancellationTokenSource();
+Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
+
 try
 {
     var rest = args[1..];
     var flags = rest.Where(a => a.StartsWith("--")).ToHashSet(StringComparer.OrdinalIgnoreCase);
     var pos = new List<string>();
-    int? count = null;
+    int? count = null, timeout = null;
+    string? until = null;
     for (var i = 0; i < rest.Length; i++)
     {
         if (rest[i].Equals("--count", StringComparison.OrdinalIgnoreCase))
@@ -42,11 +55,20 @@ try
             if (i + 1 >= rest.Length || !int.TryParse(rest[++i], out var n) || n < 1) return Fail("--count needs a positive number");
             count = n;
         }
+        else if (rest[i].Equals("--timeout", StringComparison.OrdinalIgnoreCase))
+        {
+            if (i + 1 >= rest.Length || !int.TryParse(rest[++i], out var t) || t < 0) return Fail("--timeout needs a number of seconds (0 = no limit)");
+            timeout = t;
+        }
+        else if (rest[i].Equals("--until", StringComparison.OrdinalIgnoreCase))
+        {
+            if (i + 1 >= rest.Length || (until = rest[++i].ToLowerInvariant()) is not ("free" or "listening")) return Fail("--until needs 'free' or 'listening'");
+        }
         else if (!rest[i].StartsWith("--")) pos.Add(rest[i]);
     }
     var proto = flags.Contains("--udp") ? PortProtocol.Udp : PortProtocol.Tcp;
 
-    var known = new HashSet<string> { "--udp", "--json", "--md", "--count", "--allow-dynamic", "--all" };
+    var known = new HashSet<string> { "--udp", "--json", "--md", "--count", "--allow-dynamic", "--all", "--tree", "--yes", "--timeout", "--until" };
     var unknown = flags.FirstOrDefault(f => !known.Contains(f));
     if (unknown is not null) return Fail($"unknown option {unknown}");
 
@@ -96,6 +118,64 @@ try
             else foreach (var r in rows)
                 Console.WriteLine(r.Pid is null ? $"{r.Port} {r.Status}" : $"{r.Port} {r.Status} {r.Process}/{r.Pid}");
             return rows.Any(r => r.Status is "occupied" or "excluded") ? Blocked : Ok;
+        }
+        case "kill":
+        {
+            if (pos.Count != 1 || !TryPort(pos[0], out var port)) return Fail("kill needs a port (1-65535)");
+            var d = await sp.GetRequiredService<IPortDiagnosticEngine>().DiagnoseAsync(port, proto, cts.Token);
+            if (d.Verdict == PortVerdict.Free) { Console.WriteLine($"Nothing holds {proto.ToString().ToUpperInvariant()} port {port}."); return Ok; }
+            var id = flags.Contains("--tree") ? "KILL_PROCESS_TREE" : "KILL_PROCESS";
+            var targets = d.Remediations.Where(r => r.Id == id).ToList();
+            if (d.Verdict != PortVerdict.OccupiedByProcess || targets.Count == 0)
+            {
+                Console.WriteLine($"Port {port} is {d.Verdict}; no killable process holds it (killing cannot fix http.sys, portproxy, reservations or exclusions).");
+                Console.WriteLine($"Run 'fopid-cli check {port}' for details.");
+                return Blocked;
+            }
+            var yes = flags.Contains("--yes");
+            if (!yes && Console.IsInputRedirected) return Fail("kill needs confirmation; pass --yes when input is redirected");
+            int failed = 0, declined = 0;
+            foreach (var o in targets)
+            {
+                var name = System.Text.RegularExpressions.Regex.Match(o.Argument ?? "", @"\((.*)\)$").Groups[1].Value;
+                if (ProtectedProcesses.IsWarned(name)) Console.WriteLine($"warning: {name} is an important system or shell process; ending it may destabilize Windows.");
+                if (!yes)
+                {
+                    Console.Write($"End {o.Argument}? [y/N] ");
+                    if (Console.ReadLine()?.Trim().ToLowerInvariant() is not ("y" or "yes")) { declined++; continue; }
+                }
+                var r = await sp.GetRequiredService<IRemediationExecutor>().ExecuteAsync(o, d, cts.Token);
+                Console.WriteLine(r.Message);
+                if (!r.Succeeded) failed++;
+            }
+            return failed > 0 ? Error : declined > 0 ? Blocked : Ok;
+        }
+        case "wait":
+        {
+            if (pos.Count != 1 || !TryPort(pos[0], out var port)) return Fail("wait needs a port (1-65535)");
+            var listening = until == "listening";
+            var table = sp.GetRequiredService<ISocketTableProvider>();
+            var probe = sp.GetRequiredService<ISocketProbe>();
+            bool Met()
+            {
+                var socks = table.GetAll().Where(s => s.Protocol == proto && s.LocalPort == port).ToList();
+                return listening ? socks.Any(s => proto == PortProtocol.Udp || s.State == TcpConnState.Listen)
+                    : socks.All(s => proto == PortProtocol.Tcp && s.State == TcpConnState.TimeWait) && probe.ProbeAll(port, proto).All(r => r.Succeeded); // TIME_WAIT rows do not hold the port (same rule as check)
+            }
+            var limit = timeout ?? 60;
+            var sw = Stopwatch.StartNew();
+            while (!Met())
+            {
+                if (limit > 0 && sw.Elapsed.TotalSeconds >= limit)
+                {
+                    Console.WriteLine($"Timed out after {limit}s: port {port} is still {(listening ? "not listening" : "in use")}.");
+                    return Blocked;
+                }
+                try { await Task.Delay(500, cts.Token); }
+                catch (OperationCanceledException) { Console.Error.WriteLine("cancelled"); return Error; }
+            }
+            Console.WriteLine($"Port {port} is {(listening ? "listening" : "free")}.");
+            return Ok;
         }
         default:
             return Fail($"unknown command '{args[0]}'");
