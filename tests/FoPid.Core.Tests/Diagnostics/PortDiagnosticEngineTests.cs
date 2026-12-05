@@ -120,6 +120,17 @@ public sealed class PortDiagnosticEngineTests
   }
 
   [Fact]
+  public async Task Diagnose_udp_ignores_url_acl_on_the_same_port()
+  {
+    var h = new DiagnosticTestHarness();
+    h.UrlAcls.Entries = [new UrlAclEntry($"http://+:{Port}/", Port, [])];
+
+    var result = await h.CreateEngine().DiagnoseAsync(Port, PortProtocol.Udp, CancellationToken.None);
+
+    Assert.Empty(result.MatchingUrlAcls);
+  }
+
+  [Fact]
   public async Task Diagnose_tcp_ignores_udp_exclusion_range()
   {
     var h = new DiagnosticTestHarness();

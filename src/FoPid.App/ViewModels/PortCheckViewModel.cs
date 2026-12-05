@@ -540,10 +540,7 @@ public partial class PortCheckViewModel : ObservableObject
             return;
 
         var options = BuildCards(Diagnosis.Remediations);
-        var primary = options
-            .Where(o => o.Id != "COPY_COMMANDS")
-            .OrderBy(o => o.Risk)
-            .FirstOrDefault(o => o.Risk is RemediationRisk.Low or RemediationRisk.Medium);
+        var primary = PickPrimary(options, Diagnosis.Verdict);
 
         foreach (var option in options)
         {
@@ -554,6 +551,15 @@ public partial class PortCheckViewModel : ObservableObject
                 option == primary));
         }
     }
+
+    // Deleting a URL ACL removes a permission and never frees a port, so it is never the recommended action.
+    public static RemediationOption? PickPrimary(IReadOnlyList<RemediationOption> options, PortVerdict verdict) =>
+        verdict == PortVerdict.Free
+            ? null
+            : options
+                .Where(o => o.Id is not ("COPY_COMMANDS" or "DELETE_URLACL"))
+                .OrderBy(o => o.Risk)
+                .FirstOrDefault(o => o.Risk is RemediationRisk.Low or RemediationRisk.Medium);
 
     public static bool IsSystemWide(string warningId) =>
         warningId is "TCP_DYNAMIC_RANGE_ABNORMAL" or "MANY_HYPERV_EXCLUSIONS";
