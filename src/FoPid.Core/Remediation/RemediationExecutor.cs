@@ -55,6 +55,7 @@ public sealed class RemediationExecutor : IRemediationExecutor
                 "DELETE_EXCLUSION" => await DeleteExclusionAsync(option, diagnosis, ct),
                 "RESERVE_PORT_PERSISTENT" => await RunEquivalentCommandsAsync(option, ct),
                 "FIX_DYNAMIC_PORT_RANGE" => await RunEquivalentCommandsAsync(option, ct),
+                "REMOVE_RESERVED_PORT" => await RunEquivalentCommandsAsync(option, ct),
                 "DELETE_URLACL" => await DeleteUrlAclAsync(option, ct),
                 "DELETE_PORTPROXY" => await DeletePortProxyAsync(option, ct),
                 "RELAUNCH_ELEVATED" => await RelaunchElevatedAsync(),
@@ -360,6 +361,16 @@ public sealed class RemediationExecutor : IRemediationExecutor
             return await _processRunner.RunAsync(
                 Path.Combine(Environment.SystemDirectory, "net.exe"),
                 command["net ".Length..],
+                CommandTimeout,
+                elevate: true,
+                ct);
+        }
+
+        if (command.StartsWith("reg ", StringComparison.OrdinalIgnoreCase))
+        {
+            return await _processRunner.RunAsync(
+                Path.Combine(Environment.SystemDirectory, "reg.exe"),
+                command["reg ".Length..],
                 CommandTimeout,
                 elevate: true,
                 ct);

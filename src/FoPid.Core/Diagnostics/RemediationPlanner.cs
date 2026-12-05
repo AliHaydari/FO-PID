@@ -25,9 +25,12 @@ public sealed class RemediationPlanner
                 break;
 
             case PortVerdict.BlockedByReservation:
-                break;
+                break; // needs the registry ranges, which the engine adds (CreateRemoveReservedPort)
 
             case PortVerdict.BlockedPrivileged:
+                if (!diagnosis.WasElevated)
+                    options.Add(CreateRelaunchElevated());
+                options.Add(CreateRestartWinnat());
                 break;
 
             case PortVerdict.Free:
@@ -150,7 +153,41 @@ public sealed class RemediationPlanner
             "Remediation.KillProcessTree.Confirm",
             [$"taskkill /PID {proc.ProcessId} /T"]);
 
-    private static RemediationOption CreateRestartWinnat() =>
+    public static RemediationOption CreateRemoveReservedPort(int port, IReadOnlyList<(int Start, int End)> ranges)
+    {
+        const string key = @"HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters";
+        var remaining = new List<string>();
+        foreach (var (start, end) in ranges)
+        {
+            if (port < start || port > end)
+                remaining.Add($"{start}-{end}");
+            else
+            {
+                if (start < port)
+                    remaining.Add($"{start}-{port - 1}");
+                if (port < end)
+                    remaining.Add($"{port + 1}-{end}");
+            }
+        }
+
+        // reg.exe separates REG_MULTI_SZ entries with the literal two characters \0.
+        var command = remaining.Count > 0
+            ? $"reg add \"{key}\" /v ReservedPorts /t REG_MULTI_SZ /d \"{string.Join(@"\0", remaining)}\" /f"
+            : $"reg delete \"{key}\" /v ReservedPorts /f";
+
+        return new(
+            "REMOVE_RESERVED_PORT",
+            "Remediation.RemoveReservedPort.Title",
+            "Remediation.RemoveReservedPort.Description",
+            port.ToString(),
+            RequiresElevation: true,
+            RequiresReboot: true,
+            Risk: RemediationRisk.Medium,
+            "Remediation.RemoveReservedPort.Confirm",
+            [command]);
+    }
+
+    public static RemediationOption CreateRestartWinnat() =>
         new(
             "RESTART_WINNAT",
             "Remediation.RestartWinnat.Title",
@@ -177,7 +214,7 @@ public sealed class RemediationPlanner
             "RESERVE_PORT_PERSISTENT",
             "Remediation.ReservePortPersistent.Title",
             "Remediation.ReservePortPersistent.Description",
-            $"port {port}",
+            port.ToString(),
             RequiresElevation: true,
             RequiresReboot: false,
             Risk: RemediationRisk.Medium,

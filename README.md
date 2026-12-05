@@ -99,9 +99,9 @@ Enter a port and protocol and FO-PID runs a full diagnosis (budget about 10 seco
 | Occupied by process | A real socket is bound; owner name and PID shown. |
 | Occupied by HTTP.SYS | Held by HTTP.SYS (PID 4); the real owner is in the evidence. |
 | Blocked by exclusion | Inside a Windows excluded port range; no process owns it. |
-| Blocked by reservation | Permanently reserved in the registry (`ReservedPorts`). |
+| Blocked by reservation | Permanently reserved in the registry (`ReservedPorts`); the fix removes only this port from the ranges. |
 | Occupied by portproxy | A `netsh` portproxy rule uses it. |
-| Blocked by the system | Access denied (`10013`) without a clearer cause. |
+| Blocked by the system | Access denied (`10013`) without a clearer cause; offers Restart WinNAT (and Restart as Administrator when not elevated). |
 | Could not determine | Not enough data; check the evidence. |
 
 **Owner hints.** Under the verdict: the **Docker container** (matched via `docker ps` when Docker is on PATH), the **WSL** distributions (when the owner is a WSL helper such as `wslrelay` or `vmmem`), or the **IIS application pool** (when HTTP.SYS holds the port and the request queue is named).
@@ -110,7 +110,7 @@ Enter a port and protocol and FO-PID runs a full diagnosis (budget about 10 seco
 
 **Remediation cards.** Each fix shows a description, a risk badge (Low / Medium / High), and **Requires admin** / **Requires reboot** badges, plus an **Apply** button that opens a confirmation dialog showing the command. The safest suggested fix carries a **Recommended** badge. Ending a process is not a card but an action in the process row (see Evidence sections). The cards:
 
-Stop service, Restart WinNAT, Delete exclusion range, Reserve port permanently, Restore default dynamic port range (reboot), Delete URL ACL, Delete portproxy rule, Restart as Administrator, Copy commands.
+Stop service, Restart WinNAT, Delete exclusion range, Reserve port permanently, Remove port from reserved ranges (reboot), Restore default dynamic port range (reboot), Delete URL ACL, Delete portproxy rule, Restart as Administrator, Copy commands.
 
 Critical system processes (PID 0/4, `lsass`, `csrss`, ...) can never be ended; sensitive ones (`svchost`, `explorer`, ...) get an extra warning and their End task / End process tree sit behind the **…** menu.
 
