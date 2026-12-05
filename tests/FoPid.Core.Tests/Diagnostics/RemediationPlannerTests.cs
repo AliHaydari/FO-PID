@@ -73,14 +73,45 @@ public sealed class RemediationPlannerTests
     Assert.DoesNotContain(options, o => o.Id == "KILL_PROCESS_TREE");
   }
 
+  [Fact]
+  public void Plan_udp_exclusion_reserves_the_port_for_udp()
+  {
+    var exclusion = new ExcludedPortRange(PortProtocol.Udp, false, 8283, 8283, false);
+    var diagnosis = MakeDiagnosis(
+      PortVerdict.BlockedByExclusion,
+      exclusions: [exclusion],
+      protocol: PortProtocol.Udp);
+
+    var reserve = _planner.Plan(diagnosis).Single(o => o.Id == "RESERVE_PORT_PERSISTENT");
+
+    Assert.Equal(
+      ["net stop winnat",
+       "netsh int ipv4 add excludedportrange protocol=udp startport=8283 numberofports=1 store=persistent",
+       "net start winnat"],
+      reserve.EquivalentCommands);
+  }
+
+  [Fact]
+  public void Plan_ipv6_exclusion_reserves_the_port_for_ipv6()
+  {
+    var exclusion = new ExcludedPortRange(PortProtocol.Tcp, true, 8283, 8283, false);
+    var diagnosis = MakeDiagnosis(PortVerdict.BlockedByExclusion, exclusions: [exclusion]);
+
+    var reserve = _planner.Plan(diagnosis).Single(o => o.Id == "RESERVE_PORT_PERSISTENT");
+
+    Assert.Contains(reserve.EquivalentCommands, c => c.StartsWith("netsh int ipv6 add excludedportrange protocol=tcp", StringComparison.Ordinal));
+    Assert.DoesNotContain(reserve.EquivalentCommands, c => c.StartsWith("netsh int ipv4", StringComparison.Ordinal));
+  }
+
   private static PortDiagnosis MakeDiagnosis(
     PortVerdict verdict,
     int port = 8283,
     IReadOnlyList<ProcessInfo>? processes = null,
-    IReadOnlyList<ExcludedPortRange>? exclusions = null) =>
+    IReadOnlyList<ExcludedPortRange>? exclusions = null,
+    PortProtocol protocol = PortProtocol.Tcp) =>
     new(
       port,
-      PortProtocol.Tcp,
+      protocol,
       verdict,
       DateTimeOffset.UtcNow,
       TimeSpan.Zero,

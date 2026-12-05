@@ -107,7 +107,11 @@ public sealed class RemediationPlanner
             }
         }
 
-        options.Add(CreateReservePortPersistent(diagnosis.Port));
+        var families = diagnosis.MatchingExclusions.Select(e => e.IsIPv6).Distinct().ToList();
+        options.Add(CreateReservePortPersistent(
+            diagnosis.Port,
+            diagnosis.Protocol,
+            families.Count > 0 ? families : [false]));
     }
 
     private static RemediationOption CreateStopService(ServiceInfo svc) =>
@@ -158,8 +162,18 @@ public sealed class RemediationPlanner
             "Remediation.RestartWinnat.Confirm",
             ["net stop winnat", "net start winnat"]);
 
-    private static RemediationOption CreateReservePortPersistent(int port) =>
-        new(
+    public static RemediationOption CreateReservePortPersistent(
+        int port,
+        PortProtocol protocol,
+        IEnumerable<bool> ipv6Families)
+    {
+        var proto = protocol == PortProtocol.Tcp ? "tcp" : "udp";
+        var commands = new List<string> { "net stop winnat" };
+        commands.AddRange(ipv6Families.Select(v6 =>
+            $"netsh int {(v6 ? "ipv6" : "ipv4")} add excludedportrange protocol={proto} startport={port} numberofports=1 store=persistent"));
+        commands.Add("net start winnat");
+
+        return new(
             "RESERVE_PORT_PERSISTENT",
             "Remediation.ReservePortPersistent.Title",
             "Remediation.ReservePortPersistent.Description",
@@ -168,11 +182,8 @@ public sealed class RemediationPlanner
             RequiresReboot: false,
             Risk: RemediationRisk.Medium,
             "Remediation.ReservePortPersistent.Confirm",
-            [
-                "net stop winnat",
-                $"netsh int ipv4 add excludedportrange protocol=tcp startport={port} numberofports=1 store=persistent",
-                "net start winnat"
-            ]);
+            commands);
+    }
 
     private static RemediationOption CreateDeleteUrlAcl(UrlAclEntry entry) =>
         new(

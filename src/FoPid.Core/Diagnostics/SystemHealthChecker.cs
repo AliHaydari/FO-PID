@@ -56,20 +56,7 @@ public sealed class SystemHealthChecker
                 "Warning.PortInsideDynamicRange.Title",
                 "Warning.PortInsideDynamicRange.Detail",
                 diagnosis.Port.ToString(),
-                new RemediationOption(
-                    "RESERVE_PORT_PERSISTENT",
-                    "Remediation.ReservePortPersistent.Title",
-                    "Remediation.ReservePortPersistent.Description",
-                    $"port {diagnosis.Port}",
-                    RequiresElevation: true,
-                    RequiresReboot: false,
-                    Risk: RemediationRisk.Medium,
-                    "Remediation.ReservePortPersistent.Confirm",
-                    [
-                        "net stop winnat",
-                        $"netsh int ipv4 add excludedportrange protocol=tcp startport={diagnosis.Port} numberofports=1 store=persistent",
-                        "net start winnat"
-                    ])));
+                RemediationPlanner.CreateReservePortPersistent(diagnosis.Port, PortProtocol.Tcp, [false])));
         }
 
         if (diagnosis is not null && !isElevated && HasAccessDeniedDatum(diagnosis))
