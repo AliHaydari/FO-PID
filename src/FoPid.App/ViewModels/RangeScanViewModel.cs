@@ -166,8 +166,23 @@ public partial class RangeScanViewModel : ObservableObject
     private void RefreshVisible()
     {
         Results.Clear();
-        foreach (var item in _all.Where(r => !ShowOnlyProblems || r.Status != RangeScanStatus.Free))
-            Results.Add(item);
+        // Display only: a run of adjacent excluded ports becomes one range tile; counts stay per port.
+        var visible = _all.Where(r => !ShowOnlyProblems || r.Status != RangeScanStatus.Free).ToList();
+        for (var i = 0; i < visible.Count; i++)
+        {
+            var item = visible[i];
+            var j = i;
+            if (item.Status == RangeScanStatus.Excluded)
+                while (j + 1 < visible.Count && visible[j + 1].Status == RangeScanStatus.Excluded && visible[j + 1].Port == visible[j].Port + 1)
+                    j++;
+            if (j > i)
+            {
+                Results.Add(CreateRangeResult(item.Port, visible[j].Port));
+                i = j;
+            }
+            else
+                Results.Add(item);
+        }
 
         ShowEmptyState = HasResults && Results.Count == 0;
     }
@@ -325,6 +340,13 @@ public partial class RangeScanViewModel : ObservableObject
         if (occupied.Contains(port))
             return RangeScanStatus.Occupied;
         return RangeScanStatus.Free;
+    }
+
+    private RangeScanResultViewModel CreateRangeResult(int start, int end)
+    {
+        var text = _localizer.Format("RangeScan.Status.ExcludedRange", end - start + 1);
+        return new RangeScanResultViewModel(start, RangeScanStatus.Excluded, text,
+            _localizer.Format("RangeScan.RangeTileName", $"{start}–{end}", text), end);
     }
 
     private RangeScanResultViewModel CreateResult(int port, RangeScanStatus status)

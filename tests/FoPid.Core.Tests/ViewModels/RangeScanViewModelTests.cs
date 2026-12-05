@@ -37,6 +37,55 @@ public sealed class RangeScanViewModelTests
         Assert.Equal(summary, vm.SummaryText);
     }
 
+    private static async Task<RangeScanViewModel> ScanAsync(int from, int to, int exFrom, int exTo, bool onlyProblems, params int[] occupiedPorts)
+    {
+        var vm = new RangeScanViewModel(
+            new FakeSocketTableProvider
+            {
+                Sockets = [.. occupiedPorts.Select(p => new SocketOwner(PortProtocol.Tcp, "0.0.0.0", p, null, 0, TcpConnState.Listen, 100, false))],
+            },
+            new FakeExcludedPortRangeProvider { Ranges = [new ExcludedPortRange(PortProtocol.Tcp, false, exFrom, exTo, false)] },
+            new FakeSocketProbe(), null!, new Localizer(new InMemorySettingsStore()))
+        {
+            FromPort = from,
+            ToPort = to,
+            ShowOnlyProblems = onlyProblems,
+        };
+        await vm.ScanCommand.ExecuteAsync(null);
+        return vm;
+    }
+
+    [Fact]
+    public async Task Excluded_run_is_one_range_tile_while_counts_stay_per_port()
+    {
+        var vm = await ScanAsync(8080, 8095, 8081, 8090, onlyProblems: true, 8093);
+
+        Assert.Collection(vm.Results,
+            r => { Assert.Equal("8081–8090", r.PortLabel); Assert.Equal(8081, r.Port); Assert.True(r.IsRange); Assert.Equal("Excluded · 10 ports", r.StatusText); },
+            r => { Assert.Equal("8093", r.PortLabel); Assert.True(r.IsOccupied); });
+        Assert.Equal("5 not listed · 1 in use · 10 excluded", vm.SummaryText);
+    }
+
+    [Fact]
+    public async Task Free_tiles_stay_individual_around_the_range_when_problems_are_not_filtered()
+    {
+        var vm = await ScanAsync(8080, 8095, 8081, 8090, onlyProblems: false, 8093);
+
+        Assert.Equal(7, vm.Results.Count);
+        Assert.Equal(["8080", "8081–8090", "8091", "8092", "8093", "8094", "8095"], vm.Results.Select(r => r.PortLabel));
+    }
+
+    [Fact]
+    public async Task Single_excluded_port_stays_a_normal_tile()
+    {
+        var vm = await ScanAsync(8080, 8085, 8082, 8082, onlyProblems: true);
+
+        var tile = Assert.Single(vm.Results);
+        Assert.False(tile.IsRange);
+        Assert.Equal("8082", tile.PortLabel);
+        Assert.Equal("Excluded", tile.StatusText);
+    }
+
     private sealed class PendingExclusions : IExcludedPortRangeProvider
     {
         public TaskCompletionSource<IReadOnlyList<ExcludedPortRange>> Result { get; } =

@@ -139,7 +139,7 @@ A live, virtualized table of every TCP/UDP socket: search by port, process or PI
 
 ![Range Scan](docs/screenshots/range-scan.png)
 
-Scans a From-To range for **In use** and **Excluded** ports and shows colored tiles plus a summary. The default is fast (socket table plus exclusion ranges) and reports the rest as **Not listed** (only seen as absent from the socket table); **Deep probe (bind test)** binds every port momentarily, confirms **Free** and is capped at 2000 ports. **Show only problems** (on by default) hides the Free / Not listed tiles. Click a tile to open that port in Port Check; `Esc` cancels. Use it to find a free port block or spot exclusion blocks.
+Scans a From-To range for **In use** and **Excluded** ports and shows colored tiles plus a summary. The default is fast (socket table plus exclusion ranges) and reports the rest as **Not listed** (only seen as absent from the socket table); **Deep probe (bind test)** binds every port momentarily, confirms **Free** and is capped at 2000 ports. **Show only problems** (on by default) hides the Free / Not listed tiles. Click a tile to open that port in Port Check (a run of adjacent excluded ports becomes one range tile, which opens the first port of the range); `Esc` cancels. Use it to find a free port block or spot exclusion blocks.
 
 ### Settings
 

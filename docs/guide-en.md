@@ -252,7 +252,7 @@ Use **All Ports** for "what is listening right now?", then open the suspicious r
 | **Deep probe (bind test)** | Off (default): socket table plus exclusion ranges, fast. On: binds each port momentarily, slower but more accurate. The range is capped at 2000 ports while on, and a warning says so. |
 | **Show only problems** | On by default: hides **Free** tiles so only In use and Excluded ports remain. Turn it off to see every port. If nothing is left you see *No problems found in this range.* |
 
-A progress bar shows the scan; the summary reads **N not listed · N in use · N excluded** (**N free** with Deep probe). Each port is a colored tile; **click a tile** to open Port Check for that port.
+A progress bar shows the scan; the summary reads **N not listed · N in use · N excluded** (**N free** with Deep probe). Each port is a colored tile; **click a tile** to open Port Check for that port. A run of adjacent excluded ports is shown as one range tile (for example `50000–50059`, *Excluded · 60 ports*); the counts still count every port, and clicking it opens the first port of the range.
 
 | Status | Meaning |
 |--------|---------|
