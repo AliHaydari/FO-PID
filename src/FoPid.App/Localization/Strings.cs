@@ -156,6 +156,9 @@ public static class Strings
         ["Remediation.RemoveReservedPort.Title"] = "Remove port from reserved ranges",
         ["Remediation.RemoveReservedPort.Description"] = "Remove only this port from the reserved port ranges in the registry. Other reserved ports are kept. A reboot is required.",
         ["Remediation.RemoveReservedPort.Confirm"] = "Remove this port from the reserved ranges?",
+        ["Remediation.AddFirewallRule.Title"] = "Allow inbound connections in the firewall",
+        ["Remediation.AddFirewallRule.Description"] = "Add a Windows Firewall rule that allows inbound connections to this port. This makes the port reachable from other devices; it does not free it.",
+        ["Remediation.AddFirewallRule.Confirm"] = "Add a firewall rule for this port?",
         ["Remediation.DeleteUrlAcl.Title"] = "Delete URL ACL",
         ["Remediation.DeleteUrlAcl.Description"] = "Remove an HTTP.SYS URL reservation.",
         ["Remediation.DeleteUrlAcl.Confirm"] = "Delete this URL ACL?",
@@ -182,6 +185,8 @@ public static class Strings
         ["Warning.NotElevated.Detail"] = "Some checks and fixes require elevation. Restart as Administrator for full access.",
         ["Warning.FirewallInboundBlocked.Title"] = "Firewall may block inbound connections",
         ["Warning.FirewallInboundBlocked.Detail"] = "Windows Firewall has no allow rule for port {0}, so inbound connections from other machines may be blocked.",
+        ["Warning.LoopbackOnly.Title"] = "Listening on localhost only",
+        ["Warning.LoopbackOnly.Detail"] = "Port {0} is bound to a loopback address, so only this computer can connect. Other devices, WSL2 and containers on another network cannot reach it. To allow remote access, the app must listen on 0.0.0.0 or a network address.",
 
         // Settings
         ["Settings.Title"] = "Settings",
@@ -462,6 +467,9 @@ public static class Strings
         ["Remediation.RemoveReservedPort.Title"] = "حذف پورت از بازه‌های رزروشده",
         ["Remediation.RemoveReservedPort.Description"] = "فقط همین پورت را از بازه‌های پورت رزروشده در رجیستری حذف کنید. سایر پورت‌های رزروشده دست‌نخورده می‌مانند. راه‌اندازی مجدد لازم است.",
         ["Remediation.RemoveReservedPort.Confirm"] = "این پورت از بازه‌های رزروشده حذف شود؟",
+        ["Remediation.AddFirewallRule.Title"] = "اجازه اتصالات ورودی در فایروال",
+        ["Remediation.AddFirewallRule.Description"] = "یک قانون فایروال ویندوز اضافه کنید که اتصالات ورودی به این پورت را مجاز می‌کند. این کار پورت را از سایر دستگاه‌ها در دسترس می‌کند، اما آن را آزاد نمی‌کند.",
+        ["Remediation.AddFirewallRule.Confirm"] = "برای این پورت قانون فایروال اضافه شود؟",
         ["Remediation.DeleteUrlAcl.Title"] = "حذف URL ACL",
         ["Remediation.DeleteUrlAcl.Description"] = "یک رزرو URL در HTTP.SYS را حذف کنید.",
         ["Remediation.DeleteUrlAcl.Confirm"] = "این URL ACL حذف شود؟",
@@ -488,6 +496,8 @@ public static class Strings
         ["Warning.NotElevated.Detail"] = "برخی بررسی‌ها و اصلاحات به ارتقا نیاز دارند. برای دسترسی کامل با دسترسی مدیر مجدداً راه‌اندازی کنید.",
         ["Warning.FirewallInboundBlocked.Title"] = "فایروال ممکن است اتصالات ورودی را مسدود کند",
         ["Warning.FirewallInboundBlocked.Detail"] = "برای پورت {0} در فایروال ویندوز قانون مجاز وجود ندارد؛ ممکن است اتصالات ورودی از سایر دستگاه‌ها مسدود شود.",
+        ["Warning.LoopbackOnly.Title"] = "فقط روی localhost گوش می‌دهد",
+        ["Warning.LoopbackOnly.Detail"] = "پورت {0} به آدرس loopback متصل است و فقط همین کامپیوتر می‌تواند به آن وصل شود. سایر دستگاه‌ها، WSL2 و کانتینرهای روی شبکه‌ای دیگر به آن دسترسی ندارند. برای دسترسی از راه دور، برنامه باید روی 0.0.0.0 یا یک آدرس شبکه گوش دهد.",
 
         // Settings
         ["Settings.Title"] = "تنظیمات",

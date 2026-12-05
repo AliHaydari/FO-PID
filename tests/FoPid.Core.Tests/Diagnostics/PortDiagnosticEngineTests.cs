@@ -368,6 +368,58 @@ public sealed class PortDiagnosticEngineTests
     Assert.Equal(expected, result.Remediations.Select(r => r.Id));
   }
 
+  [Theory]
+  [InlineData("127.0.0.1")]
+  [InlineData("::1")]
+  public async Task Diagnose_loopback_only_listener_warns_without_firewall_warning_or_rule(string address)
+  {
+    var h = new DiagnosticTestHarness();
+    h.SocketTable.Sockets = [
+      new SocketOwner(PortProtocol.Tcp, address, Port, null, 0, TcpConnState.Listen, 12345, address.Contains(':'))
+    ];
+    h.ProcessInspector.Processes[12345] = MakeProcess(12345, "dotnet");
+    h.Firewall.Info = new(FirewallStatus.NoRuleDefaultBlock, "Public", true, [], null);
+
+    var result = await h.CreateEngine().DiagnoseAsync(Port, PortProtocol.Tcp, CancellationToken.None);
+
+    var warning = Assert.Single(result.Warnings, w => w.Id == "LOOPBACK_ONLY");
+    Assert.Equal(Port.ToString(), warning.DetailArgument);
+    Assert.DoesNotContain(result.Warnings, w => w.Id == "FIREWALL_INBOUND_BLOCKED");
+    Assert.DoesNotContain(result.Remediations, r => r.Id == "ADD_FIREWALL_RULE");
+  }
+
+  [Fact]
+  public async Task Diagnose_listener_on_any_address_is_not_loopback_only_and_offers_firewall_rule()
+  {
+    var h = new DiagnosticTestHarness();
+    h.SocketTable.Sockets = [
+      new SocketOwner(PortProtocol.Tcp, "127.0.0.1", Port, null, 0, TcpConnState.Listen, 12345, false),
+      new SocketOwner(PortProtocol.Tcp, "0.0.0.0", Port, null, 0, TcpConnState.Listen, 12345, false)
+    ];
+    h.ProcessInspector.Processes[12345] = MakeProcess(12345, "dotnet");
+    h.Firewall.Info = new(FirewallStatus.NoRuleDefaultBlock, "Public", true, [], null);
+
+    var result = await h.CreateEngine().DiagnoseAsync(Port, PortProtocol.Tcp, CancellationToken.None);
+
+    Assert.DoesNotContain(result.Warnings, w => w.Id == "LOOPBACK_ONLY");
+    Assert.Contains(result.Warnings, w => w.Id == "FIREWALL_INBOUND_BLOCKED");
+    Assert.Contains(result.Remediations, r => r.Id == "ADD_FIREWALL_RULE");
+  }
+
+  [Fact]
+  public async Task Diagnose_udp_loopback_rows_count_as_listeners_for_loopback_only()
+  {
+    var h = new DiagnosticTestHarness();
+    h.SocketTable.Sockets = [
+      new SocketOwner(PortProtocol.Udp, "127.0.0.1", Port, null, 0, TcpConnState.Listen, 12345, false)
+    ];
+    h.ProcessInspector.Processes[12345] = MakeProcess(12345, "dotnet");
+
+    var result = await h.CreateEngine().DiagnoseAsync(Port, PortProtocol.Udp, CancellationToken.None);
+
+    Assert.Contains(result.Warnings, w => w.Id == "LOOPBACK_ONLY");
+  }
+
   private static ProcessInfo MakeProcess(int pid, string name) =>
     new(pid, name, null, null, null, null, null, null, null, null, false, null, false, null, []);
 }

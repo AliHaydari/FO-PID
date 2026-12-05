@@ -172,6 +172,7 @@ Below the verdict, each available fix is a card with a description, badges and a
 | **Restore default dynamic port range** | Abnormal TCP dynamic range | Resets to 49152–65535. **Reboot required.** |
 | **Delete URL ACL** | A URL reservation matches | Removes the reservation. |
 | **Delete portproxy rule** | A portproxy rule matches | Removes the forwarding rule. |
+| **Allow inbound connections in the firewall** | A process listens on the port and Windows Firewall has no allow rule (default block) | Adds an inbound allow rule (`netsh advfirewall firewall add rule ...`). Makes the port reachable; it does not free it, so it is never marked **Recommended**. Not offered for loopback-only listeners or when a block rule exists. |
 | **Restart as Administrator** | Not elevated and admin is needed | Relaunches FO-PID elevated. |
 | **Copy commands** | Any remediation | Copies the equivalent `netsh` / `net` commands for manual execution. |
 
@@ -188,6 +189,7 @@ Dismissible warning bars appear above the evidence:
 | **Many Hyper-V exclusions** | Many automatic exclusions. Restarting WinNAT may help. |
 | **Port inside dynamic range** | The port is in the ephemeral range and may clash with outbound connections. |
 | **Not running as Administrator** | Some checks and fixes need elevation. |
+| **Listening on localhost only** | Every listener on the port is bound to a loopback address (`127.0.0.1` / `::1`), so only this computer can connect. Other devices, WSL2 and containers on another network cannot. The app must bind to `0.0.0.0` or a network address; the firewall is not the cause, so no firewall warning is shown. |
 | **Firewall may block inbound connections** | Shown when the port is free or in use by a process but Windows Firewall has no allow rule (or a block rule) for it. |
 
 Warnings with a fix include an action button (for example **Restart WinNAT**). **Abnormal TCP dynamic port range** and **Many Hyper-V exclusions** describe the whole computer, not the checked port, so they are grouped in a collapsed **System status** section above **Diagnostic details**.

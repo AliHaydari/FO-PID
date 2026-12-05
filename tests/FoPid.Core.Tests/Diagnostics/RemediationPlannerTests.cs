@@ -152,13 +152,58 @@ public sealed class RemediationPlannerTests
     Assert.Equal("RESTART_WINNAT", Assert.Single(options).Id);
   }
 
+  [Theory]
+  [InlineData(PortProtocol.Tcp, "TCP")]
+  [InlineData(PortProtocol.Udp, "UDP")]
+  public void Plan_adds_firewall_rule_when_no_rule_and_default_block(PortProtocol protocol, string proto)
+  {
+    var diagnosis = MakeDiagnosis(
+      PortVerdict.OccupiedByProcess, protocol: protocol, port: 8080,
+      sockets: [Listener("0.0.0.0", protocol)],
+      firewall: FirewallStatus.NoRuleDefaultBlock);
+
+    var rule = _planner.Plan(diagnosis).Single(o => o.Id == "ADD_FIREWALL_RULE");
+
+    Assert.Equal(
+      $"netsh advfirewall firewall add rule name=\"FO-PID {proto} 8080\" dir=in action=allow protocol={proto} localport=8080",
+      Assert.Single(rule.EquivalentCommands));
+    Assert.True(rule.RequiresElevation);
+    Assert.Equal(RemediationRisk.Medium, rule.Risk);
+  }
+
+  [Theory]
+  [InlineData(FirewallStatus.Blocked)]
+  [InlineData(FirewallStatus.Allowed)]
+  [InlineData(FirewallStatus.Unknown)]
+  public void Plan_does_not_add_firewall_rule_for_other_firewall_states(FirewallStatus status)
+  {
+    var diagnosis = MakeDiagnosis(
+      PortVerdict.OccupiedByProcess, sockets: [Listener("0.0.0.0")], firewall: status);
+
+    Assert.DoesNotContain(_planner.Plan(diagnosis), o => o.Id == "ADD_FIREWALL_RULE");
+  }
+
+  [Fact]
+  public void Plan_does_not_add_firewall_rule_for_loopback_only_listener()
+  {
+    var diagnosis = MakeDiagnosis(
+      PortVerdict.OccupiedByProcess, sockets: [Listener("127.0.0.1")], firewall: FirewallStatus.NoRuleDefaultBlock);
+
+    Assert.DoesNotContain(_planner.Plan(diagnosis), o => o.Id == "ADD_FIREWALL_RULE");
+  }
+
+  private static SocketOwner Listener(string address, PortProtocol protocol = PortProtocol.Tcp) =>
+    new(protocol, address, 8080, null, 0, TcpConnState.Listen, 1, address.Contains(':'));
+
   private static PortDiagnosis MakeDiagnosis(
     PortVerdict verdict,
     int port = 8283,
     IReadOnlyList<ProcessInfo>? processes = null,
     IReadOnlyList<ExcludedPortRange>? exclusions = null,
     PortProtocol protocol = PortProtocol.Tcp,
-    bool wasElevated = true) =>
+    bool wasElevated = true,
+    IReadOnlyList<SocketOwner>? sockets = null,
+    FirewallStatus? firewall = null) =>
     new(
       port,
       protocol,
@@ -167,7 +212,7 @@ public sealed class RemediationPlannerTests
       TimeSpan.Zero,
       wasElevated,
       [],
-      [],
+      sockets ?? [],
       processes ?? [],
       [],
       exclusions ?? [],
@@ -178,5 +223,8 @@ public sealed class RemediationPlannerTests
       false,
       [],
       [],
-      []);
+      [])
+    {
+      Firewall = firewall is { } status ? new FirewallInfo(status, "Public", true, [], null) : null
+    };
 }

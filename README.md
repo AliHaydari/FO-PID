@@ -110,11 +110,11 @@ Enter a port and protocol and FO-PID runs a full diagnosis (budget about 10 seco
 
 **Remediation cards.** Each fix shows a description, a risk badge (Low / Medium / High), and **Requires admin** / **Requires reboot** badges, plus an **Apply** button that opens a confirmation dialog showing the command. The safest suggested fix carries a **Recommended** badge. Ending a process is not a card but an action in the process row (see Evidence sections). The cards:
 
-Stop service, Restart WinNAT, Delete exclusion range, Reserve port permanently, Remove port from reserved ranges (reboot), Restore default dynamic port range (reboot), Delete URL ACL, Delete portproxy rule, Restart as Administrator, Copy commands.
+Stop service, Restart WinNAT, Delete exclusion range, Reserve port permanently, Remove port from reserved ranges (reboot), Restore default dynamic port range (reboot), Delete URL ACL, Delete portproxy rule, Allow inbound connections in the firewall, Restart as Administrator, Copy commands.
 
 Critical system processes (PID 0/4, `lsass`, `csrss`, ...) can never be ended; sensitive ones (`svchost`, `explorer`, ...) get an extra warning and their End task / End process tree sit behind the **…** menu.
 
-**Health warnings.** TIME_WAIT, port inside the dynamic range, not running as Administrator, and *Firewall may block inbound connections*; some carry a one-click fix. Warnings about the whole computer (abnormal TCP dynamic range, many Hyper-V exclusions) are grouped under a collapsed **System status** section.
+**Health warnings.** TIME_WAIT, port inside the dynamic range, not running as Administrator, *Listening on localhost only* (only this computer can connect; other devices, WSL2 and containers cannot), and *Firewall may block inbound connections*; some carry a one-click fix. Warnings about the whole computer (abnormal TCP dynamic range, many Hyper-V exclusions) are grouped under a collapsed **System status** section.
 
 **Evidence sections.** Processes holding the port (with End task, End process tree, Open file location, Copy PID, Copy command line), Socket bindings, Bind probe results (`10048` in use / `10013` denied), matching Exclusion ranges (Administered yes/no), HTTP.SYS registrations, URL ACLs / portproxy / registry reservations, **Firewall** (status, active profiles, matching rules) and Diagnostic details.
 
