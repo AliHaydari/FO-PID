@@ -59,6 +59,39 @@ public sealed class PortDiagnosticEngineTests
   }
 
   [Fact]
+  public async Task Diagnose_offers_kill_only_for_the_listener_not_for_a_client_on_the_same_local_port()
+  {
+    var h = new DiagnosticTestHarness();
+    h.SocketTable.Sockets = [
+      new SocketOwner(PortProtocol.Tcp, "0.0.0.0", Port, null, 0, TcpConnState.Listen, 111, false),
+      new SocketOwner(PortProtocol.Tcp, "::1", Port, "::1", 443, TcpConnState.Established, 222, true)
+    ];
+    h.ProcessInspector.Processes[111] = MakeProcess(111, "server");
+    h.ProcessInspector.Processes[222] = MakeProcess(222, "browser");
+
+    var result = await h.CreateEngine().DiagnoseAsync(Port, PortProtocol.Tcp, CancellationToken.None);
+
+    Assert.Equal(2, result.Processes.Count);
+    var kills = result.Remediations.Where(r => r.Id is "KILL_PROCESS" or "KILL_PROCESS_TREE").ToList();
+    Assert.All(kills, k => Assert.Contains("PID 111", k.Argument));
+    Assert.Equal(2, kills.Count);
+  }
+
+  [Fact]
+  public async Task Diagnose_udp_rows_still_count_as_kill_targets()
+  {
+    var h = new DiagnosticTestHarness();
+    h.SocketTable.Sockets = [
+      new SocketOwner(PortProtocol.Udp, "0.0.0.0", Port, null, 0, TcpConnState.Listen, 333, false)
+    ];
+    h.ProcessInspector.Processes[333] = MakeProcess(333, "udpapp");
+
+    var result = await h.CreateEngine().DiagnoseAsync(Port, PortProtocol.Udp, CancellationToken.None);
+
+    Assert.Contains(result.Remediations, r => r.Id == "KILL_PROCESS" && r.Argument!.Contains("PID 333"));
+  }
+
+  [Fact]
   public async Task Diagnose_firewall_block_adds_warning_and_hints_are_exposed()
   {
     var h = new DiagnosticTestHarness();
