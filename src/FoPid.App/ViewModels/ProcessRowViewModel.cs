@@ -15,13 +15,16 @@ public sealed partial class ProcessRowViewModel : ObservableObject
     private readonly ILocalizer _localizer;
     private readonly Func<RemediationOption, Task> _executeRemediationAsync;
     private readonly Action? _onCopied;
+    private readonly bool _canKill; // false for rows that do not hold the port (e.g. an outbound client on the same local port)
 
     public ProcessRowViewModel(
         ProcessModel process,
         ILocalizer localizer,
         Func<RemediationOption, Task> executeRemediationAsync,
-        Action? onCopied = null)
+        Action? onCopied = null,
+        bool canKill = true)
     {
+        _canKill = canKill;
         Process = process;
         _localizer = localizer;
         _executeRemediationAsync = executeRemediationAsync;
@@ -56,12 +59,12 @@ public sealed partial class ProcessRowViewModel : ObservableObject
 
     public bool IsElevated => Process.IsElevated == true;
 
-    public bool CanEndTask => !Process.IsProtected;
+    public bool CanEndTask => _canKill && !Process.IsProtected;
 
     // Sensitive but killable processes (svchost, explorer) keep End task behind the "..." menu.
     public bool ShowKillInMenu => CanEndTask && ProtectedProcesses.IsWarned(Process.Name);
 
-    public bool ShowKillButtons => !ShowKillInMenu;
+    public bool ShowKillButtons => _canKill && !ShowKillInMenu;
 
     public bool HasServices => Process.Services.Count > 0;
 
@@ -123,7 +126,7 @@ public sealed partial class ProcessRowViewModel : ObservableObject
         _onCopied?.Invoke();
     }
 
-    private bool CanExecuteEndTask() => !Process.IsProtected;
+    private bool CanExecuteEndTask() => CanEndTask;
 
     private RemediationOption CreateKillOption(bool entireTree) =>
         entireTree

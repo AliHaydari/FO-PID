@@ -304,18 +304,17 @@ public sealed class PortDiagnosticEngine : IPortDiagnosticEngine
         IReadOnlyList<SocketOwner> all, int port, PortProtocol protocol) =>
         all.Where(s => s.LocalPort == port && s.Protocol == protocol).ToList();
 
-    private static bool HasListenOrUdp(IReadOnlyList<SocketOwner> rows, PortProtocol protocol)
-    {
-        if (protocol == PortProtocol.Udp)
-            return rows.Count > 0;
+    /// <summary>The listener rule: any UDP row, or a TCP row in the Listen state.</summary>
+    public static bool IsListener(SocketOwner row, PortProtocol protocol) =>
+        protocol == PortProtocol.Udp || row.State == TcpConnState.Listen;
 
-        return rows.Any(r => r.State == TcpConnState.Listen);
-    }
+    private static bool HasListenOrUdp(IReadOnlyList<SocketOwner> rows, PortProtocol protocol) =>
+        rows.Any(r => IsListener(r, protocol));
 
     /// <summary>True when the port has listeners and every one of them is bound to a loopback address.</summary>
     public static bool IsLoopbackOnly(IReadOnlyList<SocketOwner> rows, PortProtocol protocol)
     {
-        var listeners = rows.Where(r => protocol == PortProtocol.Udp || r.State == TcpConnState.Listen).ToList();
+        var listeners = rows.Where(r => IsListener(r, protocol)).ToList();
         return listeners.Count > 0
             && listeners.All(r => IPAddress.TryParse(r.LocalAddress, out var ip) && IPAddress.IsLoopback(ip));
     }

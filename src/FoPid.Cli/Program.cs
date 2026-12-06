@@ -135,15 +135,25 @@ try
             var yes = flags.Contains("--yes");
             if (!yes && Console.IsInputRedirected) return Fail("kill needs confirmation; pass --yes when input is redirected");
             int failed = 0, declined = 0;
+            var killTable = sp.GetRequiredService<ISocketTableProvider>();
+            var killInspector = sp.GetRequiredService<IProcessInspector>();
             foreach (var o in targets)
             {
-                var name = System.Text.RegularExpressions.Regex.Match(o.Argument ?? "", @"\((.*)\)$").Groups[1].Value;
+                var pidMatch = System.Text.RegularExpressions.Regex.Match(o.Argument ?? "", @"PID\s+(\d+)");
+                var pid = pidMatch.Success ? int.Parse(pidMatch.Groups[1].Value) : -1;
+                var proc = d.Processes.FirstOrDefault(p => p.ProcessId == pid);
+                var name = proc?.Name ?? "";
                 if (ProtectedProcesses.IsWarned(name)) Console.WriteLine($"warning: {name} is an important system or shell process; ending it may destabilize Windows.");
                 if (!yes)
                 {
                     Console.Write($"End {o.Argument}? [y/N] ");
                     if (Console.ReadLine()?.Trim().ToLowerInvariant() is not ("y" or "yes")) { declined++; continue; }
                 }
+                // Re-verify right before acting: the PID may have exited or been reused since the diagnosis.
+                var stillHolds = proc is not null
+                    && killTable.GetAll().Any(s => s.ProcessId == pid && s.LocalPort == port && s.Protocol == proto && PortDiagnosticEngine.IsListener(s, proto))
+                    && string.Equals(killInspector.Get(pid).Name, proc.Name, StringComparison.OrdinalIgnoreCase);
+                if (!stillHolds) { Console.WriteLine($"PID {pid} no longer holds port {port}; skipped."); declined++; continue; }
                 var r = await sp.GetRequiredService<IRemediationExecutor>().ExecuteAsync(o, d, cts.Token);
                 Console.WriteLine(r.Message);
                 if (!r.Succeeded) failed++;
@@ -159,7 +169,7 @@ try
             bool Met()
             {
                 var socks = table.GetAll().Where(s => s.Protocol == proto && s.LocalPort == port).ToList();
-                return listening ? socks.Any(s => proto == PortProtocol.Udp || s.State == TcpConnState.Listen)
+                return listening ? socks.Any(s => PortDiagnosticEngine.IsListener(s, proto))
                     : socks.All(s => proto == PortProtocol.Tcp && s.State == TcpConnState.TimeWait) && probe.ProbeAll(port, proto).All(r => r.Succeeded); // TIME_WAIT rows do not hold the port (same rule as check)
             }
             var limit = timeout ?? 60;

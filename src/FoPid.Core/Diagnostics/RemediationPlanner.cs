@@ -52,10 +52,18 @@ public sealed class RemediationPlanner
         return options;
     }
 
+    /// <summary>For a plain process owner only processes holding a listener are targets; clients sharing the port number are not.</summary>
+    public static bool IsKillTarget(PortDiagnosis diagnosis, int processId) =>
+        diagnosis.Verdict != PortVerdict.OccupiedByProcess
+        || diagnosis.SocketOwners.Any(r => r.ProcessId == processId && PortDiagnosticEngine.IsListener(r, diagnosis.Protocol));
+
     private static void AddProcessRemediations(List<RemediationOption> options, PortDiagnosis diagnosis)
     {
         foreach (var proc in diagnosis.Processes)
         {
+            if (!IsKillTarget(diagnosis, proc.ProcessId))
+                continue;
+
             var stoppable = proc.Services.Where(s => s.CanStop).ToList();
             foreach (var svc in stoppable)
                 options.Add(CreateStopService(svc));

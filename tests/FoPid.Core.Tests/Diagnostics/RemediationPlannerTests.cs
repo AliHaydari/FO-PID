@@ -18,7 +18,8 @@ public sealed class RemediationPlannerTests
 
     var diagnosis = MakeDiagnosis(
       PortVerdict.OccupiedByProcess,
-      processes: [proc]);
+      processes: [proc],
+      sockets: [Listener("0.0.0.0", pid: 1234)]);
 
     var options = _planner.Plan(diagnosis).ToList();
     var stopIndex = options.FindIndex(o => o.Id == "STOP_SERVICE");
@@ -192,8 +193,43 @@ public sealed class RemediationPlannerTests
     Assert.DoesNotContain(_planner.Plan(diagnosis), o => o.Id == "ADD_FIREWALL_RULE");
   }
 
-  private static SocketOwner Listener(string address, PortProtocol protocol = PortProtocol.Tcp) =>
-    new(protocol, address, 8080, null, 0, TcpConnState.Listen, 1, address.Contains(':'));
+  [Fact]
+  public void Plan_offers_kill_and_stop_service_only_for_pids_owning_a_listener()
+  {
+    var svc = new ServiceInfo("Client", "Client service", "Running", 20, true, "Auto");
+    var diagnosis = MakeDiagnosis(
+      PortVerdict.OccupiedByProcess,
+      processes: [Proc(10, "server"), Proc(20, "client", svc)],
+      sockets:
+      [
+        Listener("0.0.0.0", pid: 10),
+        new SocketOwner(PortProtocol.Tcp, "::1", 8080, "::1", 443, TcpConnState.Established, 20, true)
+      ]);
+
+    var options = _planner.Plan(diagnosis);
+
+    Assert.Equal(2, options.Count(o => o.Id is "KILL_PROCESS" or "KILL_PROCESS_TREE"));
+    Assert.All(options.Where(o => o.Id is "KILL_PROCESS" or "KILL_PROCESS_TREE"), o => Assert.Contains("PID 10", o.Argument));
+    Assert.DoesNotContain(options, o => o.Id == "STOP_SERVICE");
+  }
+
+  [Fact]
+  public void Plan_udp_rows_count_as_listeners_for_kill()
+  {
+    var diagnosis = MakeDiagnosis(
+      PortVerdict.OccupiedByProcess,
+      protocol: PortProtocol.Udp,
+      processes: [Proc(10, "udpapp")],
+      sockets: [Listener("0.0.0.0", PortProtocol.Udp, pid: 10)]);
+
+    Assert.Contains(_planner.Plan(diagnosis), o => o.Id == "KILL_PROCESS");
+  }
+
+  private static ProcessInfo Proc(int pid, string name, params ServiceInfo[] services) =>
+    new(pid, name, null, null, null, null, null, null, null, null, false, null, false, null, services);
+
+  private static SocketOwner Listener(string address, PortProtocol protocol = PortProtocol.Tcp, int pid = 1) =>
+    new(protocol, address, 8080, null, 0, TcpConnState.Listen, pid, address.Contains(':'));
 
   private static PortDiagnosis MakeDiagnosis(
     PortVerdict verdict,

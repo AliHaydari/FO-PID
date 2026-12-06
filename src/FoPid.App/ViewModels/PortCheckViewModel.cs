@@ -521,7 +521,8 @@ public partial class PortCheckViewModel : ObservableObject
                 proc,
                 _localizer,
                 ExecuteRemediationForProcessAsync,
-                ShowCopied));
+                ShowCopied,
+                canKill: RemediationPlanner.IsKillTarget(diagnosis, proc.ProcessId)));
         }
 
         HealthWarnings.Clear();
