@@ -114,7 +114,7 @@ Stop service, Restart WinNAT, Delete exclusion range, Reserve port permanently, 
 
 Critical system processes (PID 0/4, `lsass`, `csrss`, ...) can never be ended; sensitive ones (`svchost`, `explorer`, ...) get an extra warning and their End task / End process tree sit behind the **…** menu.
 
-**Health warnings.** TIME_WAIT, port inside the dynamic range, not running as Administrator, *Listening on localhost only* (only this computer can connect; other devices, WSL2 and containers cannot), and *Firewall may block inbound connections*; some carry a one-click fix. Warnings about the whole computer (abnormal TCP dynamic range, many Hyper-V exclusions) are grouped under a collapsed **System status** section.
+**Health warnings.** TIME_WAIT, port inside the dynamic range, not running as Administrator, *Listening on localhost only* (only this computer can connect; other devices, and containers or WSL2 in the default NAT networking mode, cannot; WSL2 mirrored mode can), and *Firewall may block inbound connections*; some carry a one-click fix. Warnings about the whole computer (abnormal TCP dynamic range, many Hyper-V exclusions) are grouped under a collapsed **System status** section.
 
 **Evidence sections.** Processes holding the port (with End task, End process tree, Open file location, Copy PID, Copy command line), Socket bindings, Bind probe results (`10048` in use / `10013` denied), matching Exclusion ranges (Administered yes/no), HTTP.SYS registrations, URL ACLs / portproxy / registry reservations, **Firewall** (status, active profiles, matching rules) and Diagnostic details.
 
