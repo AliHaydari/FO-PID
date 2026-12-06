@@ -14,9 +14,27 @@ public sealed class RemediationPlanner
         {
             case PortVerdict.OccupiedByProcess:
                 AddProcessRemediations(options, diagnosis);
-                if (diagnosis.Firewall?.Status == FirewallStatus.NoRuleDefaultBlock
-                    && !PortDiagnosticEngine.IsLoopbackOnly(diagnosis.SocketOwners, diagnosis.Protocol))
-                    options.Add(CreateAddFirewallRule(diagnosis.Port, diagnosis.Protocol));
+                if (diagnosis.Firewall?.Status == FirewallStatus.NoRuleDefaultBlock)
+                {
+                    var exposed = diagnosis.SocketOwners
+                        .Where(r => PortDiagnosticEngine.IsListener(r, diagnosis.Protocol)
+                            && !PortDiagnosticEngine.IsLoopbackBound(r))
+                        .ToList();
+                    if (exposed.Count > 0)
+                    {
+                        // Scope to the program only when every exposed listener is the same known executable.
+                        var paths = exposed
+                            .Select(r => diagnosis.Processes.FirstOrDefault(p => p.ProcessId == r.ProcessId)?.ExecutablePath)
+                            .Distinct(StringComparer.OrdinalIgnoreCase)
+                            .ToList();
+                        var program = paths is [{ Length: > 0 } only] ? only : null;
+                        var profiles = diagnosis.Firewall.ActiveProfiles
+                            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                            .Select(p => p.ToLowerInvariant());
+                        options.Add(CreateAddFirewallRule(
+                            diagnosis.Port, diagnosis.Protocol, program, string.Join(',', profiles)));
+                    }
+                }
                 break;
 
             case PortVerdict.OccupiedByHttpSys:
@@ -226,9 +244,12 @@ public sealed class RemediationPlanner
             [command]);
     }
 
-    public static RemediationOption CreateAddFirewallRule(int port, PortProtocol protocol)
+    public static RemediationOption CreateAddFirewallRule(
+        int port, PortProtocol protocol, string? program = null, string? profile = null)
     {
         var proto = protocol == PortProtocol.Tcp ? "TCP" : "UDP";
+        var scope = (string.IsNullOrEmpty(program) ? "" : $" program=\"{program}\"")
+            + (string.IsNullOrEmpty(profile) ? "" : $" profile={profile}");
         return new(
             "ADD_FIREWALL_RULE",
             "Remediation.AddFirewallRule.Title",
@@ -238,7 +259,7 @@ public sealed class RemediationPlanner
             RequiresReboot: false,
             Risk: RemediationRisk.Medium,
             "Remediation.AddFirewallRule.Confirm",
-            [$"netsh advfirewall firewall add rule name=\"FO-PID {proto} {port}\" dir=in action=allow protocol={proto} localport={port}"]);
+            [$"netsh advfirewall firewall add rule name=\"FO-PID {proto} {port}\" dir=in action=allow protocol={proto} localport={port}{scope}"]);
     }
 
     public static RemediationOption CreateRestartWinnat() =>
