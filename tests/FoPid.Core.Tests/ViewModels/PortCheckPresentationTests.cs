@@ -41,6 +41,11 @@ public sealed class PortCheckPresentationTests
         Assert.Null(PortCheckViewModel.PickPrimary([Option("STOP_SERVICE")], PortVerdict.Free));
 
     [Fact]
+    public void No_primary_card_for_an_unexplained_access_denied() =>
+        Assert.Null(PortCheckViewModel.PickPrimary(
+            [Option("RESTART_WINNAT"), Option("RELAUNCH_ELEVATED")], PortVerdict.BlockedPrivileged));
+
+    [Fact]
     public void No_primary_card_when_only_url_acl_firewall_rule_and_copy_remain() =>
         Assert.Null(PortCheckViewModel.PickPrimary(
             [Option("DELETE_URLACL"), Option("ADD_FIREWALL_RULE"), Option("COPY_COMMANDS")], PortVerdict.OccupiedByProcess));
@@ -51,6 +56,18 @@ public sealed class PortCheckPresentationTests
         var stop = Option("STOP_SERVICE");
         Assert.Equal(stop, PortCheckViewModel.PickPrimary(
             [Option("DELETE_URLACL"), stop, Option("COPY_COMMANDS")], PortVerdict.OccupiedByProcess));
+    }
+
+    [Fact]
+    public void Row_without_a_listener_has_no_end_task_action()
+    {
+        var info = new ProcessInfo(1, "node", null, null, null, null, null, null, null, null, false, null, false, null, []);
+        var row = new ProcessRowViewModel(info, new FakeLocalizer(), _ => Task.CompletedTask, canKill: false);
+
+        Assert.False(row.CanEndTask);
+        Assert.False(row.ShowKillButtons);
+        Assert.False(row.ShowKillInMenu);
+        Assert.False(row.EndTaskCommand.CanExecute(null));
     }
 
     [Theory]
