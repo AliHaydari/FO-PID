@@ -384,13 +384,14 @@ public sealed class PortDiagnosticEngineTests
     var result = await h.CreateEngine().DiagnoseAsync(Port, PortProtocol.Tcp, CancellationToken.None);
 
     var fix = result.Remediations.Single(r => r.Id == "REMOVE_RESERVED_PORT");
-    Assert.Contains($@"/d ""{Port - 1}-{Port - 1}\0{Port + 1}-{Port + 1}""", Assert.Single(fix.EquivalentCommands));
+    Assert.Equal(Port.ToString(), fix.Argument);
+    Assert.Empty(fix.EquivalentCommands);
   }
 
   [Theory]
-  [InlineData(false, new[] { "RELAUNCH_ELEVATED", "RESTART_WINNAT" })]
-  [InlineData(true, new[] { "RESTART_WINNAT" })]
-  public async Task Diagnose_BlockedPrivileged_offers_fixes_without_duplicates(bool elevated, string[] expected)
+  [InlineData(false)]
+  [InlineData(true)]
+  public async Task Diagnose_BlockedPrivileged_does_not_offer_unrelated_system_changes(bool elevated)
   {
     var h = new DiagnosticTestHarness { IsElevated = elevated };
     h.Probe.ProbeAllResults = [new BindProbeResult(false, 10013, "AccessDenied", $"0.0.0.0:{Port}")];
@@ -398,7 +399,10 @@ public sealed class PortDiagnosticEngineTests
     var result = await h.CreateEngine().DiagnoseAsync(Port, PortProtocol.Tcp, CancellationToken.None);
 
     Assert.Equal(PortVerdict.BlockedPrivileged, result.Verdict);
-    Assert.Equal(expected, result.Remediations.Select(r => r.Id));
+    if (elevated)
+      Assert.Empty(result.Remediations);
+    else
+      Assert.Equal("RELAUNCH_ELEVATED", Assert.Single(result.Remediations).Id);
   }
 
   [Theory]
@@ -429,7 +433,7 @@ public sealed class PortDiagnosticEngineTests
       new SocketOwner(PortProtocol.Tcp, "127.0.0.1", Port, null, 0, TcpConnState.Listen, 12345, false),
       new SocketOwner(PortProtocol.Tcp, "0.0.0.0", Port, null, 0, TcpConnState.Listen, 12345, false)
     ];
-    h.ProcessInspector.Processes[12345] = MakeProcess(12345, "dotnet");
+    h.ProcessInspector.Processes[12345] = MakeProcess(12345, "dotnet") with { ExecutablePath = @"C:\app\dotnet.exe" };
     h.Firewall.Info = new(FirewallStatus.NoRuleDefaultBlock, "Public", true, [], null);
 
     var result = await h.CreateEngine().DiagnoseAsync(Port, PortProtocol.Tcp, CancellationToken.None);

@@ -402,7 +402,8 @@ public partial class PortCheckViewModel : ObservableObject
 
     private async Task ExecuteRemediationInternalAsync(RemediationOption option)
     {
-        if (Diagnosis is null || !HasDiagnosis)
+        var diagnosis = Diagnosis;
+        if (diagnosis is null || !HasDiagnosis)
             return;
 
         if (option.Id == "COPY_COMMANDS")
@@ -426,7 +427,7 @@ public partial class PortCheckViewModel : ObservableObject
         if (confirm)
         {
             var targetName = option.Argument ?? string.Empty;
-            var processName = ResolveRemediationTargetProcessName(option, Diagnosis);
+            var processName = ResolveRemediationTargetProcessName(option, diagnosis);
             var showProtected = option.Id is "KILL_PROCESS" or "KILL_PROCESS_TREE"
                 && ProtectedProcesses.IsWarned(processName);
 
@@ -443,15 +444,15 @@ public partial class PortCheckViewModel : ObservableObject
                 _localizer["Common.Copy"],
                 option.Risk == RemediationRisk.High ? _localizer["Dialog.RiskHigh"] : null));
 
-            if (!approved)
+            if (!approved || !IsSameTarget(diagnosis, PortValue, SelectedProtocol))
                 return;
         }
 
-        var before = Diagnosis.Verdict;
+        var before = diagnosis.Verdict;
         RemediationResult result;
         try
         {
-            result = await _executor.ExecuteAsync(option, Diagnosis, CancellationToken.None);
+            result = await _executor.ExecuteAsync(option, diagnosis, CancellationToken.None);
         }
         catch (OperationCanceledException)
         {
@@ -479,15 +480,16 @@ public partial class PortCheckViewModel : ObservableObject
                 _localizer["Dialog.Close"]);
         }
 
-        if (result.RequiresReDiagnosis)
+        if (result.RequiresReDiagnosis && IsSameTarget(diagnosis, PortValue, SelectedProtocol))
         {
             await CheckCommand.ExecuteAsync(null);
-            if (Diagnosis is not null)
+            if (HasDiagnosis && Diagnosis is { } after
+                && IsSameTarget(after, diagnosis.Port, diagnosis.Protocol))
             {
                 BeforeAfterText = _localizer.Format(
                     "PortCheck.BeforeAfter",
                     _localizer[$"Verdict.{before}.Short"],
-                    _localizer[$"Verdict.{Diagnosis.Verdict}.Short"]);
+                    _localizer[$"Verdict.{after.Verdict}.Short"]);
             }
         }
     }

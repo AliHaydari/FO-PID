@@ -22,17 +22,17 @@ public sealed class RemediationPlanner
                         .ToList();
                     if (exposed.Count > 0)
                     {
-                        // Scope to the program only when every exposed listener is the same known executable.
                         var paths = exposed
                             .Select(r => diagnosis.Processes.FirstOrDefault(p => p.ProcessId == r.ProcessId)?.ExecutablePath)
                             .Distinct(StringComparer.OrdinalIgnoreCase)
                             .ToList();
-                        var program = paths is [{ Length: > 0 } only] ? only : null;
                         var profiles = diagnosis.Firewall.ActiveProfiles
                             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                            .Select(p => p.ToLowerInvariant());
-                        options.Add(CreateAddFirewallRule(
-                            diagnosis.Port, diagnosis.Protocol, program, string.Join(',', profiles)));
+                            .Select(p => p.ToLowerInvariant()).ToArray();
+                        if (paths is [string program] && !string.IsNullOrWhiteSpace(program)
+                            && profiles.Length > 0 && profiles.All(p => p is "domain" or "private" or "public"))
+                            options.Add(CreateAddFirewallRule(
+                                diagnosis.Port, diagnosis.Protocol, program, string.Join(',', profiles)));
                     }
                 }
                 break;
@@ -50,12 +50,12 @@ public sealed class RemediationPlanner
                 break;
 
             case PortVerdict.BlockedByReservation:
-                break; // needs the registry ranges, which the engine adds (CreateRemoveReservedPort)
+                options.Add(CreateRemoveReservedPort(diagnosis.Port));
+                break;
 
             case PortVerdict.BlockedPrivileged:
                 if (!diagnosis.WasElevated)
                     options.Add(CreateRelaunchElevated());
-                options.Add(CreateRestartWinnat());
                 break;
 
             case PortVerdict.Free:
@@ -71,10 +71,18 @@ public sealed class RemediationPlanner
         return options;
     }
 
-    /// <summary>For a plain process owner only processes holding a listener are targets; clients sharing the port number are not.</summary>
+    /// <summary>
+    /// Only a process that holds the diagnosed port can be ended from Port Check: one with a listener on it,
+    /// or, when http.sys owns the socket, the process that registered the URL.
+    /// </summary>
     public static bool IsKillTarget(PortDiagnosis diagnosis, int processId) =>
-        diagnosis.Verdict != PortVerdict.OccupiedByProcess
-        || diagnosis.SocketOwners.Any(r => r.ProcessId == processId && PortDiagnosticEngine.IsListener(r, diagnosis.Protocol));
+        diagnosis.SocketOwners.Any(r => r.ProcessId == processId && r.LocalPort == diagnosis.Port
+            && r.Protocol == diagnosis.Protocol && PortDiagnosticEngine.IsListener(r, diagnosis.Protocol))
+        || IsHttpSysRegistrant(diagnosis, processId);
+
+    public static bool IsHttpSysRegistrant(PortDiagnosis diagnosis, int processId) =>
+        diagnosis.Verdict == PortVerdict.OccupiedByHttpSys
+        && diagnosis.HttpSysRegistrations.Any(r => r.ProcessId == processId);
 
     private static void AddProcessRemediations(List<RemediationOption> options, PortDiagnosis diagnosis)
     {
@@ -172,7 +180,7 @@ public sealed class RemediationPlanner
             RequiresReboot: false,
             Risk: secondaryToService ? RemediationRisk.High : RemediationRisk.High,
             "Remediation.KillProcess.Confirm",
-            [$"taskkill /PID {proc.ProcessId}"]);
+            []);
 
     private static RemediationOption CreateKillProcessTree(ProcessInfo proc) =>
         new(
@@ -184,7 +192,7 @@ public sealed class RemediationPlanner
             RequiresReboot: false,
             Risk: RemediationRisk.High,
             "Remediation.KillProcessTree.Confirm",
-            [$"taskkill /PID {proc.ProcessId} /T"]);
+            []);
 
     /// <summary>
     /// Removes <paramref name="port"/> from the raw ReservedPorts entries. Only "start-end" entries (trimmed) that
@@ -210,29 +218,8 @@ public sealed class RemediationPlanner
         return result;
     }
 
-    public static RemediationOption CreateRemoveReservedPort(int port, IReadOnlyList<(int Start, int End)> ranges)
-    {
-        const string key = @"HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters";
-        var remaining = new List<string>();
-        foreach (var (start, end) in ranges)
-        {
-            if (port < start || port > end)
-                remaining.Add($"{start}-{end}");
-            else
-            {
-                if (start < port)
-                    remaining.Add($"{start}-{port - 1}");
-                if (port < end)
-                    remaining.Add($"{port + 1}-{end}");
-            }
-        }
-
-        // reg.exe separates REG_MULTI_SZ entries with the literal two characters \0.
-        var command = remaining.Count > 0
-            ? $"reg add \"{key}\" /v ReservedPorts /t REG_MULTI_SZ /d \"{string.Join(@"\0", remaining)}\" /f"
-            : $"reg delete \"{key}\" /v ReservedPorts /f";
-
-        return new(
+    public static RemediationOption CreateRemoveReservedPort(int port) =>
+        new(
             "REMOVE_RESERVED_PORT",
             "Remediation.RemoveReservedPort.Title",
             "Remediation.RemoveReservedPort.Description",
@@ -241,15 +228,12 @@ public sealed class RemediationPlanner
             RequiresReboot: true,
             Risk: RemediationRisk.Medium,
             "Remediation.RemoveReservedPort.Confirm",
-            [command]);
-    }
+            []);
 
     public static RemediationOption CreateAddFirewallRule(
-        int port, PortProtocol protocol, string? program = null, string? profile = null)
+        int port, PortProtocol protocol, string program, string profile)
     {
         var proto = protocol == PortProtocol.Tcp ? "TCP" : "UDP";
-        var scope = (string.IsNullOrEmpty(program) ? "" : $" program=\"{program}\"")
-            + (string.IsNullOrEmpty(profile) ? "" : $" profile={profile}");
         return new(
             "ADD_FIREWALL_RULE",
             "Remediation.AddFirewallRule.Title",
@@ -259,7 +243,7 @@ public sealed class RemediationPlanner
             RequiresReboot: false,
             Risk: RemediationRisk.Medium,
             "Remediation.AddFirewallRule.Confirm",
-            [$"netsh advfirewall firewall add rule name=\"FO-PID {proto} {port}\" dir=in action=allow protocol={proto} localport={port}{scope}"]);
+            [$"netsh advfirewall firewall add rule name=\"FO-PID {proto} {port}\" dir=in action=allow protocol={proto} localport={port} program=\"{program}\" profile={profile}"]);
     }
 
     public static RemediationOption CreateRestartWinnat() =>

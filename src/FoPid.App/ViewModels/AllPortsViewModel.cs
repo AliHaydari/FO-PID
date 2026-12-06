@@ -231,7 +231,7 @@ public partial class AllPortsViewModel : ObservableObject
             RequiresReboot: false,
             Risk: RemediationRisk.High,
             "Remediation.KillProcess.Confirm",
-            (string[])[$"taskkill /PID {row.Pid}"]);
+            []);
 
         if (_settingsStore.Load().ConfirmBeforeKill)
         {
@@ -332,6 +332,7 @@ public partial class AllPortsViewModel : ObservableObject
             {
                 Loc = _localizer,
                 ExecutablePath = proc?.ExecutablePath,
+                ProcessStartTime = proc?.StartTime,
                 IsProtected = proc?.IsProtected == true,
             };
         }).ToList();
@@ -422,7 +423,7 @@ public partial class AllPortsViewModel : ObservableObject
             row.ExecutablePath,
             null,
             null,
-            null,
+            row.ProcessStartTime,
             null,
             null,
             null,

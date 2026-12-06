@@ -137,29 +137,20 @@ try
             var yes = flags.Contains("--yes");
             if (!yes && Console.IsInputRedirected) return Fail("kill needs confirmation; pass --yes when input is redirected");
             int failed = 0, declined = 0;
-            var killTable = sp.GetRequiredService<ISocketTableProvider>();
-            var killInspector = sp.GetRequiredService<IProcessInspector>();
             foreach (var o in targets)
             {
                 var pidMatch = System.Text.RegularExpressions.Regex.Match(o.Argument ?? "", @"PID\s+(\d+)");
                 var pid = pidMatch.Success ? int.Parse(pidMatch.Groups[1].Value) : -1;
                 var proc = d.Processes.FirstOrDefault(p => p.ProcessId == pid);
                 var name = proc?.Name ?? "";
-                if (cts.IsCancellationRequested) { Console.Error.WriteLine("cancelled"); return Error; }
+                cts.Token.ThrowIfCancellationRequested();
                 if (ProtectedProcesses.IsWarned(name)) Console.WriteLine($"warning: {name} is an important system or shell process; ending it may destabilize Windows.");
                 if (!yes)
                 {
                     Console.Write($"End {o.Argument}? [y/N] ");
-                    var answer = Console.ReadLine()?.Trim().ToLowerInvariant();
-                    if (cts.IsCancellationRequested) { Console.Error.WriteLine("cancelled"); return Error; }
-                    if (answer is not ("y" or "yes")) { declined++; continue; }
+                    var answer = (await Task.Run(Console.ReadLine, cts.Token).WaitAsync(cts.Token))?.Trim();
+                    if (answer?.ToLowerInvariant() is not ("y" or "yes")) { declined++; continue; }
                 }
-                // Re-verify right before acting: the PID may have exited or been reused since the diagnosis.
-                var stillHolds = proc is not null
-                    && killTable.GetAll().Any(s => s.ProcessId == pid && s.LocalPort == port && s.Protocol == proto && PortDiagnosticEngine.IsListener(s, proto))
-                    && string.Equals(killInspector.Get(pid).Name, proc.Name, StringComparison.OrdinalIgnoreCase);
-                if (!stillHolds) { Console.WriteLine($"PID {pid} no longer holds port {port}; skipped."); declined++; continue; }
-                if (cts.IsCancellationRequested) { Console.Error.WriteLine("cancelled"); return Error; }
                 var r = await sp.GetRequiredService<IRemediationExecutor>().ExecuteAsync(o, d, cts.Token);
                 Console.WriteLine(r.Message);
                 if (!r.Succeeded) failed++;
@@ -196,6 +187,11 @@ try
         default:
             return Fail($"unknown command '{args[0]}'");
     }
+}
+catch (OperationCanceledException) when (cts.IsCancellationRequested)
+{
+    Console.Error.WriteLine("cancelled");
+    return Error;
 }
 catch (Exception ex)
 {

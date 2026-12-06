@@ -190,9 +190,6 @@ public sealed class PortDiagnosticEngine : IPortDiagnosticEngine
         if (verdict == PortVerdict.OccupiedByProcess && errors.Any(e => e.Contains(ElevationNote)))
             remediations = [RemediationPlanner.CreateRelaunchElevated(), .. remediations];
 
-        if (verdict == PortVerdict.BlockedByReservation)
-            remediations = [.. remediations, RemediationPlanner.CreateRemoveReservedPort(port, reservedRanges)];
-
         var interim = new PortDiagnosis(
             port, protocol, verdict, DateTimeOffset.UtcNow, sw.Elapsed,
             _elevation.IsElevated, probes, portSockets, processes,
@@ -341,6 +338,6 @@ public sealed class PortDiagnosticEngine : IPortDiagnosticEngine
         return false;
     }
 
-    private static bool HttpSysCoversPort(HttpSysRegistration registration, int port) =>
+    internal static bool HttpSysCoversPort(HttpSysRegistration registration, int port) =>
         registration.RegisteredUrls.Any(url => UrlPortExtractor.Extract(url) == port);
 }
