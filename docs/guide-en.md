@@ -175,7 +175,7 @@ Below the verdict, each available fix is a card with a description, badges and a
 | **Delete URL ACL** | A URL reservation matches (TCP only). Can appear with any verdict | Removes the reservation. |
 | **Delete portproxy rule** | A portproxy rule matches (TCP only) | Removes the forwarding rule. |
 | **Allow inbound connections in the firewall** | *Occupied by process* only: a non-loopback listener has one known executable path, the active network profiles are known, and Windows Firewall reports default blocking | Adds an inbound allow rule named `FO-PID TCP <port>` / `FO-PID UDP <port>` for that executable and port on the active profiles. Find or remove it in Windows Defender Firewall. |
-| **Restart as Administrator** | *Blocked by the system* while not elevated | Relaunches FO-PID elevated. It is the only card for that verdict. |
+| **Restart as Administrator** | *Blocked by the system* while not elevated | Relaunches FO-PID with administrator rights for further diagnosis. |
 | **Copy commands** | A remediation provides a command | Copies the available `netsh` / `net` commands for manual execution. |
 
 The **confirmation dialog** shows commands where available. Process termination and registry reservation removal verify the current state inside FO-PID. Several actions require **Administrator** rights; without them the action fails with a message asking you to relaunch as Administrator.
@@ -341,7 +341,8 @@ The Persian UI uses the same layout, mirrored right-to-left:
 **Likely verdict:** Occupied by HTTP.SYS (IIS, Windows services, tools using `http.sys` URL prefixes).
 
 1. Run **Port Check**; the **IIS app pool** hint and **HTTP.SYS registrations** show the real owner.
-2. **End task** on the URL registrant process (in **Processes holding the port**) frees the port, in Port Check and with `fopid-cli kill`. If a URL ACL matches, you can also **Delete URL ACL**, or stop the owning service.
+2. Use **End task** on a URL registrant under **Processes holding the port**, or run `fopid-cli kill <port>`. The CLI asks about each eligible process. With `--yes` it attempts to end all eligible processes without prompting. If a Windows service owns the registration, you can stop that service.
+3. Recheck the port to verify that it is free. A shared port stays occupied while another URL registration is active. If you need to remove a matching URL reservation, use **Delete URL ACL**.
 
 ### Wait for a port to become free
 
@@ -394,7 +395,7 @@ For manual inspection of the same data, see the `netsh` cheat-sheet in [`README.
 
 ### Side effects
 
-- **Restart WinNAT** can briefly disrupt Docker, WSL and other NAT-dependent connections. **Reserve port permanently** stops and restarts WinNAT too, with the same brief drop. If an action that stopped WinNAT fails or is cancelled, FO-PID starts WinNAT again.
+- **Restart WinNAT** can briefly disrupt Docker, WSL and other NAT-dependent connections. **Reserve port permanently** stops and restarts WinNAT too, with the same brief drop. If an action fails or is cancelled after stopping WinNAT, FO-PID tries to start it again.
 - **Restore default dynamic port range** needs a **reboot**; plan it on production machines.
 - **Copy commands** only copies text; review it before running in an elevated terminal.
 
