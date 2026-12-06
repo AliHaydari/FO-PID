@@ -62,7 +62,7 @@ FO-PID combines all of these sources into one diagnosis. For any port and protoc
 
 Building from source, tests and releasing are described in [`README.md`](../README.md).
 
-FO-PID stores its data under `%LocalAppData%\FO-PID`: `settings.json`, `favorites.json`, `profiles.json` and a `logs` folder.
+FO-PID stores its data under `%LocalAppData%\FO-PID`: `settings.json`, `favorites.json`, `profiles.json` and a `logs` folder (one `fopid-yyyyMMdd.log` file per day; old ones are pruned).
 
 ---
 
@@ -91,13 +91,13 @@ You can also turn on **Always run as Administrator** in **Settings**.
 ### Single instance, tray and hotkey
 
 - Only one FO-PID runs at a time. Launching it again just brings the existing window to the front.
-- A **tray icon** is always present. Double-click it (or choose **Open**) to show the window. Its menu also jumps straight to **Port Check**, **All Ports** or **Range Scan**, and has **Exit**.
+- A **tray icon** is always present. A single click, a double-click or **Open** shows the window. Its menu also jumps straight to **Port Check**, **All Ports** or **Range Scan**, and has **Exit**.
 - With **Close to tray** on (see Settings), closing the window hides it instead of quitting; use the tray menu **Exit** to quit.
 - The global hotkey **Ctrl+Alt+P** (on by default) shows the app and opens Port Check from anywhere.
 
 ### Update notice
 
-On startup (unless disabled in Settings) FO-PID asks GitHub for the latest release of `AliHaydari/FO-PID`. If a newer version exists, a bar at the top shows **Version X is available** with a **Download** button that opens the release page. Nothing is downloaded or installed automatically.
+On startup (unless disabled in Settings) FO-PID asks GitHub for the latest release of `AliHaydari/FO-PID`. If a newer version exists, a bar at the top shows **Version X is available** with a **Download** button that opens the release page. Draft and prerelease releases are ignored. Nothing is downloaded or installed automatically.
 
 ---
 
@@ -115,6 +115,8 @@ On startup (unless disabled in Settings) FO-PID asks GitHub for the latest relea
 | **Favorite** | Toggle. Saves the current port/protocol under a label you type; toggling it again on a saved favorite removes it. |
 | **Watch** | Re-checks the port every 3 seconds. See below. |
 | **Find free port** | Shows the nearest free ports around the current number. |
+
+After a check, changing the port or protocol hides the whole result (evidence, fixes, export) until the input matches the shown result again. **Export report** and `Ctrl+Shift+C` are disabled meanwhile. If a check finishes after you changed the input, its result is discarded.
 
 ### Favorites and Recent
 
@@ -135,16 +137,16 @@ After a check, a colored card shows a headline. FO-PID assigns one of eight verd
 
 | Verdict | What it means |
 |---------|---------------|
-| **Free** | A bind probe succeeded. Nothing blocks this port for the chosen protocol. |
-| **Occupied by process** | A real socket is bound and the owning process (name and PID) was identified. |
+| **Free** | A bind probe succeeded. Nothing blocks this port for the chosen protocol. A port that only has TIME_WAIT sockets is also reported Free, with a TIME_WAIT warning. |
+| **Occupied by process** | A real socket is bound and the owning process (name and PID) was identified. The same verdict is used when the bind probe says *in use* (`10048`) but no socket is visible, usually because FO-PID is not elevated; the headline then says the owner could not be identified. |
 | **Occupied by HTTP.SYS** | The port is held by HTTP.SYS (shown as PID 4 / System elsewhere). The real owner is in the HTTP.SYS evidence. |
-| **Blocked by exclusion** | The port is inside a Windows **excluded port range**. No process owns it, so nothing appears in Task Manager. Common with Hyper-V, WSL, Docker. |
-| **Blocked by reservation** | The port is permanently reserved in the registry (`ReservedPorts`). |
-| **Occupied by portproxy** | A `netsh` portproxy rule uses this port. |
+| **Blocked by exclusion** | The bind was denied (`10013`) and the port is inside a Windows **excluded port range**. No process owns it, so nothing appears in Task Manager. Common with Hyper-V, WSL, Docker. |
+| **Blocked by reservation** | The bind was denied (`10013`) and the port is permanently reserved in the registry (`ReservedPorts`). A reservation counts only when no exclusion matches. |
+| **Occupied by portproxy** | A `netsh` portproxy rule uses this port (TCP only). |
 | **Blocked by the system** | Access was denied (`10013`) without a clearer explanation. Often needs elevation or more investigation. |
 | **Could not determine** | Not enough data for a confident verdict. Check the evidence and diagnostic details. |
 
-After you run a remediation, the card may show **Before: … → After: …**.
+The card may show **Before: … → After: …**. It appears after a fix, and also when you re-check the same port and protocol and the verdict changed.
 
 ### Owner hints
 
@@ -156,27 +158,27 @@ Under the verdict card, FO-PID may add a hint about who really owns the port:
 
 ### Nearest free ports
 
-When the port is not free, FO-PID lists up to five nearby free ports automatically; **Find free port** does the same on demand. Click a port to copy it. A candidate is skipped if it has a socket, is in an exclusion range, a registry reservation, a portproxy listen port, or the TCP/UDP dynamic (ephemeral) range. If nothing is found you see *No free port found nearby*.
+When the port is not free, FO-PID lists up to five nearby free ports automatically; **Find free port** does the same on demand. Click a port to copy it. A candidate is skipped if it has a socket, is in an exclusion range, a registry reservation, a portproxy listen port, or the TCP/UDP dynamic (ephemeral) range. Every remaining candidate is also bind-probed before it is suggested. If nothing is found you see *No free port found nearby*.
 
 ### Remediation cards
 
-Below the verdict, each available fix is a card with a description, badges and an **Apply** button. Badges show the **risk** (Low / Medium / High risk), **Requires admin** and **Requires reboot**. The safest suggested fix carries a **Recommended** badge. Ending a process is not a card but an action in the process row (see Evidence expanders). Which cards appear depends on what was found:
+Below the verdict, each available fix is a card with a description, badges and an **Apply** button. Badges show the **risk** (Low / Medium / High risk), **Requires admin** and **Requires reboot**. The **Recommended** badge goes to the lowest-risk Low or Medium card. There is no badge for *Free* or *Blocked by the system*, and **Delete URL ACL**, the firewall allow rule and **Copy commands** are never recommended. Ending a process is not a card but an action in the process row (see Evidence expanders). After a successful fix marked **Requires reboot**, FO-PID shows a dialog telling you to restart Windows. Which cards appear depends on what was found:
 
 | Action | When it appears | Notes |
 |--------|-----------------|-------|
 | **Stop service** | A Windows service owns the port | One per stoppable service. |
-| **Restart WinNAT** | Exclusion-related blocks, or *Blocked by the system* | Releases automatic exclusions. May briefly drop Docker/WSL connections. |
-| **Delete exclusion range** | An **administered** exclusion matches | Not for automatic Hyper-V ranges. |
-| **Reserve port permanently** | An exclusion blocks a port you want | Creates a persistent administered exclusion so Hyper-V cannot reclaim it. |
+| **Restart WinNAT** | An exclusion that is not administered (automatic) matches, or from the **Many Hyper-V exclusions** warning | Releases automatic exclusions. May briefly drop Docker/WSL connections. |
+| **Delete exclusion range** | An **administered** exclusion matches | Not for automatic Hyper-V ranges. It can be applied only when every matching range is administered. |
+| **Reserve port permanently** | An exclusion blocks a port you want, or from the **Port inside dynamic range** warning | Creates a persistent administered exclusion so Hyper-V cannot reclaim it. Also stops and restarts WinNAT, so Docker/WSL may drop briefly, as with Restart WinNAT. |
 | **Remove port from reserved ranges** | *Blocked by reservation* | Reads the current `ReservedPorts` registry value and removes the selected port inside FO-PID. **Reboot required.** |
 | **Restore default dynamic port range** | Abnormal TCP dynamic range | Resets to 49152–65535. **Reboot required.** |
-| **Delete URL ACL** | A URL reservation matches | Removes the reservation. |
-| **Delete portproxy rule** | A portproxy rule matches | Removes the forwarding rule. |
-| **Allow inbound connections in the firewall** | A non-loopback listener has one known executable path, the active network profiles are known, and Windows Firewall reports default blocking | Adds an inbound allow rule for that executable, port and protocol on the active profiles. |
-| **Restart as Administrator** | Not elevated and admin is needed | Relaunches FO-PID elevated. |
+| **Delete URL ACL** | A URL reservation matches (TCP only). Can appear with any verdict | Removes the reservation. |
+| **Delete portproxy rule** | A portproxy rule matches (TCP only) | Removes the forwarding rule. |
+| **Allow inbound connections in the firewall** | *Occupied by process* only: a non-loopback listener has one known executable path, the active network profiles are known, and Windows Firewall reports default blocking | Adds an inbound allow rule named `FO-PID TCP <port>` / `FO-PID UDP <port>` for that executable and port on the active profiles. Find or remove it in Windows Defender Firewall. |
+| **Restart as Administrator** | *Blocked by the system* while not elevated | Relaunches FO-PID elevated. It is the only card for that verdict. |
 | **Copy commands** | A remediation provides a command | Copies the available `netsh` / `net` commands for manual execution. |
 
-The **confirmation dialog** shows commands where available. Process termination and registry reservation removal verify the current state inside FO-PID. Several actions require **Administrator** rights.
+The **confirmation dialog** shows commands where available. Process termination and registry reservation removal verify the current state inside FO-PID. Several actions require **Administrator** rights; without them the action fails with a message asking you to relaunch as Administrator.
 
 ### Health warnings
 
@@ -187,8 +189,8 @@ Dismissible warning bars appear above the evidence:
 | **Port in TIME_WAIT** | Recently used; clears in about two minutes. No action needed. |
 | **Abnormal TCP dynamic port range** | The ephemeral range starts unusually low. Restoring the default needs a reboot. |
 | **Many Hyper-V exclusions** | Many automatic exclusions. Restarting WinNAT may help. |
-| **Port inside dynamic range** | The port is in the ephemeral range and may clash with outbound connections. |
-| **Not running as Administrator** | Some checks and fixes need elevation. |
+| **Port inside dynamic range** | TCP only. The port is in the ephemeral range and may clash with outbound connections. Its fix button is **Reserve port permanently**. |
+| **Not running as Administrator** | Shown only when FO-PID is not elevated and the port showed access-denied evidence. Some checks and fixes need elevation. |
 | **Listening on localhost only** | Every listener uses a loopback address (`127.0.0.1` / `::1`), so only this computer can connect. Other devices, and containers or WSL2 in the default NAT networking mode, cannot; WSL2 mirrored networking can, through `127.0.0.1` only (not `::1`). The app must listen on `0.0.0.0` or a network address; the firewall is not the cause, so no firewall warning is shown. |
 | **Firewall may block inbound connections** | Shown when the port is free or in use by a process but Windows Firewall has no allow rule (or a block rule) for it. |
 
@@ -200,12 +202,12 @@ Warnings with a fix include an action button (for example **Restart WinNAT**). *
 
 Sections appear only when relevant data exists (except **Diagnostic details**, always shown after a check).
 
-- **Processes holding the port**: display name, path, user, start time, services and command line. Per-process actions: **End task**, **End process tree**, and a **…** menu with **Open file location**, **Copy PID** and **Copy command line**. For sensitive system processes (`svchost`, `explorer`, ...), **End task** and **End process tree** are in the **…** menu instead. Missing details (typically when not elevated) are hidden.
+- **Processes holding the port**: display name, path, user, start time, services and command line. Per-process actions: **End task**, **End process tree**, and a **…** menu with **Open file location**, **Copy PID** and **Copy command line**. **End task** and **End process tree** appear only for a process that really holds the port (a TCP listener, any UDP socket, or the http.sys URL registrant); protected processes show them disabled. For warned system processes (`svchost`, `explorer`, ...), they are in the **…** menu instead. **End task** first asks a windowed app to close, waits 3 seconds, and force-ends it only if it still holds the port. **End process tree** ends the process and its children immediately. Before ending, FO-PID re-verifies the process (start time) and that it still owns the socket or URL registration; otherwise it fails with *Check the port again*. It refuses to end itself, its parent, or an elevated process when FO-PID is not elevated. Missing details (typically when not elevated) are hidden.
 - **Socket bindings**: protocol, local, remote, state and PID.
 - **Bind probe results**: what happened when FO-PID tried to bind: endpoint, result, native error. `10048` = address in use, `10013` = access denied.
 - **Port exclusion ranges matching this port**: range, protocol, IP version, and **Administered** (Yes = created by a user or policy and deletable; No = automatic, use Restart WinNAT or reserve the port instead).
 - **HTTP.SYS registrations**: request queues for the port, with PID and image name of the real owner behind PID 4.
-- **URL ACLs / portproxy / registry reservations**: matching `netsh http show urlacl` entries, portproxy rules and registry `ReservedPorts`.
+- **URL ACLs / portproxy / registry reservations**: matching `netsh http show urlacl` entries, portproxy rules and registry `ReservedPorts`. URL ACL and portproxy evidence applies to TCP only.
 - **Firewall**: status (**Allowed**, **Blocked**, **No rule (inbound blocked by default)**, **Firewall off**, **Unknown**), the active profiles and the matching rules (allow/block, program path).
 - **Diagnostic details**: duration (budget about 10 seconds), elevation, and any collection errors. One failing collector never aborts the diagnosis.
 
@@ -253,13 +255,14 @@ Use **All Ports** for "what is listening right now?", then open the suspicious r
 | **Protocol** | TCP or UDP. |
 | **Scan** / **Cancel** | Start / stop. `Esc` also cancels. |
 | **Deep probe (bind test)** | Off (default): socket table plus exclusion ranges, fast. On: binds each port momentarily, slower but more accurate. The range is capped at 2000 ports while on, and a warning says so. |
-| **Show only problems** | On by default: hides **Free** tiles so only In use and Excluded ports remain. Turn it off to see every port. If nothing is left you see *No problems found in this range.* |
+| **Show only problems** | On by default: hides **Free** and **Not listed** tiles so only In use and Excluded ports remain. Turn it off to see every port. If nothing is left you see *No problems found in this range.* |
 
 A progress bar shows the scan; the summary reads **N not listed · N in use · N excluded** (**N free** with Deep probe). Each port is a colored tile; **click a tile** to open Port Check for that port. A run of adjacent excluded ports is shown as one range tile (for example `50000–50059`, *Excluded · 60 ports*); the counts still count every port, and clicking it opens the first port of the range.
 
 | Status | Meaning |
 |--------|---------|
-| **Free** | No socket and not excluded (or the bind probe succeeded) |
+| **Not listed** | Quick mode: no socket and not excluded. Not bind-tested, so not confirmed free |
+| **Free** | Deep probe only: the bind probe succeeded |
 | **In use** | A socket is bound or the probe returned in-use |
 | **Excluded** | Inside an excluded range |
 
@@ -283,7 +286,7 @@ Open **Settings** from the gear at the bottom of the navigation pane (`Ctrl+,`).
 | Setting | Default | What it does |
 |---------|---------|--------------|
 | **Always run as Administrator** | Off | Relaunches elevated on startup. |
-| **Confirm before killing processes** | On | Asks before **End task** / **End process tree**. |
+| **Confirm before killing processes** | On | Controls the confirmation for **End task** in **All Ports** and for low-risk actions. **Port Check** always asks before ending a process, because that is a High-risk action (Medium-risk actions always ask too). |
 | **Close to tray** | Off | Closing the window hides it in the tray. |
 | **Start minimized to tray** | Off | Launches hidden in the tray. |
 | **Global hotkey (Ctrl+Alt+P)** | On | Shows the app and opens Port Check from anywhere. If another program owns the combination, registration fails silently (it is logged). |
@@ -338,7 +341,7 @@ The Persian UI uses the same layout, mirrored right-to-left:
 **Likely verdict:** Occupied by HTTP.SYS (IIS, Windows services, tools using `http.sys` URL prefixes).
 
 1. Run **Port Check**; the **IIS app pool** hint and **HTTP.SYS registrations** show the real owner.
-2. If a URL ACL matches, consider **Delete URL ACL** or stop the owning service.
+2. **End task** on the URL registrant process (in **Processes holding the port**) frees the port, in Port Check and with `fopid-cli kill`. If a URL ACL matches, you can also **Delete URL ACL**, or stop the owning service.
 
 ### Wait for a port to become free
 
@@ -346,7 +349,7 @@ Open **Port Check**, enter the port, turn on **Watch**. A toast tells you when i
 
 ### Reachable locally but not from another machine
 
-Check the **Firewall** evidence and the *Firewall may block inbound connections* warning. FO-PID reports the rule state; adding a rule is done in Windows Defender Firewall.
+Check the **Firewall** evidence and the *Firewall may block inbound connections* warning. FO-PID reports the rule state. For a port held by a process it can add an allow rule (`FO-PID TCP <port>`); otherwise add one in Windows Defender Firewall.
 
 ### Check a project's ports in one click
 
@@ -367,7 +370,7 @@ Create a **Profile** with the ports your project needs and use **Check all**.
 | Portproxy | Port forwarding rules | Yes |
 | Registry `ReservedPorts` | Persistent reservations | Yes |
 | Windows Firewall | Inbound allow/block state | Best with elevation |
-| `docker ps`, `wsl -l` | Docker/WSL owner hints | Depends on those tools |
+| `docker ps`, `wsl.exe -l -q --running` | Docker/WSL owner hints | Depends on those tools |
 
 - **Reading** generally works without elevation; some details (owning process, services, http.sys, firewall) are fuller when elevated.
 - **Mutating** actions need **Administrator** rights and show confirmation dialogs.
@@ -387,11 +390,11 @@ For manual inspection of the same data, see the `netsh` cheat-sheet in [`README.
 ### Confirmations and UAC
 
 - The confirmation provides the command where available. High-risk actions add a warning before confirmation.
-- If you cancel UAC, FO-PID shows *"Elevation was cancelled."*
+- If you cancel UAC from the title-bar admin badge, FO-PID shows *"Elevation was cancelled."* If you decline the **Restart as Administrator** card, it shows *"Elevation was declined or could not be started."*
 
 ### Side effects
 
-- **Restart WinNAT** can briefly disrupt Docker, WSL and other NAT-dependent connections.
+- **Restart WinNAT** can briefly disrupt Docker, WSL and other NAT-dependent connections. **Reserve port permanently** stops and restarts WinNAT too, with the same brief drop. If an action that stopped WinNAT fails or is cancelled, FO-PID starts WinNAT again.
 - **Restore default dynamic port range** needs a **reboot**; plan it on production machines.
 - **Copy commands** only copies text; review it before running in an elevated terminal.
 
@@ -406,7 +409,7 @@ For manual inspection of the same data, see the `netsh` cheat-sheet in [`README.
 | `fopid-cli check <port> [--udp] [--json\|--md]` | Full diagnosis report (plain text by default) |
 | `fopid-cli free [<near-port>] [--count N] [--udp] [--allow-dynamic] [--json]` | Nearest free ports (default near 8080, count 5; `--allow-dynamic` also allows ports in the dynamic range) |
 | `fopid-cli scan <from>-<to> [--udp] [--all] [--json]` | Occupied and excluded ports in a range, one per line: `port status process/pid` (`--all` also lists `unlisted` ports, i.e. absent from the socket table) |
-| `fopid-cli kill <port> [--udp] [--tree] [--yes]` | End the process holding the port (`--tree`: with its child processes). Asks per process unless `--yes`; `--yes` is required when input is redirected. Protected system processes are refused |
+| `fopid-cli kill <port> [--udp] [--tree] [--yes]` | End the process holding the port (`--tree`: with its child processes): a process that owns a listener on it, or the URL registrant when http.sys owns the socket. Asks per process unless `--yes`; `--yes` is required when input is redirected. Protected system processes are refused |
 | `fopid-cli wait <port> [--udp] [--until free\|listening] [--timeout <seconds>]` | Wait until the port is free (default) or listening; default timeout 60 s, `0` = no limit |
 | `fopid-cli --help`, `--version` | Usage and version |
 
@@ -418,6 +421,6 @@ fopid-cli kill 3000 --tree
 fopid-cli wait 3000 --until listening --timeout 30
 ```
 
-Exit codes: `0` success/free, `1` port blocked or occupied (for `scan`: any occupied or excluded port listed; for `free`: no free port found; for `wait`: timed out; for `kill`: nothing killable or not confirmed), `2` usage error, `3` unexpected error. This makes it easy to use in scripts: run the command, then test `$LASTEXITCODE`.
+Exit codes: `0` success/free, `1` port blocked or occupied (for `scan`: any occupied or excluded port listed; for `free`: no free port found; for `wait`: timed out; for `kill`: nothing killable, or confirmation declined), `2` usage error, `3` unexpected error, a failed `kill`, or Ctrl+C during `kill` / `wait`. This makes it easy to use in scripts: run the command, then test `$LASTEXITCODE`.
 
-`kill` only ends a process that really owns the port (for http.sys, portproxy, reservations or exclusions it does nothing and suggests `fopid-cli check`). `wait` polls every 500 ms; Ctrl+C stops it with exit code 3.
+`kill` handles the same targets as Port Check: a process that owns a listener on the port, or the URL registrant when http.sys owns the socket (verdict *Occupied by HTTP.SYS*). On a free port it prints "Nothing holds …" and exits 0. For anything that cannot be killed (portproxy, reservation, exclusion, a system-owned port) it does nothing, suggests `fopid-cli check` and exits 1; declining the confirmation also exits 1, and a failed kill exits 3 (including when the re-check below no longer matches). Right before ending a process it re-verifies the process (start time) and its socket or URL registration. `wait` polls every 500 ms. Ctrl+C stops `kill` and `wait` cleanly with exit code 3; `check`, `free` and `scan` keep the default Ctrl+C behavior.

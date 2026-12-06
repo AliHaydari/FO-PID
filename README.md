@@ -95,26 +95,30 @@ Enter a port and protocol and FO-PID runs a full diagnosis (budget about 10 seco
 
 | Verdict | Meaning |
 |---------|---------|
-| Free | A bind probe succeeded. |
-| Occupied by process | A real socket is bound; owner name and PID shown. |
+| Free | A bind probe succeeded. A port with only TIME_WAIT sockets is also Free, with a TIME_WAIT warning. |
+| Occupied by process | A real socket is bound; owner name and PID shown. Also used when the bind probe says in use (`10048`) but no socket is visible, usually because FO-PID is not elevated; the owner is then reported as not identified. |
 | Occupied by HTTP.SYS | Held by HTTP.SYS (PID 4); the real owner is in the evidence. |
-| Blocked by exclusion | Inside a Windows excluded port range; no process owns it. |
-| Blocked by reservation | Permanently reserved in the registry (`ReservedPorts`); the fix removes only this port from the ranges. |
-| Occupied by portproxy | A `netsh` portproxy rule uses it. |
+| Blocked by exclusion | The bind was denied (`10013`) and the port is inside a Windows excluded port range; no process owns it. |
+| Blocked by reservation | The bind was denied (`10013`) and the port is permanently reserved in the registry (`ReservedPorts`), with no matching exclusion; the fix removes only this port from the ranges. |
+| Occupied by portproxy | A `netsh` portproxy rule uses it (TCP only). |
 | Blocked by the system | Access denied (`10013`) without a clearer cause. Restart as Administrator is available for further diagnosis in a standard-user session. |
 | Could not determine | Not enough data; check the evidence. |
 
 **Owner hints.** Under the verdict: the **Docker container** (matched via `docker ps` when Docker is on PATH), the **WSL** distributions (when the owner is a WSL helper such as `wslrelay` or `vmmem`), or the **IIS application pool** (when HTTP.SYS holds the port and the request queue is named).
 
-**Nearest free ports.** When the port is not free, up to five nearby free ports appear (click to copy); **Find free port** does it on demand. Ports with a socket, in an exclusion range, registry-reserved, a portproxy listen port, or in the dynamic range are skipped.
+**Nearest free ports.** When the port is not free, up to five nearby free ports appear (click to copy); **Find free port** does it on demand. Ports with a socket, in an exclusion range, registry-reserved, a portproxy listen port, or in the dynamic range are skipped; the rest are bind-probed before they are suggested.
 
-**Remediation cards.** Each fix shows a description, a risk badge (Low / Medium / High), and **Requires admin** / **Requires reboot** badges. **Apply** opens a confirmation dialog with the command where available. The safest suggested fix carries a **Recommended** badge. You can end a process from its row in the evidence.
+**Remediation cards.** Each fix shows a description, a risk badge (Low / Medium / High), and **Requires admin** / **Requires reboot** badges. **Apply** opens a confirmation dialog with the command where available. The lowest-risk Low or Medium card carries a **Recommended** badge; there is none for Free or Blocked by the system, and Delete URL ACL, the firewall allow rule and Copy commands are never recommended. After a successful fix marked as requiring a reboot, FO-PID shows a dialog telling you to restart Windows. You can end a process from its row in the evidence.
 
 Stop service, Restart WinNAT, Delete exclusion range, Reserve port permanently, Remove port from reserved ranges (reboot), Restore default dynamic port range (reboot), Delete URL ACL, Delete portproxy rule, Allow inbound connections in the firewall, Restart as Administrator, Copy commands.
 
-Critical system processes (PID 0/4, `lsass`, `csrss`, ...) can never be ended; sensitive ones (`svchost`, `explorer`, ...) get an extra warning and their End task / End process tree sit behind the **…** menu.
+Restart WinNAT is offered for a non-administered exclusion; Reserve port permanently also stops and restarts WinNAT (a brief Docker/WSL drop), and FO-PID starts WinNAT again if such an action fails or is cancelled. The firewall action adds an inbound allow rule named `FO-PID TCP <port>` / `FO-PID UDP <port>` for the program on the active profiles (Occupied by process only). portproxy and URL ACL evidence, and their fixes, apply to TCP only.
 
-**Health warnings.** TIME_WAIT, a port inside the dynamic range, a standard-user session, a loopback-only listener (only this computer can connect; WSL2 mirrored networking can too, through `127.0.0.1` only, not `::1`) and possible inbound firewall blocks. Warnings about the whole computer, such as an abnormal TCP dynamic range or many Hyper-V exclusions, appear under **System status**.
+Critical system processes (PID 0/4, `lsass`, `csrss`, ...) can never be ended; sensitive ones (`svchost`, `explorer`, ...) get an extra warning and their End task / End process tree sit behind the **…** menu. End task and End process tree appear only for a process that holds the port (TCP listener, any UDP socket, or the http.sys URL registrant). End task first asks a windowed app to close, waits 3 s and force-ends it only if it still holds the port; End process tree ends it and its children immediately. FO-PID re-verifies the process (start time) and its socket or URL registration first, and refuses to end itself, its parent, or an elevated process when it is not elevated. Port Check always asks before ending a process.
+
+After a check, changing the port or protocol hides the whole result until the input matches it again (Copy/Save report and `Ctrl+Shift+C` are disabled meanwhile); a check that finishes after you changed the input is discarded.
+
+**Health warnings.** TIME_WAIT, a TCP port inside the dynamic range, a standard-user session (only when the port showed access-denied evidence), a loopback-only listener (only this computer can connect; WSL2 mirrored networking can too, through `127.0.0.1` only, not `::1`) and possible inbound firewall blocks. Warnings about the whole computer, such as an abnormal TCP dynamic range or many Hyper-V exclusions, appear under **System status**.
 
 **Evidence sections.** Processes holding the port (with End task, End process tree, Open file location, Copy PID, Copy command line), Socket bindings, Bind probe results (`10048` in use / `10013` denied), matching Exclusion ranges (Administered yes/no), HTTP.SYS registrations, URL ACLs / portproxy / registry reservations, **Firewall** (status, active profiles, matching rules) and Diagnostic details.
 
@@ -146,15 +150,15 @@ Scans a From-To range for **In use** and **Excluded** ports and shows colored ti
 ![Settings](docs/screenshots/settings.png)
 
 - **Appearance:** language (English / فارسی, with right-to-left layout) and theme (System / Light / Dark).
-- **Behavior:** Always run as Administrator, Confirm before killing processes (default on), Close to tray, Start minimized to tray, Global hotkey Ctrl+Alt+P (default on), Check for updates on startup (default on) with a **Check now** button.
+- **Behavior:** Always run as Administrator, Confirm before killing processes (default on; it governs All Ports' End task and low-risk actions, while Port Check always asks before ending a process), Close to tray, Start minimized to tray, Global hotkey Ctrl+Alt+P (default on), Check for updates on startup (default on) with a **Check now** button.
 - **Keyboard shortcuts** reference and **About** (app, Windows App SDK and .NET versions, elevation state).
 
 ### Tray, hotkey, single instance, updates
 
-- A tray icon opens the window and jumps straight to Port Check, All Ports or Range Scan; **Exit** quits. With **Close to tray**, closing the window hides it.
+- A tray icon (single click, double-click or **Open**) shows the window and jumps straight to Port Check, All Ports or Range Scan; **Exit** quits. With **Close to tray**, closing the window hides it.
 - **Ctrl+Alt+P** shows FO-PID and opens Port Check from anywhere.
 - Only one instance runs; launching again focuses the existing window.
-- On startup FO-PID checks the latest GitHub release of `AliHaydari/FO-PID` and, if newer, shows a bar with a **Download** button. Nothing is installed automatically.
+- On startup FO-PID checks the latest GitHub release of `AliHaydari/FO-PID` and, if newer, shows a bar with a **Download** button. Draft and prerelease releases are ignored. Nothing is installed automatically.
 
 ### Command line (fopid-cli)
 
@@ -172,13 +176,13 @@ fopid-cli --help | --version
 | Exit code | Meaning |
 |-----------|---------|
 | 0 | Success / port free |
-| 1 | Port blocked or occupied (`scan`: an occupied or excluded port was listed; `free`: none found; `wait`: timed out; `kill`: nothing killable, or declined) |
+| 1 | Port blocked or occupied (`scan`: an occupied or excluded port was listed; `free`: none found; `wait`: timed out; `kill`: nothing killable, or confirmation declined) |
 | 2 | Usage error |
-| 3 | Unexpected error |
+| 3 | Unexpected error, a failed `kill` (including a target that no longer verifies), or Ctrl+C during `kill` / `wait` |
 
 `scan` prints one line per port: `port status process/pid`.
 
-`kill` uses the same checks and remediation as Port Check, so protected system processes are refused and only a process that really owns the port is ended; without `--yes` it asks per process (and requires `--yes` when input is redirected). `wait` polls every 500 ms, exits 0 when the condition is met and 1 on timeout; Ctrl+C stops it with exit code 3.
+`kill` handles the same targets as Port Check: a process that owns a listener on the port, or the URL registrant when http.sys owns the socket (verdict Occupied by HTTP.SYS). Protected system processes are refused. A free port prints "Nothing holds …" and exits 0; anything not killable (portproxy, reservation, exclusion, system-owned) exits 1, as does declining the confirmation, and a failed kill exits 3 (including when the re-check no longer matches). It re-verifies the process (start time) and its socket or URL registration right before ending it. Without `--yes` it asks per process (and requires `--yes` when input is redirected). `wait` polls every 500 ms, exits 0 when the condition is met and 1 on timeout. Ctrl+C stops `kill` and `wait` cleanly with exit code 3; `check`, `free` and `scan` keep the default Ctrl+C behavior.
 
 ## Keyboard shortcuts
 
@@ -206,9 +210,9 @@ fopid-cli --help | --version
 
 **Port is "in use" but Task Manager shows nothing.** Probably *Blocked by exclusion*. Open the exclusion evidence: if the range is not administered, use **Restart WinNAT** or **Reserve port permanently**; if administered, **Delete exclusion range**; or pick a nearby free port.
 
-**PID 4 / System owns the port.** HTTP.SYS. The HTTP.SYS evidence and the IIS app pool hint show the real owner; a matching URL ACL can be removed.
+**PID 4 / System owns the port.** HTTP.SYS. The HTTP.SYS evidence and the IIS app pool hint show the real owner. End task on the URL registrant process frees the port (also with `fopid-cli kill`); a matching URL ACL can be removed too.
 
-**Some details are missing or buttons are disabled.** You are probably not elevated. Click the badge in the title bar (or use **Restart as Administrator**).
+**Some details are missing or an action fails.** You are probably not elevated. An admin-only action then fails with a message asking you to relaunch as Administrator (only End task on protected processes is disabled). Click the badge in the title bar (or use **Restart as Administrator**).
 
 **Works locally, not from another machine.** Check the **Firewall** evidence and the firewall warning.
 
@@ -216,7 +220,7 @@ fopid-cli --help | --version
 
 **The window disappeared after closing.** **Close to tray** is on; use the tray icon (Open / Exit).
 
-**Where are logs and settings?** `%LocalAppData%\FO-PID` (`logs` folder, `settings.json`, `favorites.json`, `profiles.json`).
+**Where are logs and settings?** `%LocalAppData%\FO-PID` (`logs` folder with one `fopid-yyyyMMdd.log` per day, old ones pruned; `settings.json`, `favorites.json`, `profiles.json`).
 
 **How do I review a fix?** The confirmation describes the action and shows commands where available. Process termination and removal from reserved ranges use live checks inside FO-PID.
 
@@ -252,8 +256,9 @@ netsh int ipv4 add excludedportrange protocol=tcp startport=8080 numberofports=1
 # Delete an administered exclusion range
 netsh int ipv4 delete excludedportrange protocol=tcp startport=8080 numberofports=1
 
-# Restore default TCP dynamic range (reboot required)
+# Restore default TCP dynamic range, IPv4 and IPv6 (reboot required)
 netsh int ipv4 set dynamicport tcp start=49152 num=16384
+netsh int ipv6 set dynamicport tcp start=49152 num=16384
 ```
 
 ## Build from source
