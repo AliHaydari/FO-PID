@@ -19,6 +19,6 @@ public sealed class HttpSysInspector : IHttpSysInspector
             NetshTimeout,
             elevate: false,
             ct);
-        return HttpSysStateParser.Parse(result.StandardOutput);
+        return result.ExitCode == 0 && !result.TimedOut ? HttpSysStateParser.Parse(result.StandardOutput) : [];
     }
 }

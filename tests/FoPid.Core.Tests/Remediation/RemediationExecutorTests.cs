@@ -8,6 +8,124 @@ namespace FoPid.Core.Tests.Remediation;
 
 public sealed class RemediationExecutorTests
 {
+    [Theory]
+    [InlineData(true, true, "same process")]
+    [InlineData(false, false, "no longer owns")]
+    public async Task ExecuteAsync_refuses_stale_process_or_socket_before_trying_to_end_it(
+        bool reusedPid, bool stillListening, string expectedReason)
+    {
+        const int pid = int.MaxValue;
+        var observed = new StubProcessInspector().Get(pid) with { StartTime = new DateTime(2026, 1, 1) };
+        var current = reusedPid ? observed with { StartTime = observed.StartTime!.Value.AddSeconds(1) } : observed;
+        var listener = new SocketOwner(PortProtocol.Tcp, "127.0.0.1", 8283, null, 0, TcpConnState.Listen, pid, false);
+        var sockets = new Fakes.FakeSocketTableProvider { Sockets = stillListening ? [listener] : [] };
+        var executor = new RemediationExecutor(
+            new StubProcessRunner(), new StubNetshRunner(), new StubElevationContext(isElevated: true),
+            new StubProcessInspector(current), socketTable: sockets);
+        var diagnosis = EmptyDiagnosis() with
+        {
+            Verdict = PortVerdict.OccupiedByProcess, Processes = [observed], SocketOwners = [listener]
+        };
+        var option = new RemediationOption("KILL_PROCESS", "title", "description", $"PID {pid} (stub)",
+            false, false, RemediationRisk.High, "confirm", []);
+
+        var result = await executor.ExecuteAsync(option, diagnosis, CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Contains(expectedReason, result.Message);
+    }
+
+    [Theory]
+    [InlineData(PortVerdict.OccupiedByHttpSys, true)]
+    [InlineData(PortVerdict.OccupiedByProcess, false)]
+    public async Task ExecuteAsync_accepts_an_http_sys_url_registrant_without_its_own_socket(
+        PortVerdict verdict, bool accepted)
+    {
+        const int pid = int.MaxValue;
+        var observed = new StubProcessInspector().Get(pid) with { StartTime = new DateTime(2026, 1, 1) };
+        var system = new SocketOwner(PortProtocol.Tcp, "0.0.0.0", 8283, null, 0, TcpConnState.Listen, 4, false);
+        var registration = new HttpSysRegistration(pid, "stub", [], ["http://+:8283/"]);
+        var executor = new RemediationExecutor(
+            new StubProcessRunner(), new StubNetshRunner(), new StubElevationContext(isElevated: true),
+            new StubProcessInspector(observed), socketTable: new Fakes.FakeSocketTableProvider { Sockets = [system] },
+            httpSys: new Fakes.FakeHttpSysInspector { Registrations = [registration] });
+        var diagnosis = EmptyDiagnosis() with
+        {
+            Verdict = verdict, Processes = [observed], SocketOwners = [system],
+            HttpSysRegistrations = [registration]
+        };
+        var option = new RemediationOption("KILL_PROCESS", "title", "description", $"PID {pid} (stub)",
+            false, false, RemediationRisk.High, "confirm", []);
+
+        var result = await executor.ExecuteAsync(option, diagnosis, CancellationToken.None);
+
+        // The stub PID does not exist, so getting past the ownership check ends in "already exited".
+        Assert.Equal(accepted, result.Succeeded);
+        Assert.Contains(accepted ? "already exited" : "no longer owns", result.Message);
+    }
+
+    [Theory]
+    [InlineData(null, true, false)]
+    [InlineData("http://+:8283/", false, false)]
+    [InlineData("http://+:8284/", true, false)]
+    [InlineData(null, true, true)]
+    public async Task ExecuteAsync_refuses_to_kill_an_http_sys_registrant_after_it_releases_the_port(
+        string? currentUrl, bool sameProcess, bool hasUnrelatedConnection)
+    {
+        const int pid = int.MaxValue;
+        var observed = new StubProcessInspector().Get(pid) with { StartTime = new DateTime(2026, 1, 1) };
+        var registration = new HttpSysRegistration(pid, "stub", [], ["http://+:8283/"]);
+        var system = new SocketOwner(PortProtocol.Tcp, "0.0.0.0", 8283, null, 0, TcpConnState.Listen, 4, false);
+        IReadOnlyList<SocketOwner> sockets = hasUnrelatedConnection
+            ? [system, new SocketOwner(PortProtocol.Tcp, "::1", 8283, "::1", 443, TcpConnState.Established, pid, true)]
+            : [system];
+        var httpSys = new Fakes.FakeHttpSysInspector { Registrations = [registration] };
+        var diagnosis = EmptyDiagnosis() with
+        {
+            Verdict = PortVerdict.OccupiedByHttpSys, Processes = [observed], SocketOwners = sockets,
+            HttpSysRegistrations = [registration]
+        };
+        var option = new RemediationOption("KILL_PROCESS", "title", "description", $"PID {pid} (stub)",
+            false, false, RemediationRisk.High, "confirm", []);
+        var executor = new RemediationExecutor(
+            new StubProcessRunner(), new StubNetshRunner(), new StubElevationContext(isElevated: true),
+            new StubProcessInspector(observed), socketTable: new Fakes.FakeSocketTableProvider { Sockets = sockets },
+            httpSys: httpSys);
+
+        httpSys.Registrations = currentUrl is null
+            ? []
+            : [registration with { ProcessId = sameProcess ? pid : 1234, RegisteredUrls = [currentUrl] }];
+        var result = await executor.ExecuteAsync(option, diagnosis, CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("no longer owns", result.Message);
+        Assert.Contains("8283", result.Message);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_refuses_to_kill_using_a_partial_http_sys_snapshot()
+    {
+        const int pid = int.MaxValue;
+        var observed = new StubProcessInspector().Get(pid) with { StartTime = new DateTime(2026, 1, 1) };
+        var registration = new HttpSysRegistration(pid, "stub", [], ["http://+:8283/"]);
+        var partialOutput = $"  ID: {pid}, image: stub\n  http://+:8283/\n";
+        var netsh = new FailingNetshRunner(_ => Task.FromResult(new CommandResult(-1, partialOutput, "", TimedOut: true)));
+        var executor = new RemediationExecutor(
+            new StubProcessRunner(), netsh, new StubElevationContext(isElevated: true),
+            new StubProcessInspector(observed), httpSys: new HttpSysInspector(netsh));
+        var diagnosis = EmptyDiagnosis() with
+        {
+            Verdict = PortVerdict.OccupiedByHttpSys, Processes = [observed], HttpSysRegistrations = [registration]
+        };
+        var option = new RemediationOption("KILL_PROCESS_TREE", "title", "description", $"PID {pid} (stub)",
+            false, false, RemediationRisk.High, "confirm", []);
+
+        var result = await executor.ExecuteAsync(option, diagnosis, CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("8283", result.Message);
+    }
+
     [Fact]
     public async Task ExecuteAsync_kill_process_pid4_is_refused()
     {
@@ -242,8 +360,7 @@ public sealed class RemediationExecutorTests
         var reserved = new Fakes.FakeReservedPortsProvider { Entries = ["1000-1010"] };
         var executor = new RemediationExecutor(
             processRunner, new StubNetshRunner(), new StubElevationContext(isElevated: true), new StubProcessInspector(), reserved);
-        // Planned from the diagnosis-time view; the registry changed afterwards.
-        var option = FoPid.Core.Diagnostics.RemediationPlanner.CreateRemoveReservedPort(1005, [(1000, 1010)]);
+        var option = FoPid.Core.Diagnostics.RemediationPlanner.CreateRemoveReservedPort(1005);
         reserved.Entries = ["1000-1010", "9000-9100", "junk"];
 
         var result = await executor.ExecuteAsync(option, EmptyDiagnosis(), CancellationToken.None);
@@ -260,7 +377,7 @@ public sealed class RemediationExecutorTests
         var executor = new RemediationExecutor(
             new StubProcessRunner(), new StubNetshRunner(), new StubElevationContext(isElevated: true),
             new StubProcessInspector(), reserved);
-        var option = FoPid.Core.Diagnostics.RemediationPlanner.CreateRemoveReservedPort(1005, [(1005, 1005)]);
+        var option = FoPid.Core.Diagnostics.RemediationPlanner.CreateRemoveReservedPort(1005);
 
         var result = await executor.ExecuteAsync(option, EmptyDiagnosis(), CancellationToken.None);
 
@@ -279,7 +396,7 @@ public sealed class RemediationExecutorTests
         var executor = new RemediationExecutor(
             new StubProcessRunner(), new StubNetshRunner(), new StubElevationContext(isElevated: true),
             new StubProcessInspector(), reserved);
-        var option = FoPid.Core.Diagnostics.RemediationPlanner.CreateRemoveReservedPort(1005, [(1000, 1010)]);
+        var option = FoPid.Core.Diagnostics.RemediationPlanner.CreateRemoveReservedPort(1005);
 
         var result = await executor.ExecuteAsync(option, EmptyDiagnosis(), CancellationToken.None);
 
@@ -298,7 +415,7 @@ public sealed class RemediationExecutorTests
         var executor = new RemediationExecutor(
             new StubProcessRunner(), new StubNetshRunner(), new StubElevationContext(isElevated: true),
             new StubProcessInspector(), reserved);
-        var option = FoPid.Core.Diagnostics.RemediationPlanner.CreateRemoveReservedPort(1005, [(1000, 1010)]);
+        var option = FoPid.Core.Diagnostics.RemediationPlanner.CreateRemoveReservedPort(1005);
 
         var result = await executor.ExecuteAsync(option, EmptyDiagnosis(), CancellationToken.None);
 
@@ -310,7 +427,7 @@ public sealed class RemediationExecutorTests
     public async Task ExecuteAsync_add_firewall_rule_is_dispatched_to_the_command_runner()
     {
         var executor = CreateExecutor(isElevated: true);
-        var option = FoPid.Core.Diagnostics.RemediationPlanner.CreateAddFirewallRule(8080, PortProtocol.Tcp);
+        var option = FoPid.Core.Diagnostics.RemediationPlanner.CreateAddFirewallRule(8080, PortProtocol.Tcp, @"C:\app.exe", "private");
 
         var result = await executor.ExecuteAsync(option, EmptyDiagnosis(), CancellationToken.None);
 

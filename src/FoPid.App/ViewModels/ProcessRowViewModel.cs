@@ -139,7 +139,7 @@ public sealed partial class ProcessRowViewModel : ObservableObject
                 RequiresReboot: false,
                 Risk: RemediationRisk.High,
                 "Remediation.KillProcessTree.Confirm",
-                (string[])[$"taskkill /PID {Process.ProcessId} /T"])
+                [])
             : new RemediationOption(
                 "KILL_PROCESS",
                 "Remediation.KillProcess.Title",
@@ -149,5 +149,5 @@ public sealed partial class ProcessRowViewModel : ObservableObject
                 RequiresReboot: false,
                 Risk: RemediationRisk.High,
                 "Remediation.KillProcess.Confirm",
-                (string[])[$"taskkill /PID {Process.ProcessId}"]);
+                []);
 }

@@ -186,7 +186,7 @@ public static class Strings
         ["Warning.FirewallInboundBlocked.Title"] = "Firewall may block inbound connections",
         ["Warning.FirewallInboundBlocked.Detail"] = "Windows Firewall has no allow rule for port {0}, so inbound connections from other machines may be blocked.",
         ["Warning.LoopbackOnly.Title"] = "Listening on localhost only",
-        ["Warning.LoopbackOnly.Detail"] = "Port {0} is bound to a loopback address, so only this computer can connect. Other devices, and containers or WSL2 in the default NAT networking mode, cannot reach it (WSL2 mirrored networking can). To allow remote access, the app must listen on 0.0.0.0 or a network address.",
+        ["Warning.LoopbackOnly.Detail"] = "Port {0} accepts connections only from this computer (loopback). Other devices cannot reach it, and neither can containers or WSL2 in the default NAT networking mode; WSL2 mirrored networking can, through 127.0.0.1 only (not ::1). To allow access from other devices, the app must listen on 0.0.0.0 or a network address.",
 
         // Settings
         ["Settings.Title"] = "Settings",
@@ -497,7 +497,7 @@ public static class Strings
         ["Warning.FirewallInboundBlocked.Title"] = "فایروال ممکن است اتصالات ورودی را مسدود کند",
         ["Warning.FirewallInboundBlocked.Detail"] = "برای پورت {0} در فایروال ویندوز قانون مجاز وجود ندارد؛ ممکن است اتصالات ورودی از سایر دستگاه‌ها مسدود شود.",
         ["Warning.LoopbackOnly.Title"] = "فقط روی localhost گوش می‌دهد",
-        ["Warning.LoopbackOnly.Detail"] = "پورت {0} به آدرس loopback متصل است و فقط همین کامپیوتر می‌تواند به آن وصل شود. سایر دستگاه‌ها و همچنین کانتینرها یا WSL2 در حالت شبکه‌ی پیش‌فرض NAT به آن دسترسی ندارند (در حالت شبکه‌ی mirrored در WSL2 دسترسی ممکن است). برای دسترسی از راه دور، برنامه باید روی 0.0.0.0 یا یک آدرس شبکه گوش دهد.",
+        ["Warning.LoopbackOnly.Detail"] = "پورت {0} فقط از همین کامپیوتر اتصال می‌پذیرد (loopback). دستگاه‌های دیگر و همچنین کانتینرها یا WSL2 در حالت شبکهٔ پیش‌فرض (NAT) به آن دسترسی ندارند؛ در حالت mirrored، ‏WSL2 فقط از طریق 127.0.0.1 (نه ::1) می‌تواند وصل شود. برای دسترسی از دستگاه‌های دیگر، برنامه باید روی 0.0.0.0 یا یک آدرس شبکه گوش دهد.",
 
         // Settings
         ["Settings.Title"] = "تنظیمات",

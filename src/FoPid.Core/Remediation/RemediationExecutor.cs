@@ -21,15 +21,21 @@ public sealed class RemediationExecutor : IRemediationExecutor
     private readonly IElevationContext _elevation;
     private readonly IProcessInspector _processInspector;
     private readonly IReservedPortsProvider? _reservedPorts;
+    private readonly ISocketTableProvider? _socketTable;
+    private readonly IHttpSysInspector? _httpSys;
 
     public RemediationExecutor(
         IProcessRunner processRunner,
         INetshRunner netshRunner,
         IElevationContext elevation,
         IProcessInspector processInspector,
-        IReservedPortsProvider? reservedPorts = null)
+        IReservedPortsProvider? reservedPorts = null,
+        ISocketTableProvider? socketTable = null,
+        IHttpSysInspector? httpSys = null)
     {
         _reservedPorts = reservedPorts;
+        _socketTable = socketTable;
+        _httpSys = httpSys;
         _processRunner = processRunner;
         _netshRunner = netshRunner;
         _elevation = elevation;
@@ -51,8 +57,8 @@ public sealed class RemediationExecutor : IRemediationExecutor
         {
             return option.Id switch
             {
-                "KILL_PROCESS" => await KillProcessAsync(option, entireTree: false, ct),
-                "KILL_PROCESS_TREE" => await KillProcessAsync(option, entireTree: true, ct),
+                "KILL_PROCESS" => await KillProcessAsync(option, diagnosis, entireTree: false, ct),
+                "KILL_PROCESS_TREE" => await KillProcessAsync(option, diagnosis, entireTree: true, ct),
                 "STOP_SERVICE" => await StopServiceAsync(option, ct),
                 "RESTART_WINNAT" => await RunEquivalentCommandsAsync(option, ct),
                 "DELETE_EXCLUSION" => await DeleteExclusionAsync(option, diagnosis, ct),
@@ -83,9 +89,11 @@ public sealed class RemediationExecutor : IRemediationExecutor
 
     private async Task<RemediationResult> KillProcessAsync(
         RemediationOption option,
+        PortDiagnosis diagnosis,
         bool entireTree,
         CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         if (!TryParsePid(option.Argument, out var pid))
             return Fail($"Could not parse PID from '{option.Argument}'.");
 
@@ -94,32 +102,59 @@ public sealed class RemediationExecutor : IRemediationExecutor
         if (validation is not null)
             return validation;
 
+        var expected = diagnosis.Processes.FirstOrDefault(p => p.ProcessId == pid);
+        if (expected?.StartTime is not { } startTime || procInfo.StartTime != startTime)
+            return Fail($"PID {pid} could not be verified as the same process. Check the port again.");
+
+        var viaHttpSys = RemediationPlanner.IsHttpSysRegistrant(diagnosis, pid);
+        if (viaHttpSys ? _httpSys is null : _socketTable is null)
+            return Fail("Port ownership could not be verified.");
+
+        var expectedSockets = diagnosis.SocketOwners.Where(s =>
+            s.ProcessId == pid && s.LocalPort == diagnosis.Port && s.Protocol == diagnosis.Protocol).ToList();
+        if (expectedSockets.Any(s => PortDiagnosticEngine.IsListener(s, diagnosis.Protocol)))
+            expectedSockets.RemoveAll(s => !PortDiagnosticEngine.IsListener(s, diagnosis.Protocol));
+
+        async Task<bool> StillOwnsPortAsync()
+        {
+            if (!viaHttpSys)
+                return expectedSockets.Count > 0 && _socketTable!.GetAll().Any(expectedSockets.Contains);
+
+            // HTTP.sys owns the socket, so verify the current URL registration for the app's PID.
+            var registrations = await _httpSys!.GetRegistrationsAsync(ct);
+            return registrations.Any(r => r.ProcessId == pid && PortDiagnosticEngine.HttpSysCoversPort(r, diagnosis.Port));
+        }
+
         Process? process = null;
         try
         {
-            process = Process.GetProcessById(pid);
-        }
-        catch (ArgumentException)
-        {
-            return Success("Process has already exited.");
-        }
+            if (!await StillOwnsPortAsync())
+                return Fail($"PID {pid} no longer owns the selected port {diagnosis.Port} or ownership could not be verified. Check the port again.");
 
-        try
-        {
+            try
+            {
+                process = Process.GetProcessById(pid);
+            }
+            catch (ArgumentException)
+            {
+                return Success("Process has already exited.");
+            }
+
+            // Retain a handle to the instance verified below rather than reopening a reused PID.
+            _ = process.SafeHandle;
+            if (process.StartTime != startTime)
+                return Fail($"PID {pid} could not be verified as the same process. Check the port again.");
+
+            ct.ThrowIfCancellationRequested();
             if (!entireTree && procInfo.HasMainWindow)
             {
                 process.CloseMainWindow();
-                try
-                {
-                    await Task.Delay(TimeSpan.FromSeconds(3), ct);
-                }
-                catch (OperationCanceledException)
-                {
-                    throw;
-                }
+                await Task.Delay(TimeSpan.FromSeconds(3), ct);
+                if (!process.HasExited && !await StillOwnsPortAsync())
+                    return Success($"PID {pid} no longer has verified ownership of port {diagnosis.Port}. Forced termination was skipped.");
             }
 
-            process.Refresh();
+            ct.ThrowIfCancellationRequested();
             if (!process.HasExited)
                 process.Kill(entireTree);
 
@@ -136,9 +171,13 @@ public sealed class RemediationExecutor : IRemediationExecutor
         {
             return Fail("Operation cancelled.");
         }
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
+        {
+            return Fail($"Could not verify or terminate PID {pid}: {ex.Message}");
+        }
         finally
         {
-            process.Dispose();
+            process?.Dispose();
         }
     }
 
@@ -229,7 +268,7 @@ public sealed class RemediationExecutor : IRemediationExecutor
         if (elevationCheck is not null)
             return elevationCheck;
 
-        if (_reservedPorts is null || !int.TryParse(option.Argument, out var port))
+        if (_reservedPorts is null || !int.TryParse(option.Argument, out var port) || port is < 1 or > 65535)
             return Fail("Cannot remove the reserved port: no registry access or invalid port.");
 
         try

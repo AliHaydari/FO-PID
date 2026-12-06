@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using FoPid.Core.Model;
 using FoPid.Core.Platform;
 using FoPid.Core.Providers;
@@ -11,48 +12,69 @@ namespace FoPid.Core.Tests.Remediation;
 public sealed class RemediationExecutorKillTests
 {
     [Fact]
-    public async Task ExecuteAsync_kill_process_terminates_spawned_notepad()
+    public async Task ExecuteAsync_kill_process_terminates_the_spawned_loopback_listener()
     {
-        using var notepad = Process.Start(new ProcessStartInfo
+        var start = new ProcessStartInfo
         {
-            FileName = "notepad.exe",
-            UseShellExecute = true,
-        });
+            FileName = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+        };
+        const string script = """
+            $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+            $listener.Start()
+            [Console]::WriteLine($listener.LocalEndpoint.Port)
+            Start-Sleep -Seconds 30
+            """;
+        foreach (var arg in new[] { "-NoProfile", "-NonInteractive", "-EncodedCommand",
+                     Convert.ToBase64String(Encoding.Unicode.GetBytes(script)) })
+            start.ArgumentList.Add(arg);
 
-        Assert.NotNull(notepad);
+        using var worker = Process.Start(start);
+        Assert.NotNull(worker);
         try
         {
-            notepad.Refresh();
-            Assert.False(notepad.HasExited);
+            var output = await worker.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.True(int.TryParse(output, out var port), $"Expected a loopback port, got '{output}'.");
+            var inspector = new ProcessInspector(new ServiceInspector());
+            var sockets = new SocketTableProvider();
+            var owner = inspector.Get(worker.Id);
+            var binding = Assert.Single(sockets.GetAll(), s => s.ProcessId == worker.Id
+                && s.LocalPort == port && s.Protocol == PortProtocol.Tcp && s.State == TcpConnState.Listen);
 
             var executor = new RemediationExecutor(
                 new ProcessRunner(),
                 new NetshRunner(new ProcessRunner()),
                 new ElevationContext(),
-                new ProcessInspector(new ServiceInspector()));
+                inspector,
+                socketTable: sockets);
 
             var option = new RemediationOption(
                 "KILL_PROCESS",
                 "Remediation.KillProcess.Title",
                 "Remediation.KillProcess.Description",
-                $"PID {notepad.Id} (notepad)",
+                $"PID {worker.Id} ({owner.Name})",
                 RequiresElevation: false,
                 RequiresReboot: false,
                 RemediationRisk.High,
                 "Remediation.KillProcess.Confirm",
-                [$"taskkill /PID {notepad.Id}"]);
+                []);
 
-            var result = await executor.ExecuteAsync(option, EmptyDiagnosis(), CancellationToken.None);
+            var diagnosis = EmptyDiagnosis() with
+            {
+                Port = port, Verdict = PortVerdict.OccupiedByProcess, Processes = [owner], SocketOwners = [binding]
+            };
+            var result = await executor.ExecuteAsync(option, diagnosis, CancellationToken.None);
 
             Assert.True(result.Succeeded, result.Message);
-            notepad.Refresh();
-            Assert.True(notepad.HasExited);
+            await worker.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
         }
         finally
         {
-            if (!notepad.HasExited)
+            if (!worker.HasExited)
             {
-                try { notepad.Kill(entireProcessTree: true); } catch { }
+                try { worker.Kill(); } catch (InvalidOperationException) { }
             }
         }
     }

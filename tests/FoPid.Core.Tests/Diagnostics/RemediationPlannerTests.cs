@@ -17,7 +17,7 @@ public sealed class RemediationPlannerTests
       [svc]);
 
     var diagnosis = MakeDiagnosis(
-      PortVerdict.OccupiedByProcess,
+      PortVerdict.OccupiedByProcess, port: 8080,
       processes: [proc],
       sockets: [Listener("0.0.0.0", pid: 1234)]);
 
@@ -28,6 +28,31 @@ public sealed class RemediationPlannerTests
     Assert.True(stopIndex >= 0);
     Assert.True(killIndex >= 0);
     Assert.True(stopIndex < killIndex);
+  }
+
+  [Fact]
+  public void Plan_http_sys_offers_kill_for_the_url_registrant_but_not_for_other_processes()
+  {
+    var registrant = new ProcessInfo(
+      4892, "selfhost", null, null, null, null, null, null, null, null, false, null, false, null, []);
+    var other = registrant with { ProcessId = 5000, Name = "client" };
+    var diagnosis = MakeDiagnosis(
+      PortVerdict.OccupiedByHttpSys, port: 8080,
+      processes: [registrant, other],
+      sockets: [Listener("0.0.0.0", pid: 4)]) with
+    {
+      HttpSysRegistrations = [new HttpSysRegistration(4892, "selfhost", [], ["http://+:8080/"])]
+    };
+
+    var killPids = _planner.Plan(diagnosis)
+      .Where(o => o.Id is "KILL_PROCESS" or "KILL_PROCESS_TREE")
+      .Select(o => o.Argument)
+      .ToList();
+
+    Assert.Equal(2, killPids.Count);
+    Assert.All(killPids, a => Assert.Contains("PID 4892", a));
+    Assert.True(RemediationPlanner.IsKillTarget(diagnosis, 4892));
+    Assert.False(RemediationPlanner.IsKillTarget(diagnosis, 5000));
   }
 
   [Fact]
@@ -104,27 +129,24 @@ public sealed class RemediationPlannerTests
     Assert.DoesNotContain(reserve.EquivalentCommands, c => c.StartsWith("netsh int ipv4", StringComparison.Ordinal));
   }
 
-  [Theory]
-  [InlineData(1000, "reg add \"HKLM\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\" /v ReservedPorts /t REG_MULTI_SZ /d \"1001-1010\" /f")]
-  [InlineData(1005, "reg add \"HKLM\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\" /v ReservedPorts /t REG_MULTI_SZ /d \"1000-1004\\01006-1010\" /f")]
-  [InlineData(1010, "reg add \"HKLM\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\" /v ReservedPorts /t REG_MULTI_SZ /d \"1000-1009\" /f")]
-  public void RemoveReservedPort_splits_the_range_around_the_port(int port, string expected)
+  [Fact]
+  public void RemoveReservedPort_offers_only_the_live_registry_action()
   {
-    var option = RemediationPlanner.CreateRemoveReservedPort(port, [(1000, 1010)]);
+    var option = RemediationPlanner.CreateRemoveReservedPort(1005);
 
     Assert.Equal("REMOVE_RESERVED_PORT", option.Id);
-    Assert.Equal(expected, Assert.Single(option.EquivalentCommands));
+    Assert.Equal("1005", option.Argument);
+    Assert.Empty(option.EquivalentCommands);
     Assert.True(option.RequiresElevation);
     Assert.True(option.RequiresReboot);
     Assert.Equal(RemediationRisk.Medium, option.Risk);
   }
 
   [Fact]
-  public void RemoveReservedPort_keeps_other_entries_in_order_and_drops_a_one_port_range()
+  public void RemovePort_keeps_other_entries_in_order_and_drops_a_one_port_range()
   {
-    var option = RemediationPlanner.CreateRemoveReservedPort(50, [(10, 20), (50, 50), (30, 40), (45, 55)]);
-
-    Assert.Contains(@"/d ""10-20\030-40\045-49\051-55""", Assert.Single(option.EquivalentCommands));
+    Assert.Equal(["10-20", "30-40", "45-49", "51-55"],
+      RemediationPlanner.RemovePort(["10-20", "50-50", "30-40", "45-55"], 50));
   }
 
   [Theory]
@@ -167,29 +189,19 @@ public sealed class RemediationPlannerTests
   }
 
   [Fact]
-  public void RemoveReservedPort_deletes_the_value_when_nothing_remains()
-  {
-    var option = RemediationPlanner.CreateRemoveReservedPort(50, [(50, 50)]);
-
-    Assert.Equal(
-      @"reg delete ""HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters"" /v ReservedPorts /f",
-      Assert.Single(option.EquivalentCommands));
-  }
-
-  [Fact]
-  public void Plan_BlockedPrivileged_offers_relaunch_first_then_winnat_when_not_elevated()
+  public void Plan_BlockedPrivileged_offers_only_relaunch_when_not_elevated()
   {
     var options = _planner.Plan(MakeDiagnosis(PortVerdict.BlockedPrivileged, wasElevated: false));
 
-    Assert.Equal(["RELAUNCH_ELEVATED", "RESTART_WINNAT"], options.Select(o => o.Id));
+    Assert.Equal("RELAUNCH_ELEVATED", Assert.Single(options).Id);
   }
 
   [Fact]
-  public void Plan_BlockedPrivileged_offers_only_winnat_when_elevated()
+  public void Plan_BlockedPrivileged_offers_no_system_change_when_elevated()
   {
     var options = _planner.Plan(MakeDiagnosis(PortVerdict.BlockedPrivileged));
 
-    Assert.Equal("RESTART_WINNAT", Assert.Single(options).Id);
+    Assert.Empty(options);
   }
 
   [Theory]
@@ -199,13 +211,14 @@ public sealed class RemediationPlannerTests
   {
     var diagnosis = MakeDiagnosis(
       PortVerdict.OccupiedByProcess, protocol: protocol, port: 8080,
+      processes: [Proc(1, "server", path: @"C:\server.exe")],
       sockets: [Listener("0.0.0.0", protocol)],
       firewall: FirewallStatus.NoRuleDefaultBlock);
 
     var rule = _planner.Plan(diagnosis).Single(o => o.Id == "ADD_FIREWALL_RULE");
 
     Assert.Equal(
-      $"netsh advfirewall firewall add rule name=\"FO-PID {proto} 8080\" dir=in action=allow protocol={proto} localport=8080 profile=public",
+      $"netsh advfirewall firewall add rule name=\"FO-PID {proto} 8080\" dir=in action=allow protocol={proto} localport=8080 program=\"C:\\server.exe\" profile=public",
       Assert.Single(rule.EquivalentCommands));
     Assert.True(rule.RequiresElevation);
     Assert.Equal(RemediationRisk.Medium, rule.Risk);
@@ -228,7 +241,7 @@ public sealed class RemediationPlannerTests
   }
 
   [Fact]
-  public void Plan_firewall_rule_omits_program_when_listeners_have_different_paths()
+  public void Plan_does_not_add_firewall_rule_when_listeners_have_different_paths()
   {
     var diagnosis = MakeDiagnosis(
       PortVerdict.OccupiedByProcess, port: 8080,
@@ -236,22 +249,32 @@ public sealed class RemediationPlannerTests
       sockets: [Listener("0.0.0.0", pid: 7), Listener("0.0.0.0", pid: 8)],
       firewall: FirewallStatus.NoRuleDefaultBlock);
 
-    var command = _planner.Plan(diagnosis).Single(o => o.Id == "ADD_FIREWALL_RULE").EquivalentCommands[0];
-
-    Assert.DoesNotContain("program=", command);
+    Assert.DoesNotContain(_planner.Plan(diagnosis), o => o.Id == "ADD_FIREWALL_RULE");
   }
 
-  [Fact]
-  public void Plan_firewall_rule_omits_profile_when_none_is_known()
+  [Theory]
+  [InlineData("")]
+  [InlineData("Any")]
+  public void Plan_does_not_add_firewall_rule_without_a_known_profile(string profiles)
   {
     var diagnosis = MakeDiagnosis(
       PortVerdict.OccupiedByProcess, port: 8080,
+      processes: [Proc(1, "server", path: @"C:\server.exe")],
       sockets: [Listener("0.0.0.0")],
-      firewall: FirewallStatus.NoRuleDefaultBlock, activeProfiles: "");
+      firewall: FirewallStatus.NoRuleDefaultBlock, activeProfiles: profiles);
 
-    var command = _planner.Plan(diagnosis).Single(o => o.Id == "ADD_FIREWALL_RULE").EquivalentCommands[0];
+    Assert.DoesNotContain(_planner.Plan(diagnosis), o => o.Id == "ADD_FIREWALL_RULE");
+  }
 
-    Assert.DoesNotContain("profile=", command);
+  [Fact]
+  public void Plan_does_not_add_firewall_rule_without_a_program_path()
+  {
+    var diagnosis = MakeDiagnosis(
+      PortVerdict.OccupiedByProcess, port: 8080,
+      processes: [Proc(1, "server")], sockets: [Listener("0.0.0.0")],
+      firewall: FirewallStatus.NoRuleDefaultBlock);
+
+    Assert.DoesNotContain(_planner.Plan(diagnosis), o => o.Id == "ADD_FIREWALL_RULE");
   }
 
   [Fact]
@@ -304,7 +327,7 @@ public sealed class RemediationPlannerTests
   {
     var svc = new ServiceInfo("Client", "Client service", "Running", 20, true, "Auto");
     var diagnosis = MakeDiagnosis(
-      PortVerdict.OccupiedByProcess,
+      PortVerdict.OccupiedByProcess, port: 8080,
       processes: [Proc(10, "server"), Proc(20, "client", services: svc)],
       sockets:
       [
@@ -315,7 +338,11 @@ public sealed class RemediationPlannerTests
     var options = _planner.Plan(diagnosis);
 
     Assert.Equal(2, options.Count(o => o.Id is "KILL_PROCESS" or "KILL_PROCESS_TREE"));
-    Assert.All(options.Where(o => o.Id is "KILL_PROCESS" or "KILL_PROCESS_TREE"), o => Assert.Contains("PID 10", o.Argument));
+    Assert.All(options.Where(o => o.Id is "KILL_PROCESS" or "KILL_PROCESS_TREE"), o =>
+    {
+      Assert.Contains("PID 10", o.Argument);
+      Assert.Empty(o.EquivalentCommands);
+    });
     Assert.DoesNotContain(options, o => o.Id == "STOP_SERVICE");
   }
 
@@ -323,7 +350,7 @@ public sealed class RemediationPlannerTests
   public void Plan_udp_rows_count_as_listeners_for_kill()
   {
     var diagnosis = MakeDiagnosis(
-      PortVerdict.OccupiedByProcess,
+      PortVerdict.OccupiedByProcess, port: 8080,
       protocol: PortProtocol.Udp,
       processes: [Proc(10, "udpapp")],
       sockets: [Listener("0.0.0.0", PortProtocol.Udp, pid: 10)]);

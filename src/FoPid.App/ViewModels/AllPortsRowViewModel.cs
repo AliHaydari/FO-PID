@@ -56,5 +56,7 @@ public sealed partial class AllPortsRowViewModel : ObservableObject
 
     public string? ExecutablePath { get; init; }
 
+    public DateTime? ProcessStartTime { get; init; }
+
     public bool IsProtected { get; init; }
 }
