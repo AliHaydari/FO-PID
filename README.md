@@ -101,7 +101,7 @@ Enter a port and protocol and FO-PID runs a full diagnosis (budget about 10 seco
 | Blocked by exclusion | The bind was denied (`10013`) and the port is inside a Windows excluded port range; no process owns it. |
 | Blocked by reservation | The bind was denied (`10013`) and the port is permanently reserved in the registry (`ReservedPorts`), with no matching exclusion; the fix removes only this port from the ranges. |
 | Occupied by portproxy | A `netsh` portproxy rule uses it (TCP only). |
-| Blocked by the system | Access denied (`10013`) without a clearer cause. Restart as Administrator is available for further diagnosis in a standard-user session. |
+| Blocked by the system | Access denied (`10013`) without a clearer cause. Restart as Administrator is available for further diagnosis in a standard-user session. A matching URL ACL may also have its own removal card. |
 | Could not determine | Not enough data; check the evidence. |
 
 **Owner hints.** Under the verdict: the **Docker container** (matched via `docker ps` when Docker is on PATH), the **WSL** distributions (when the owner is a WSL helper such as `wslrelay` or `vmmem`), or the **IIS application pool** (when HTTP.SYS holds the port and the request queue is named).
@@ -112,7 +112,7 @@ Enter a port and protocol and FO-PID runs a full diagnosis (budget about 10 seco
 
 Stop service, Restart WinNAT, Delete exclusion range, Reserve port permanently, Remove port from reserved ranges (reboot), Restore default dynamic port range (reboot), Delete URL ACL, Delete portproxy rule, Allow inbound connections in the firewall, Restart as Administrator, Copy commands.
 
-Restart WinNAT is offered for a non-administered exclusion; Reserve port permanently also stops and restarts WinNAT (a brief Docker/WSL drop), and FO-PID starts WinNAT again if such an action fails or is cancelled. The firewall action adds an inbound allow rule named `FO-PID TCP <port>` / `FO-PID UDP <port>` for the program on the active profiles (Occupied by process only). portproxy and URL ACL evidence, and their fixes, apply to TCP only.
+Restart WinNAT is offered for a non-administered exclusion. Reserve port permanently also stops and restarts WinNAT, which can briefly interrupt Docker and WSL connections. If an action fails or is cancelled after stopping WinNAT, FO-PID tries to start it again. The firewall action adds an inbound allow rule named `FO-PID TCP <port>` / `FO-PID UDP <port>` for the program on the active profiles (Occupied by process only). portproxy and URL ACL evidence, and their fixes, apply to TCP only.
 
 Critical system processes (PID 0/4, `lsass`, `csrss`, ...) can never be ended; sensitive ones (`svchost`, `explorer`, ...) get an extra warning and their End task / End process tree sit behind the **…** menu. End task and End process tree appear only for a process that holds the port (TCP listener, any UDP socket, or the http.sys URL registrant). End task first asks a windowed app to close, waits 3 s and force-ends it only if it still holds the port; End process tree ends it and its children immediately. FO-PID re-verifies the process (start time) and its socket or URL registration first, and refuses to end itself, its parent, or an elevated process when it is not elevated. Port Check always asks before ending a process.
 
@@ -210,7 +210,7 @@ fopid-cli --help | --version
 
 **Port is "in use" but Task Manager shows nothing.** Probably *Blocked by exclusion*. Open the exclusion evidence: if the range is not administered, use **Restart WinNAT** or **Reserve port permanently**; if administered, **Delete exclusion range**; or pick a nearby free port.
 
-**PID 4 / System owns the port.** HTTP.SYS. The HTTP.SYS evidence and the IIS app pool hint show the real owner. End task on the URL registrant process frees the port (also with `fopid-cli kill`); a matching URL ACL can be removed too.
+**PID 4 / System owns the port.** If the verdict is **Occupied by HTTP.SYS**, check the HTTP.SYS evidence and IIS app pool hint for the URL registrants. Use **End task** on a registrant or run `fopid-cli kill <port>`. A shared port stays occupied while another URL registration is active. A matching URL ACL can be removed separately.
 
 **Some details are missing or an action fails.** You are probably not elevated. An admin-only action then fails with a message asking you to relaunch as Administrator (only End task on protected processes is disabled). Click the badge in the title bar (or use **Restart as Administrator**).
 
