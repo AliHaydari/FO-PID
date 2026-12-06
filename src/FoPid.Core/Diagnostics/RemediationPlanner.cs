@@ -1,4 +1,5 @@
 using FoPid.Core.Model;
+using FoPid.Core.Providers;
 using FoPid.Core.Remediation;
 
 namespace FoPid.Core.Diagnostics;
@@ -166,6 +167,30 @@ public sealed class RemediationPlanner
             Risk: RemediationRisk.High,
             "Remediation.KillProcessTree.Confirm",
             [$"taskkill /PID {proc.ProcessId} /T"]);
+
+    /// <summary>
+    /// Removes <paramref name="port"/> from the raw ReservedPorts entries. Only "start-end" entries (trimmed) that
+    /// contain the port are split; every other entry is kept verbatim and in order.
+    /// </summary>
+    public static IReadOnlyList<string> RemovePort(IReadOnlyList<string> entries, int port)
+    {
+        var result = new List<string>();
+        foreach (var entry in entries)
+        {
+            if (!ReservedPortsProvider.TryParseRange(entry, out var start, out var end) || port < start || port > end)
+            {
+                result.Add(entry);
+                continue;
+            }
+
+            if (start < port)
+                result.Add($"{start}-{port - 1}");
+            if (port < end)
+                result.Add($"{port + 1}-{end}");
+        }
+
+        return result;
+    }
 
     public static RemediationOption CreateRemoveReservedPort(int port, IReadOnlyList<(int Start, int End)> ranges)
     {

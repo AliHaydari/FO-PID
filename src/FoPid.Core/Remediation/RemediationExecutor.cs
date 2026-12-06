@@ -20,13 +20,16 @@ public sealed class RemediationExecutor : IRemediationExecutor
     private readonly INetshRunner _netshRunner;
     private readonly IElevationContext _elevation;
     private readonly IProcessInspector _processInspector;
+    private readonly IReservedPortsProvider? _reservedPorts;
 
     public RemediationExecutor(
         IProcessRunner processRunner,
         INetshRunner netshRunner,
         IElevationContext elevation,
-        IProcessInspector processInspector)
+        IProcessInspector processInspector,
+        IReservedPortsProvider? reservedPorts = null)
     {
+        _reservedPorts = reservedPorts;
         _processRunner = processRunner;
         _netshRunner = netshRunner;
         _elevation = elevation;
@@ -55,7 +58,7 @@ public sealed class RemediationExecutor : IRemediationExecutor
                 "DELETE_EXCLUSION" => await DeleteExclusionAsync(option, diagnosis, ct),
                 "RESERVE_PORT_PERSISTENT" => await RunEquivalentCommandsAsync(option, ct),
                 "FIX_DYNAMIC_PORT_RANGE" => await RunEquivalentCommandsAsync(option, ct),
-                "REMOVE_RESERVED_PORT" => await RunEquivalentCommandsAsync(option, ct),
+                "REMOVE_RESERVED_PORT" => RemoveReservedPort(option),
                 "ADD_FIREWALL_RULE" => await RunEquivalentCommandsAsync(option, ct),
                 "DELETE_URLACL" => await DeleteUrlAclAsync(option, ct),
                 "DELETE_PORTPROXY" => await DeletePortProxyAsync(option, ct),
@@ -219,6 +222,32 @@ public sealed class RemediationExecutor : IRemediationExecutor
         return await RunEquivalentCommandsAsync(option, ct);
     }
 
+    // Re-reads the registry now: entries added since the diagnosis, or that the parser cannot read, must survive.
+    private RemediationResult RemoveReservedPort(RemediationOption option)
+    {
+        var elevationCheck = RequireElevation(option);
+        if (elevationCheck is not null)
+            return elevationCheck;
+
+        if (_reservedPorts is null || !int.TryParse(option.Argument, out var port))
+            return Fail("Cannot remove the reserved port: no registry access or invalid port.");
+
+        try
+        {
+            var current = _reservedPorts.ReadRawEntries();
+            var updated = RemediationPlanner.RemovePort(current, port);
+            if (updated.SequenceEqual(current))
+                return Success($"Port {port} is no longer reserved.");
+
+            _reservedPorts.WriteRawEntries(updated);
+            return Success($"Removed port {port} from the reserved port ranges.");
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        {
+            return Fail($"Could not update the ReservedPorts registry value: {ex.Message}");
+        }
+    }
+
     private async Task<RemediationResult> DeleteUrlAclAsync(RemediationOption option, CancellationToken ct)
     {
         var elevationCheck = RequireElevation(option);
@@ -362,16 +391,6 @@ public sealed class RemediationExecutor : IRemediationExecutor
             return await _processRunner.RunAsync(
                 Path.Combine(Environment.SystemDirectory, "net.exe"),
                 command["net ".Length..],
-                CommandTimeout,
-                elevate: true,
-                ct);
-        }
-
-        if (command.StartsWith("reg ", StringComparison.OrdinalIgnoreCase))
-        {
-            return await _processRunner.RunAsync(
-                Path.Combine(Environment.SystemDirectory, "reg.exe"),
-                command["reg ".Length..],
                 CommandTimeout,
                 elevate: true,
                 ct);
