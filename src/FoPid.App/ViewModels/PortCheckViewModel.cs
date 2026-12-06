@@ -570,8 +570,9 @@ public partial class PortCheckViewModel : ObservableObject
     }
 
     // Deleting a URL ACL or adding a firewall rule never frees a port, so neither is the recommended action.
+    // The cause of an unexplained 10013 is unknown, so nothing is recommended for it.
     public static RemediationOption? PickPrimary(IReadOnlyList<RemediationOption> options, PortVerdict verdict) =>
-        verdict == PortVerdict.Free
+        verdict is PortVerdict.Free or PortVerdict.BlockedPrivileged
             ? null
             : options
                 .Where(o => o.Id is not ("COPY_COMMANDS" or "DELETE_URLACL" or "ADD_FIREWALL_RULE"))
