@@ -168,15 +168,15 @@ Below the verdict, each available fix is a card with a description, badges and a
 | **Restart WinNAT** | Exclusion-related blocks, or *Blocked by the system* | Releases automatic exclusions. May briefly drop Docker/WSL connections. |
 | **Delete exclusion range** | An **administered** exclusion matches | Not for automatic Hyper-V ranges. |
 | **Reserve port permanently** | An exclusion blocks a port you want | Creates a persistent administered exclusion so Hyper-V cannot reclaim it. |
-| **Remove port from reserved ranges** | *Blocked by reservation* | Edits the registry `ReservedPorts` value so only this port is removed; other reserved ports are kept. **Reboot required.** |
+| **Remove port from reserved ranges** | *Blocked by reservation* | Reads the current `ReservedPorts` registry value and removes the selected port inside FO-PID. **Reboot required.** |
 | **Restore default dynamic port range** | Abnormal TCP dynamic range | Resets to 49152–65535. **Reboot required.** |
 | **Delete URL ACL** | A URL reservation matches | Removes the reservation. |
 | **Delete portproxy rule** | A portproxy rule matches | Removes the forwarding rule. |
-| **Allow inbound connections in the firewall** | A process listens on the port and Windows Firewall has no allow rule (default block) | Adds an inbound allow rule (`netsh advfirewall firewall add rule ...`), limited to the listening program (when it is unambiguous) and the current network profile. Needs a non-loopback listener. Makes the port reachable; it does not free it, so it is never marked **Recommended**. Not offered for loopback-only listeners or when a block rule exists. |
+| **Allow inbound connections in the firewall** | A non-loopback listener has one known executable path, the active network profiles are known, and Windows Firewall reports default blocking | Adds an inbound allow rule for that executable, port and protocol on the active profiles. |
 | **Restart as Administrator** | Not elevated and admin is needed | Relaunches FO-PID elevated. |
-| **Copy commands** | Any remediation | Copies the equivalent `netsh` / `net` commands for manual execution. |
+| **Copy commands** | A remediation provides a command | Copies the available `netsh` / `net` commands for manual execution. |
 
-Actions show a **confirmation dialog** (with the command that will run) and many need **Administrator** rights, triggering a UAC prompt.
+The **confirmation dialog** shows commands where available. Process termination and registry reservation removal verify the current state inside FO-PID. Several actions require **Administrator** rights.
 
 ### Health warnings
 
@@ -189,7 +189,7 @@ Dismissible warning bars appear above the evidence:
 | **Many Hyper-V exclusions** | Many automatic exclusions. Restarting WinNAT may help. |
 | **Port inside dynamic range** | The port is in the ephemeral range and may clash with outbound connections. |
 | **Not running as Administrator** | Some checks and fixes need elevation. |
-| **Listening on localhost only** | Every listener on the port is bound to a loopback address (`127.0.0.1` / `::1`), so only this computer can connect. Other devices, and containers or WSL2 in the default NAT networking mode, cannot (WSL2 mirrored networking can). The app must bind to `0.0.0.0` or a network address; the firewall is not the cause, so no firewall warning is shown. |
+| **Listening on localhost only** | Every listener uses a loopback address (`127.0.0.1` / `::1`), so only this computer can connect. Other devices, and containers or WSL2 in the default NAT networking mode, cannot; WSL2 mirrored networking can, through `127.0.0.1` only (not `::1`). The app must listen on `0.0.0.0` or a network address; the firewall is not the cause, so no firewall warning is shown. |
 | **Firewall may block inbound connections** | Shown when the port is free or in use by a process but Windows Firewall has no allow rule (or a block rule) for it. |
 
 Warnings with a fix include an action button (for example **Restart WinNAT**). **Abnormal TCP dynamic port range** and **Many Hyper-V exclusions** describe the whole computer, not the checked port, so they are grouped in a collapsed **System status** section above **Diagnostic details**.
@@ -386,7 +386,7 @@ For manual inspection of the same data, see the `netsh` cheat-sheet in [`README.
 
 ### Confirmations and UAC
 
-- Remediations show a confirmation dialog with the command that will run; high-risk ones add *"High risk — read carefully before confirming."*
+- The confirmation provides the command where available. High-risk actions add a warning before confirmation.
 - If you cancel UAC, FO-PID shows *"Elevation was cancelled."*
 
 ### Side effects
