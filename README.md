@@ -101,20 +101,20 @@ Enter a port and protocol and FO-PID runs a full diagnosis (budget about 10 seco
 | Blocked by exclusion | Inside a Windows excluded port range; no process owns it. |
 | Blocked by reservation | Permanently reserved in the registry (`ReservedPorts`); the fix removes only this port from the ranges. |
 | Occupied by portproxy | A `netsh` portproxy rule uses it. |
-| Blocked by the system | Access denied (`10013`) without a clearer cause; offers Restart WinNAT (and Restart as Administrator when not elevated). |
+| Blocked by the system | Access denied (`10013`) without a clearer cause. Restart as Administrator is available for further diagnosis in a standard-user session. |
 | Could not determine | Not enough data; check the evidence. |
 
 **Owner hints.** Under the verdict: the **Docker container** (matched via `docker ps` when Docker is on PATH), the **WSL** distributions (when the owner is a WSL helper such as `wslrelay` or `vmmem`), or the **IIS application pool** (when HTTP.SYS holds the port and the request queue is named).
 
 **Nearest free ports.** When the port is not free, up to five nearby free ports appear (click to copy); **Find free port** does it on demand. Ports with a socket, in an exclusion range, registry-reserved, a portproxy listen port, or in the dynamic range are skipped.
 
-**Remediation cards.** Each fix shows a description, a risk badge (Low / Medium / High), and **Requires admin** / **Requires reboot** badges, plus an **Apply** button that opens a confirmation dialog showing the command. The safest suggested fix carries a **Recommended** badge. Ending a process is not a card but an action in the process row (see Evidence sections). The cards:
+**Remediation cards.** Each fix shows a description, a risk badge (Low / Medium / High), and **Requires admin** / **Requires reboot** badges. **Apply** opens a confirmation dialog with the command where available. The safest suggested fix carries a **Recommended** badge. You can end a process from its row in the evidence.
 
 Stop service, Restart WinNAT, Delete exclusion range, Reserve port permanently, Remove port from reserved ranges (reboot), Restore default dynamic port range (reboot), Delete URL ACL, Delete portproxy rule, Allow inbound connections in the firewall, Restart as Administrator, Copy commands.
 
 Critical system processes (PID 0/4, `lsass`, `csrss`, ...) can never be ended; sensitive ones (`svchost`, `explorer`, ...) get an extra warning and their End task / End process tree sit behind the **…** menu.
 
-**Health warnings.** TIME_WAIT, port inside the dynamic range, not running as Administrator, *Listening on localhost only* (only this computer can connect; other devices, and containers or WSL2 in the default NAT networking mode, cannot; WSL2 mirrored mode can), and *Firewall may block inbound connections*; some carry a one-click fix. Warnings about the whole computer (abnormal TCP dynamic range, many Hyper-V exclusions) are grouped under a collapsed **System status** section.
+**Health warnings.** TIME_WAIT, a port inside the dynamic range, a standard-user session, a loopback-only listener (only this computer can connect; WSL2 mirrored networking can too, through `127.0.0.1` only, not `::1`) and possible inbound firewall blocks. Warnings about the whole computer, such as an abnormal TCP dynamic range or many Hyper-V exclusions, appear under **System status**.
 
 **Evidence sections.** Processes holding the port (with End task, End process tree, Open file location, Copy PID, Copy command line), Socket bindings, Bind probe results (`10048` in use / `10013` denied), matching Exclusion ranges (Administered yes/no), HTTP.SYS registrations, URL ACLs / portproxy / registry reservations, **Firewall** (status, active profiles, matching rules) and Diagnostic details.
 
@@ -218,7 +218,7 @@ fopid-cli --help | --version
 
 **Where are logs and settings?** `%LocalAppData%\FO-PID` (`logs` folder, `settings.json`, `favorites.json`, `profiles.json`).
 
-**Is anything changed without asking?** No. Every fix shows a confirmation with the exact command, and **Copy commands** lets you run it yourself.
+**How do I review a fix?** The confirmation describes the action and shows commands where available. Process termination and removal from reserved ranges use live checks inside FO-PID.
 
 More scenarios: [docs/guide-en.md](docs/guide-en.md).
 
