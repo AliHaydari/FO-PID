@@ -316,8 +316,11 @@ public sealed class PortDiagnosticEngine : IPortDiagnosticEngine
     {
         var listeners = rows.Where(r => IsListener(r, protocol)).ToList();
         return listeners.Count > 0
-            && listeners.All(r => IPAddress.TryParse(r.LocalAddress, out var ip) && IPAddress.IsLoopback(ip));
+            && listeners.All(IsLoopbackBound);
     }
+
+    public static bool IsLoopbackBound(SocketOwner row) =>
+        IPAddress.TryParse(row.LocalAddress, out var ip) && IPAddress.IsLoopback(ip);
 
     private static bool IsTimeWaitOnly(IReadOnlyList<SocketOwner> rows, PortProtocol protocol)
     {

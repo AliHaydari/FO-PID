@@ -205,10 +205,77 @@ public sealed class RemediationPlannerTests
     var rule = _planner.Plan(diagnosis).Single(o => o.Id == "ADD_FIREWALL_RULE");
 
     Assert.Equal(
-      $"netsh advfirewall firewall add rule name=\"FO-PID {proto} 8080\" dir=in action=allow protocol={proto} localport=8080",
+      $"netsh advfirewall firewall add rule name=\"FO-PID {proto} 8080\" dir=in action=allow protocol={proto} localport=8080 profile=public",
       Assert.Single(rule.EquivalentCommands));
     Assert.True(rule.RequiresElevation);
     Assert.Equal(RemediationRisk.Medium, rule.Risk);
+  }
+
+  [Fact]
+  public void Plan_scopes_firewall_rule_to_the_program_and_profiles()
+  {
+    var diagnosis = MakeDiagnosis(
+      PortVerdict.OccupiedByProcess, port: 8080,
+      processes: [Proc(7, "server", path: @"C:\app\server.exe")],
+      sockets: [Listener("0.0.0.0", pid: 7), Listener("::", pid: 7)],
+      firewall: FirewallStatus.NoRuleDefaultBlock, activeProfiles: "Domain, Private");
+
+    var rule = _planner.Plan(diagnosis).Single(o => o.Id == "ADD_FIREWALL_RULE");
+
+    Assert.Equal(
+      "netsh advfirewall firewall add rule name=\"FO-PID TCP 8080\" dir=in action=allow protocol=TCP localport=8080 program=\"C:\\app\\server.exe\" profile=domain,private",
+      Assert.Single(rule.EquivalentCommands));
+  }
+
+  [Fact]
+  public void Plan_firewall_rule_omits_program_when_listeners_have_different_paths()
+  {
+    var diagnosis = MakeDiagnosis(
+      PortVerdict.OccupiedByProcess, port: 8080,
+      processes: [Proc(7, "a", path: @"C:\a.exe"), Proc(8, "b", path: @"C:\b.exe")],
+      sockets: [Listener("0.0.0.0", pid: 7), Listener("0.0.0.0", pid: 8)],
+      firewall: FirewallStatus.NoRuleDefaultBlock);
+
+    var command = _planner.Plan(diagnosis).Single(o => o.Id == "ADD_FIREWALL_RULE").EquivalentCommands[0];
+
+    Assert.DoesNotContain("program=", command);
+  }
+
+  [Fact]
+  public void Plan_firewall_rule_omits_profile_when_none_is_known()
+  {
+    var diagnosis = MakeDiagnosis(
+      PortVerdict.OccupiedByProcess, port: 8080,
+      sockets: [Listener("0.0.0.0")],
+      firewall: FirewallStatus.NoRuleDefaultBlock, activeProfiles: "");
+
+    var command = _planner.Plan(diagnosis).Single(o => o.Id == "ADD_FIREWALL_RULE").EquivalentCommands[0];
+
+    Assert.DoesNotContain("profile=", command);
+  }
+
+  [Fact]
+  public void Plan_does_not_add_firewall_rule_without_any_listener_row()
+  {
+    var diagnosis = MakeDiagnosis(
+      PortVerdict.OccupiedByProcess, sockets: [], firewall: FirewallStatus.NoRuleDefaultBlock);
+
+    Assert.DoesNotContain(_planner.Plan(diagnosis), o => o.Id == "ADD_FIREWALL_RULE");
+  }
+
+  [Fact]
+  public void Plan_does_not_add_firewall_rule_when_only_a_client_row_is_non_loopback()
+  {
+    var diagnosis = MakeDiagnosis(
+      PortVerdict.OccupiedByProcess,
+      sockets:
+      [
+        Listener("127.0.0.1"),
+        new SocketOwner(PortProtocol.Tcp, "10.0.0.5", 8080, "10.0.0.9", 443, TcpConnState.Established, 2, false)
+      ],
+      firewall: FirewallStatus.NoRuleDefaultBlock);
+
+    Assert.DoesNotContain(_planner.Plan(diagnosis), o => o.Id == "ADD_FIREWALL_RULE");
   }
 
   [Theory]
@@ -238,7 +305,7 @@ public sealed class RemediationPlannerTests
     var svc = new ServiceInfo("Client", "Client service", "Running", 20, true, "Auto");
     var diagnosis = MakeDiagnosis(
       PortVerdict.OccupiedByProcess,
-      processes: [Proc(10, "server"), Proc(20, "client", svc)],
+      processes: [Proc(10, "server"), Proc(20, "client", services: svc)],
       sockets:
       [
         Listener("0.0.0.0", pid: 10),
@@ -264,8 +331,8 @@ public sealed class RemediationPlannerTests
     Assert.Contains(_planner.Plan(diagnosis), o => o.Id == "KILL_PROCESS");
   }
 
-  private static ProcessInfo Proc(int pid, string name, params ServiceInfo[] services) =>
-    new(pid, name, null, null, null, null, null, null, null, null, false, null, false, null, services);
+  private static ProcessInfo Proc(int pid, string name, string? path = null, params ServiceInfo[] services) =>
+    new(pid, name, path, null, null, null, null, null, null, null, false, null, false, null, services);
 
   private static SocketOwner Listener(string address, PortProtocol protocol = PortProtocol.Tcp, int pid = 1) =>
     new(protocol, address, 8080, null, 0, TcpConnState.Listen, pid, address.Contains(':'));
@@ -278,7 +345,8 @@ public sealed class RemediationPlannerTests
     PortProtocol protocol = PortProtocol.Tcp,
     bool wasElevated = true,
     IReadOnlyList<SocketOwner>? sockets = null,
-    FirewallStatus? firewall = null) =>
+    FirewallStatus? firewall = null,
+    string activeProfiles = "Public") =>
     new(
       port,
       protocol,
@@ -300,6 +368,6 @@ public sealed class RemediationPlannerTests
       [],
       [])
     {
-      Firewall = firewall is { } status ? new FirewallInfo(status, "Public", true, [], null) : null
+      Firewall = firewall is { } status ? new FirewallInfo(status, activeProfiles, true, [], null) : null
     };
 }
