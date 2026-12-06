@@ -128,9 +128,10 @@ try
             if (d.Verdict == PortVerdict.Free) { Console.WriteLine($"Nothing holds {proto.ToString().ToUpperInvariant()} port {port}."); return Ok; }
             var id = flags.Contains("--tree") ? "KILL_PROCESS_TREE" : "KILL_PROCESS";
             var targets = d.Remediations.Where(r => r.Id == id).ToList();
-            if (d.Verdict != PortVerdict.OccupiedByProcess || targets.Count == 0)
+            // Same targets as Port Check: listener owners, or the URL registrant when http.sys owns the socket.
+            if (d.Verdict is not (PortVerdict.OccupiedByProcess or PortVerdict.OccupiedByHttpSys) || targets.Count == 0)
             {
-                Console.WriteLine($"Port {port} is {d.Verdict}; no killable process holds it (killing cannot fix http.sys, portproxy, reservations or exclusions).");
+                Console.WriteLine($"Port {port} is {d.Verdict}; no killable process holds it (killing cannot fix portproxy, reservations, exclusions or a system-owned port).");
                 Console.WriteLine($"Run 'fopid-cli check {port}' for details.");
                 return Blocked;
             }
