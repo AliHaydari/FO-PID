@@ -236,19 +236,74 @@ public sealed class RemediationExecutorTests
     }
 
     [Fact]
-    public async Task ExecuteAsync_remove_reserved_port_runs_reg_with_arguments_unchanged()
+    public async Task ExecuteAsync_remove_reserved_port_rereads_the_registry_and_keeps_other_entries()
     {
         var processRunner = new RecordingProcessRunner();
+        var reserved = new Fakes.FakeReservedPortsProvider { Entries = ["1000-1010"] };
         var executor = new RemediationExecutor(
-            processRunner, new StubNetshRunner(), new StubElevationContext(isElevated: true), new StubProcessInspector());
+            processRunner, new StubNetshRunner(), new StubElevationContext(isElevated: true), new StubProcessInspector(), reserved);
+        // Planned from the diagnosis-time view; the registry changed afterwards.
+        var option = FoPid.Core.Diagnostics.RemediationPlanner.CreateRemoveReservedPort(1005, [(1000, 1010)]);
+        reserved.Entries = ["1000-1010", "9000-9100", "junk"];
+
+        var result = await executor.ExecuteAsync(option, EmptyDiagnosis(), CancellationToken.None);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(["1000-1004", "1006-1010", "9000-9100", "junk"], reserved.Entries);
+        Assert.Empty(processRunner.Arguments);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_remove_reserved_port_deletes_the_value_when_nothing_remains()
+    {
+        var reserved = new Fakes.FakeReservedPortsProvider { Entries = ["1005-1005"] };
+        var executor = new RemediationExecutor(
+            new StubProcessRunner(), new StubNetshRunner(), new StubElevationContext(isElevated: true),
+            new StubProcessInspector(), reserved);
+        var option = FoPid.Core.Diagnostics.RemediationPlanner.CreateRemoveReservedPort(1005, [(1005, 1005)]);
+
+        var result = await executor.ExecuteAsync(option, EmptyDiagnosis(), CancellationToken.None);
+
+        Assert.True(result.Succeeded);
+        Assert.Null(reserved.Entries);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_remove_reserved_port_succeeds_without_writing_when_no_longer_reserved()
+    {
+        var reserved = new Fakes.FakeReservedPortsProvider
+        {
+            Entries = ["2000-2010"],
+            WriteException = new InvalidOperationException("must not write")
+        };
+        var executor = new RemediationExecutor(
+            new StubProcessRunner(), new StubNetshRunner(), new StubElevationContext(isElevated: true),
+            new StubProcessInspector(), reserved);
         var option = FoPid.Core.Diagnostics.RemediationPlanner.CreateRemoveReservedPort(1005, [(1000, 1010)]);
 
         var result = await executor.ExecuteAsync(option, EmptyDiagnosis(), CancellationToken.None);
 
         Assert.True(result.Succeeded);
-        Assert.Equal(
-            [option.EquivalentCommands[0]["reg ".Length..]],
-            processRunner.Arguments);
+        Assert.Contains("no longer reserved", result.Message);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_remove_reserved_port_turns_registry_access_errors_into_failure()
+    {
+        var reserved = new Fakes.FakeReservedPortsProvider
+        {
+            Entries = ["1000-1010"],
+            WriteException = new UnauthorizedAccessException("denied")
+        };
+        var executor = new RemediationExecutor(
+            new StubProcessRunner(), new StubNetshRunner(), new StubElevationContext(isElevated: true),
+            new StubProcessInspector(), reserved);
+        var option = FoPid.Core.Diagnostics.RemediationPlanner.CreateRemoveReservedPort(1005, [(1000, 1010)]);
+
+        var result = await executor.ExecuteAsync(option, EmptyDiagnosis(), CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("denied", result.Message);
     }
 
     [Fact]

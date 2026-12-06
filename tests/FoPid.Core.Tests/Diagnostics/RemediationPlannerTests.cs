@@ -127,6 +127,45 @@ public sealed class RemediationPlannerTests
     Assert.Contains(@"/d ""10-20\030-40\045-49\051-55""", Assert.Single(option.EquivalentCommands));
   }
 
+  [Theory]
+  [InlineData(10, new[] { "11-20" })]                     // start
+  [InlineData(15, new[] { "10-14", "16-20" })]            // middle
+  [InlineData(20, new[] { "10-19" })]                     // end
+  public void RemovePort_splits_the_matching_range(int port, string[] expected) =>
+    Assert.Equal(expected, RemediationPlanner.RemovePort(["10-20"], port));
+
+  [Fact]
+  public void RemovePort_drops_a_one_port_range()
+  {
+    Assert.Empty(RemediationPlanner.RemovePort(["50-50"], 50));
+  }
+
+  [Fact]
+  public void RemovePort_keeps_unparseable_and_non_matching_entries_verbatim_in_order()
+  {
+    string[] entries = ["abc", " 10 - 20", "30-40", "7", "45-55", "99999-100000"];
+
+    Assert.Equal(
+      ["abc", " 10 - 20", "30-40", "7", "45-49", "51-55", "99999-100000"],
+      RemediationPlanner.RemovePort(entries, 50));
+  }
+
+  [Fact]
+  public void RemovePort_trims_whitespace_when_matching_and_splits_every_matching_entry()
+  {
+    Assert.Equal(
+      ["10-14", "16-20", "5-14", "16-30"],
+      RemediationPlanner.RemovePort([" 10-20 ", "5-30"], 15));
+  }
+
+  [Fact]
+  public void RemovePort_without_a_match_returns_the_same_entries()
+  {
+    string[] entries = ["10-20", "x"];
+
+    Assert.Equal(entries, RemediationPlanner.RemovePort(entries, 99));
+  }
+
   [Fact]
   public void RemoveReservedPort_deletes_the_value_when_nothing_remains()
   {
