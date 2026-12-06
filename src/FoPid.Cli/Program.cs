@@ -39,7 +39,9 @@ if (args.Length == 0 || args[0] is "-h" or "--help" or "help") { Console.WriteLi
 if (args[0] is "--version") { Console.WriteLine(AppVersionFormatter.FromAssembly(Assembly.GetExecutingAssembly())); return Ok; }
 
 using var cts = new CancellationTokenSource();
-Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
+// Only kill and wait honor the token; the other commands keep the default Ctrl+C behavior.
+if (args[0].ToLowerInvariant() is "kill" or "wait")
+    Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
 
 try
 {
@@ -143,17 +145,21 @@ try
                 var pid = pidMatch.Success ? int.Parse(pidMatch.Groups[1].Value) : -1;
                 var proc = d.Processes.FirstOrDefault(p => p.ProcessId == pid);
                 var name = proc?.Name ?? "";
+                if (cts.IsCancellationRequested) { Console.Error.WriteLine("cancelled"); return Error; }
                 if (ProtectedProcesses.IsWarned(name)) Console.WriteLine($"warning: {name} is an important system or shell process; ending it may destabilize Windows.");
                 if (!yes)
                 {
                     Console.Write($"End {o.Argument}? [y/N] ");
-                    if (Console.ReadLine()?.Trim().ToLowerInvariant() is not ("y" or "yes")) { declined++; continue; }
+                    var answer = Console.ReadLine()?.Trim().ToLowerInvariant();
+                    if (cts.IsCancellationRequested) { Console.Error.WriteLine("cancelled"); return Error; }
+                    if (answer is not ("y" or "yes")) { declined++; continue; }
                 }
                 // Re-verify right before acting: the PID may have exited or been reused since the diagnosis.
                 var stillHolds = proc is not null
                     && killTable.GetAll().Any(s => s.ProcessId == pid && s.LocalPort == port && s.Protocol == proto && PortDiagnosticEngine.IsListener(s, proto))
                     && string.Equals(killInspector.Get(pid).Name, proc.Name, StringComparison.OrdinalIgnoreCase);
                 if (!stillHolds) { Console.WriteLine($"PID {pid} no longer holds port {port}; skipped."); declined++; continue; }
+                if (cts.IsCancellationRequested) { Console.Error.WriteLine("cancelled"); return Error; }
                 var r = await sp.GetRequiredService<IRemediationExecutor>().ExecuteAsync(o, d, cts.Token);
                 Console.WriteLine(r.Message);
                 if (!r.Succeeded) failed++;
