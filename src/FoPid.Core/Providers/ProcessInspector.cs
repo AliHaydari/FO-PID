@@ -9,6 +9,8 @@ namespace FoPid.Core.Providers;
 
 public sealed class ProcessInspector : IProcessInspector
 {
+    internal const string ExitedName = "<exited>";
+
     private static readonly Regex SecretMaskPattern = new(
         @"(?i)\b(password|pwd|secret|token|apikey|api_key|accountkey|key)\s*=\s*([^;""\s]+)",
         RegexOptions.Compiled);
@@ -20,7 +22,7 @@ public sealed class ProcessInspector : IProcessInspector
 
     public ProcessInfo Get(int processId) =>
         GetMany(new[] { processId }).FirstOrDefault()
-        ?? CreateMinimal(processId, "<exited>", exited: true);
+        ?? CreateMinimal(processId, ExitedName, exited: true);
 
     public IReadOnlyList<ProcessInfo> GetMany(IEnumerable<int> processIds)
     {
@@ -83,7 +85,7 @@ public sealed class ProcessInspector : IProcessInspector
         }
         catch (ArgumentException)
         {
-            return CreateMinimal(pid, "<exited>", exited: true);
+            return CreateMinimal(pid, ExitedName, exited: true);
         }
         catch
         {

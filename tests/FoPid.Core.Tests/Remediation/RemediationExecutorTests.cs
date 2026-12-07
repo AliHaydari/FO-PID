@@ -8,6 +8,31 @@ namespace FoPid.Core.Tests.Remediation;
 
 public sealed class RemediationExecutorTests
 {
+    [Fact]
+    public void CloseProcess_refuses_a_reused_pid()
+    {
+        const int pid = int.MaxValue;
+        var first = new StubProcessInspector().Get(pid) with { StartTime = new DateTime(2026, 1, 1) };
+        var replacement = first with { StartTime = first.StartTime!.Value.AddSeconds(1) };
+        var executor = new RemediationExecutor(new StubProcessRunner(), new StubNetshRunner(),
+            new StubElevationContext(isElevated: true), new StubProcessInspector(replacement));
+
+        Assert.Equal(ProcessCloseOutcome.TargetChanged, executor.CloseProcess(first, force: true));
+    }
+
+    [Theory]
+    [InlineData(4)]
+    [InlineData(-1)]
+    public void CloseProcess_refuses_protected_system_processes_and_itself(int processId)
+    {
+        var pid = processId < 0 ? Environment.ProcessId : processId;
+        var target = new StubProcessInspector().Get(pid) with { StartTime = new DateTime(2026, 1, 1) };
+        var executor = new RemediationExecutor(new StubProcessRunner(), new StubNetshRunner(),
+            new StubElevationContext(isElevated: true), new StubProcessInspector(target));
+
+        Assert.Equal(ProcessCloseOutcome.Blocked, executor.CloseProcess(target, force: true));
+    }
+
     [Theory]
     [InlineData(true, true, "same process")]
     [InlineData(false, false, "no longer owns")]

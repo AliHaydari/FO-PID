@@ -145,6 +145,12 @@ A live, virtualized table of every TCP/UDP socket: search by port, process or PI
 
 Scans a From-To range for **In use** and **Excluded** ports and shows colored tiles plus a summary. The default is fast (socket table plus exclusion ranges) and reports the rest as **Not listed** (only seen as absent from the socket table); **Deep probe (bind test)** binds every port momentarily, confirms **Free** and is capped at 2000 ports. **Show only problems** (on by default) hides the Free / Not listed tiles. Click a tile to open that port in Port Check (a run of adjacent excluded ports becomes one range tile, which opens the first port of the range); `Esc` cancels. Use it to find a free port block or spot exclusion blocks.
 
+### PID Lookup
+
+Open **PID Lookup** (`Ctrl+4`) and enter a Windows process ID. See the process name, executable path, start time, user, associated Windows services, and the TCP and UDP sockets Windows reports for it. Process details are available even when it has no sockets.
+
+**Request close** asks the app to close its main window. **Force end** terminates that process after confirmation. FO-PID rechecks the process start time before either action and blocks protected targets.
+
 ### Settings
 
 ![Settings](docs/screenshots/settings.png)
@@ -188,7 +194,7 @@ fopid-cli --help | --version
 
 | Keys | Action |
 |------|--------|
-| `Ctrl+1` / `Ctrl+2` / `Ctrl+3` | Port Check / All Ports / Range Scan |
+| `Ctrl+1` / `Ctrl+2` / `Ctrl+3` / `Ctrl+4` | Port Check / All Ports / Range Scan / PID Lookup |
 | `Ctrl+,` | Settings |
 | `Ctrl+Alt+P` | Global: show app and open Port Check |
 | `Enter` | Run check / start scan / open selected row |

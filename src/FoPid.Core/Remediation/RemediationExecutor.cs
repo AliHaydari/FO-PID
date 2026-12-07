@@ -48,6 +48,50 @@ public sealed class RemediationExecutor : IRemediationExecutor
         CancellationToken ct) =>
         ExecuteCoreAsync(option, diagnosis, ct);
 
+    public ProcessCloseOutcome CloseProcess(ProcessInfo target, bool force)
+    {
+        var pid = target.ProcessId;
+        var current = _processInspector.Get(pid);
+        var validation = ValidateKillTarget(pid, current.Name, current.IsElevated);
+        if (validation is not null)
+            return validation.SuggestedFollowUp is null ? ProcessCloseOutcome.Blocked : ProcessCloseOutcome.AccessDenied;
+
+        if (target.StartTime is not { } startTime || current.StartTime != startTime
+            || !string.Equals(target.Name, current.Name, StringComparison.OrdinalIgnoreCase)
+            || (target.ExecutablePath is not null
+                && !string.Equals(target.ExecutablePath, current.ExecutablePath, StringComparison.OrdinalIgnoreCase)))
+            return ProcessCloseOutcome.TargetChanged;
+
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            // Keep the verified process object alive so Windows cannot reuse its PID during the action.
+            _ = process.SafeHandle;
+            if (process.StartTime != startTime)
+                return ProcessCloseOutcome.TargetChanged;
+            if (process.HasExited)
+                return ProcessCloseOutcome.Exited;
+
+            if (!force)
+                return process.CloseMainWindow() ? ProcessCloseOutcome.CloseRequested : ProcessCloseOutcome.NoWindow;
+
+            process.Kill();
+            return process.WaitForExit(3000) ? ProcessCloseOutcome.Exited : ProcessCloseOutcome.EndRequested;
+        }
+        catch (ArgumentException)
+        {
+            return ProcessCloseOutcome.TargetChanged;
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == 5)
+        {
+            return ProcessCloseOutcome.AccessDenied;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
+        {
+            return ProcessCloseOutcome.Failed;
+        }
+    }
+
     private async Task<RemediationResult> ExecuteCoreAsync(
         RemediationOption option,
         PortDiagnosis diagnosis,

@@ -1,0 +1,117 @@
+<Page
+    x:Class="FoPid.App.Views.PidLookupPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:conv="using:FoPid.App.Converters"
+    xmlns:vm="using:FoPid.App.ViewModels"
+    Loaded="Page_Loaded">
+    <Page.Resources>
+        <conv:BoolToVisibilityConverter x:Key="BoolToVis" />
+        <conv:NullOrEmptyToVisibilityConverter x:Key="TextToVis" />
+    </Page.Resources>
+
+    <Grid Padding="24" RowSpacing="12" FlowDirection="{x:Bind ViewModel.Loc.FlowDirection}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="{x:Bind ViewModel.Title}" />
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
+            <TextBox
+                x:Name="PidBox"
+                Width="180"
+                Header="{x:Bind ViewModel.PidLabel}"
+                AutomationProperties.Name="{x:Bind ViewModel.PidLabel}"
+                FlowDirection="LeftToRight"
+                InputScope="Number"
+                IsEnabled="{x:Bind ViewModel.CanLookup, Mode=OneWay}"
+                KeyDown="PidBox_KeyDown"
+                Text="{x:Bind ViewModel.PidText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            <Button
+                VerticalAlignment="Bottom"
+                Style="{StaticResource AccentButtonStyle}"
+                Content="{x:Bind ViewModel.SearchLabel}"
+                Command="{x:Bind ViewModel.LookupCommand}"
+                IsEnabled="{x:Bind ViewModel.CanLookup, Mode=OneWay}" />
+        </StackPanel>
+        <StackPanel Grid.Row="2" Spacing="8">
+            <ProgressBar
+                IsIndeterminate="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
+                Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource BoolToVis}}"
+                AutomationProperties.Name="{x:Bind ViewModel.Title}" />
+            <TextBlock
+                AutomationProperties.LiveSetting="Polite"
+                Text="{x:Bind ViewModel.StatusText, Mode=OneWay}"
+                TextWrapping="Wrap"
+                Visibility="{x:Bind ViewModel.StatusText, Mode=OneWay, Converter={StaticResource TextToVis}}" />
+        </StackPanel>
+        <ListView
+            Grid.Row="3"
+            AutomationProperties.Name="{x:Bind ViewModel.SocketsLabel}"
+            ItemsSource="{x:Bind ViewModel.SocketRows, Mode=OneWay}"
+            SelectionMode="None"
+            Visibility="{x:Bind ViewModel.HasResult, Mode=OneWay, Converter={StaticResource BoolToVis}}">
+            <ListView.Header>
+                <StackPanel Spacing="12">
+                    <TextBlock
+                        Style="{StaticResource SubtitleTextBlockStyle}"
+                        Text="{x:Bind ViewModel.Heading, Mode=OneWay}"
+                        TextWrapping="Wrap"
+                        IsTextSelectionEnabled="True" />
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.Details, Mode=OneWay}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ProcessDetail">
+                                <Grid ColumnSpacing="12" Padding="0,3">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="128" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{x:Bind Label}" TextWrapping="Wrap" />
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        Text="{x:Bind Value}"
+                                        TextWrapping="Wrap"
+                                        IsTextSelectionEnabled="True" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button
+                            Content="{x:Bind ViewModel.CloseLabel}"
+                            Command="{x:Bind ViewModel.CloseCommand}"
+                            IsEnabled="{x:Bind ViewModel.CanClose, Mode=OneWay}" />
+                        <Button
+                            Content="{x:Bind ViewModel.ForceLabel}"
+                            Command="{x:Bind ViewModel.ForceEndCommand}"
+                            IsEnabled="{x:Bind ViewModel.CanForceEnd, Mode=OneWay}" />
+                    </StackPanel>
+                    <TextBlock
+                        Text="{x:Bind ViewModel.ActionNotice, Mode=OneWay}"
+                        TextWrapping="Wrap"
+                        Visibility="{x:Bind ViewModel.ActionNotice, Mode=OneWay, Converter={StaticResource TextToVis}}" />
+                    <TextBlock
+                        Margin="0,8,0,0"
+                        Style="{StaticResource SubtitleTextBlockStyle}"
+                        Text="{x:Bind ViewModel.SocketsLabel}" />
+                    <TextBlock
+                        Text="{x:Bind ViewModel.SocketNotice, Mode=OneWay}"
+                        TextWrapping="Wrap"
+                        Visibility="{x:Bind ViewModel.SocketNotice, Mode=OneWay, Converter={StaticResource TextToVis}}" />
+                </StackPanel>
+            </ListView.Header>
+            <ListView.ItemTemplate>
+                <DataTemplate>
+                    <TextBlock
+                        FlowDirection="LeftToRight"
+                        FontFamily="Cascadia Mono, Consolas"
+                        Text="{Binding}"
+                        TextWrapping="Wrap"
+                        IsTextSelectionEnabled="True" />
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+    </Grid>
+</Page>

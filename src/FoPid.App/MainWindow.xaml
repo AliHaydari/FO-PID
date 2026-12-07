@@ -102,6 +102,15 @@
                         <FontIcon Glyph="&#xE721;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
+                <NavigationViewItem
+                    AutomationProperties.Name="{x:Bind ViewModel.NavPidLookupText, Mode=OneWay}"
+                    Content="{x:Bind ViewModel.NavPidLookupText, Mode=OneWay}"
+                    Tag="PidLookup"
+                    ToolTipService.ToolTip="{x:Bind ViewModel.NavPidLookupTip, Mode=OneWay}">
+                    <NavigationViewItem.Icon>
+                        <SymbolIcon Symbol="Find" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
             </NavigationView.MenuItems>
             <Frame x:Name="ContentFrame" />
         </NavigationView>
