@@ -53,6 +53,7 @@ public sealed partial class MainWindow : Window
         AddShortcut(Windows.System.VirtualKey.Number1, () => OnRequestNavSelection("PortCheck"));
         AddShortcut(Windows.System.VirtualKey.Number2, () => OnRequestNavSelection("AllPorts"));
         AddShortcut(Windows.System.VirtualKey.Number3, () => OnRequestNavSelection("RangeScan"));
+        AddShortcut(Windows.System.VirtualKey.Number4, () => OnRequestNavSelection("PidLookup"));
         AddShortcut((Windows.System.VirtualKey)188, () => NavView.SelectedItem = NavView.SettingsItem);
 
         Activated += OnActivated;
@@ -157,6 +158,7 @@ public sealed partial class MainWindow : Window
             "PortCheck" => typeof(PortCheckPage),
             "AllPorts" => typeof(AllPortsPage),
             "RangeScan" => typeof(RangeScanPage),
+            "PidLookup" => typeof(PidLookupPage),
             _ => null,
         };
 

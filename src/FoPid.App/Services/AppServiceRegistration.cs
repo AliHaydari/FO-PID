@@ -29,6 +29,7 @@ public static class AppServiceRegistration
         services.AddSingleton<PortCheckViewModel>();
         services.AddSingleton<AllPortsViewModel>();
         services.AddSingleton<RangeScanViewModel>();
+        services.AddSingleton<PidLookupViewModel>();
         services.AddTransient<SettingsViewModel>();
         return services;
     }

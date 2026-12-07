@@ -29,6 +29,7 @@ public static class CoreServiceRegistration
         services.AddSingleton<RemediationPlanner>();
         services.AddSingleton<SystemHealthChecker>();
         services.AddSingleton<IPortDiagnosticEngine, PortDiagnosticEngine>();
+        services.AddSingleton<ProcessLookup>();
         services.AddSingleton<IRemediationExecutor, RemediationExecutor>();
         return services;
     }
