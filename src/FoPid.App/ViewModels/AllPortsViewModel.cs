@@ -159,6 +159,8 @@ public partial class AllPortsViewModel : ObservableObject
 
     public string MenuCopyPid => _localizer["AllPorts.Menu.CopyPid"];
 
+    public IAsyncRelayCommand<int> OpenPidLookupCommand => _shell.OpenPidLookupCommand;
+
     public string MenuOpenLocation => _localizer["AllPorts.Menu.OpenLocation"];
 
     partial void OnSearchTextChanged(string value) => ApplyFilterAndSort();

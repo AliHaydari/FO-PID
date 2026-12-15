@@ -18,7 +18,7 @@ public sealed class FreePortFinder(
 {
     public async Task<IReadOnlyList<int>> FindNearestAsync(int port, PortProtocol protocol, int count = 5, bool avoidDynamicRange = true, CancellationToken ct = default)
     {
-        var bound = sockets.GetAll().Where(s => s.Protocol == protocol).Select(s => s.LocalPort).ToHashSet();
+        var bound = sockets.GetAll().Where(s => s.Protocol == protocol && !s.IsTimeWait()).Select(s => s.LocalPort).ToHashSet();
         var exclusions = (await excluded.GetAllAsync(ct).ConfigureAwait(false))
             .Where(r => r.Protocol == protocol).ToList();
         var dynamic = avoidDynamicRange

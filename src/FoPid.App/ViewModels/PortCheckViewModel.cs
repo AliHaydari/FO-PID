@@ -29,6 +29,7 @@ public partial class PortCheckViewModel : ObservableObject
     private readonly ISettingsStore _settingsStore;
     private readonly IDialogService _dialogService;
     private readonly ILocalizer _localizer;
+    private readonly ShellViewModel _shell;
     private CancellationTokenSource? _checkCts;
     private PortDiagnosis? _previousDiagnosis;
 
@@ -41,8 +42,10 @@ public partial class PortCheckViewModel : ObservableObject
         ILocalizer localizer,
         IFreePortFinder freePortFinder,
         IProfilesStore profilesStore,
-        IToastService toast)
+        IToastService toast,
+        ShellViewModel shell)
     {
+        _shell = shell;
         _freePortFinder = freePortFinder;
         _profilesStore = profilesStore;
         _toast = toast;
@@ -494,7 +497,7 @@ public partial class PortCheckViewModel : ObservableObject
         }
     }
 
-    private bool ApplyDiagnosis(PortDiagnosis diagnosis)
+    private bool ApplyDiagnosis(PortDiagnosis diagnosis, bool refreshSuggestions = true)
     {
         if (!IsSameTarget(diagnosis, PortValue, SelectedProtocol))
             return false;
@@ -523,6 +526,7 @@ public partial class PortCheckViewModel : ObservableObject
                 proc,
                 _localizer,
                 ExecuteRemediationForProcessAsync,
+                _shell.OpenPidLookupCommand,
                 ShowCopied,
                 canKill: RemediationPlanner.IsKillTarget(diagnosis, proc.ProcessId)));
         }
@@ -548,7 +552,9 @@ public partial class PortCheckViewModel : ObservableObject
 
         RebuildRemediations();
         NotifyEvidenceProperties();
-        OnDiagnosisApplied(diagnosis);
+        if (refreshSuggestions)
+            RefreshSuggestions(diagnosis);
+        NotifyExtraEvidence();
         return true;
     }
 

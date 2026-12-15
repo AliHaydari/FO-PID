@@ -85,6 +85,7 @@ public partial class RangeScanViewModel : ObservableObject
 
     private readonly List<RangeScanResultViewModel> _all = new();
     private bool _deepScan;
+    private PortProtocol _scannedProtocol;
     private int _freeCount;
     private int _occupiedCount;
     private int _excludedCount;
@@ -99,7 +100,7 @@ public partial class RangeScanViewModel : ObservableObject
 
     public string FreeLegend => $"{FreeStatusText} ({_freeCount})";
 
-    // Without the bind test a port is only known to be absent from the socket table, not free.
+    // Quick scans only rule out active sockets and exclusions.
     private string FreeStatusText => _localizer[_deepScan ? "RangeScan.Status.Free" : "RangeScan.Status.NotListed"];
 
     public string OccupiedLegend => $"{_localizer["RangeScan.Status.Occupied"]} ({_occupiedCount})";
@@ -232,11 +233,12 @@ public partial class RangeScanViewModel : ObservableObject
             SummaryText = string.Empty;
 
             var protocol = SelectedProtocol;
+            _scannedProtocol = protocol;
             var sockets = _socketTable.GetAll();
             var exclusions = await _exclusions.GetAllAsync(ct);
 
             var occupied = sockets
-                .Where(s => s.Protocol == protocol && s.LocalPort >= from && s.LocalPort <= to)
+                .Where(s => s.Protocol == protocol && s.LocalPort >= from && s.LocalPort <= to && !s.IsTimeWait())
                 .Select(s => s.LocalPort)
                 .ToHashSet();
 
@@ -331,7 +333,7 @@ public partial class RangeScanViewModel : ObservableObject
 
     [RelayCommand]
     private void OpenPortCheck(RangeScanResultViewModel result) =>
-        _shell.NavigateToPortCheck(result.Port, SelectedProtocol);
+        _shell.NavigateToPortCheck(result.Port, _scannedProtocol);
 
     private RangeScanStatus ClassifyPort(int port, HashSet<int> occupied, HashSet<int> excluded)
     {

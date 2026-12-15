@@ -165,17 +165,15 @@ public partial class PortCheckViewModel
                 if (ct.IsCancellationRequested)
                     break;
 
-                WatchStatusText = _localizer.Format("Watch.Status", DateTime.Now.ToString("HH:mm:ss"));
-                var previous = Diagnosis;
-                if (previous is null || previous.Port != port || previous.Protocol != protocol)
-                {
-                    ApplyDiagnosis(result);
-                }
-                else if ((result.Verdict != previous.Verdict || OwnerPid(result) != OwnerPid(previous))
-                    && ApplyDiagnosis(result))
-                {
+                var previous = IsSameTarget(Diagnosis, port, protocol) ? Diagnosis : null;
+                var changed = previous is not null &&
+                    (result.Verdict != previous.Verdict || OwnerPid(result) != OwnerPid(previous));
+                if (!ApplyDiagnosis(result, refreshSuggestions: previous is null || changed))
+                    continue;
+
+                if (changed)
                     NotifyWatchChange(result);
-                }
+                WatchStatusText = _localizer.Format("Watch.Status", DateTime.Now.ToString("HH:mm:ss"));
             }
         }
         catch (OperationCanceledException)
@@ -235,7 +233,7 @@ public partial class PortCheckViewModel
         ShowCopied();
     }
 
-    private void OnDiagnosisApplied(PortDiagnosis diagnosis)
+    private void RefreshSuggestions(PortDiagnosis diagnosis)
     {
         if (diagnosis.Verdict == PortVerdict.Free)
         {
@@ -247,8 +245,6 @@ public partial class PortCheckViewModel
         {
             _ = LoadFreePortsAsync(diagnosis.Port, diagnosis.Protocol);
         }
-
-        NotifyExtraEvidence();
     }
 
     private void NotifyExtraEvidence()
@@ -380,20 +376,20 @@ public partial class PortCheckViewModel
         if (string.IsNullOrWhiteSpace(name))
             return null;
 
-        var text = await _dialogService.PromptTextAsync(
-            name, _localizer["Profile.PortsPrompt"], existing?.PortsText ?? "5432, 8080", confirm, cancel);
-        if (text is null)
-            return null;
-
-        var ports = ParsePorts(text);
-        if (ports.Count == 0)
+        var prompt = _localizer["Profile.PortsPrompt"];
+        var text = existing?.PortsText ?? "5432, 8080";
+        while (true)
         {
-            await _dialogService.ShowMessageAsync(
-                _localizer["Dialog.Error"], _localizer["Profile.InvalidPorts"], _localizer["Dialog.Close"]);
-            return null;
-        }
+            text = await _dialogService.PromptTextAsync(name, prompt, text, confirm, cancel);
+            if (text is null)
+                return null;
 
-        return new ProjectProfile { Name = name, Ports = ports };
+            var ports = ParsePorts(text);
+            if (ports.Count > 0)
+                return new ProjectProfile { Name = name, Ports = ports };
+
+            prompt = _localizer["Profile.InvalidPorts"];
+        }
     }
 
     internal static List<ProfilePort> ParsePorts(string text)
@@ -402,12 +398,12 @@ public partial class PortCheckViewModel
         foreach (var token in text.Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var parts = token.Split('/');
-            if (!int.TryParse(parts[0], out var port) || port is < 1 or > 65535)
-                continue;
+            if (parts.Length > 2 || !int.TryParse(parts[0], out var port) || port is < 1 or > 65535)
+                return [];
 
             var udp = parts.Length > 1 && parts[1].Equals("udp", StringComparison.OrdinalIgnoreCase);
             if (parts.Length > 1 && !udp && !parts[1].Equals("tcp", StringComparison.OrdinalIgnoreCase))
-                continue;
+                return [];
 
             var protocol = udp ? PortProtocol.Udp : PortProtocol.Tcp;
             if (!list.Any(p => p.Port == port && p.Protocol == protocol))

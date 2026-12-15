@@ -11,6 +11,52 @@ namespace FoPid.Core.Tests.ViewModels;
 public sealed class RangeScanViewModelTests
 {
     [Theory]
+    [InlineData(false, "Not listed")]
+    [InlineData(true, "Free")]
+    public async Task Time_wait_does_not_hide_a_reusable_port_or_override_a_listener(bool deep, string status)
+    {
+        var closed = new SocketOwner(PortProtocol.Tcp, "127.0.0.1", 8080, "127.0.0.1", 9000, TcpConnState.TimeWait, 0, false);
+        var table = new FakeSocketTableProvider
+        {
+            Sockets = [closed, closed with { LocalPort = 8081 },
+                closed with { LocalPort = 8081, State = TcpConnState.Listen, ProcessId = 42 }]
+        };
+        var vm = new RangeScanViewModel(table, new FakeExcludedPortRangeProvider(), new FakeSocketProbe(),
+            null!, new Localizer(new InMemorySettingsStore()))
+        {
+            FromPort = 8080, ToPort = 8081, DeepProbe = deep, ShowOnlyProblems = false
+        };
+
+        await vm.ScanCommand.ExecuteAsync(null);
+
+        Assert.Equal(status, vm.Results[0].StatusText);
+        Assert.True(vm.Results[1].IsOccupied);
+    }
+
+    [Theory]
+    [InlineData(PortProtocol.Tcp)]
+    [InlineData(PortProtocol.Udp)]
+    public async Task Opening_a_range_uses_the_scanned_protocol_after_editing_the_input(PortProtocol protocol)
+    {
+        var nav = new PortCheckNavigationState();
+        var loc = new Localizer(new InMemorySettingsStore());
+        var shell = new ShellViewModel(loc, null!, null!, nav, null!, null!, null!, new(null!, null!, null!, loc));
+        var ranges = new FakeExcludedPortRangeProvider { Ranges = [new(protocol, false, 8080, 8081, false)] };
+        var vm = new RangeScanViewModel(new FakeSocketTableProvider(), ranges, new FakeSocketProbe(), shell, loc)
+        {
+            FromPort = 8080, ToPort = 8081, ProtocolIndex = protocol == PortProtocol.Tcp ? 0 : 1
+        };
+        await vm.ScanCommand.ExecuteAsync(null);
+        vm.ProtocolIndex = 1 - vm.ProtocolIndex;
+        vm.ShowOnlyProblems = false;
+        vm.OpenPortCheckCommand.Execute(Assert.Single(vm.Results));
+
+        Assert.True(nav.TryConsume(out var port, out var selected));
+        Assert.Equal(8080, port);
+        Assert.Equal(protocol, selected);
+    }
+
+    [Theory]
     [InlineData(true, "In use", "0 free · 1 in use · 0 excluded")]
     [InlineData(false, "Not listed", "1 not listed · 0 in use · 0 excluded")]
     public async Task Scan_uses_the_starting_probe_mode_even_when_the_toggle_changes(

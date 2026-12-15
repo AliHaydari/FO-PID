@@ -4,6 +4,7 @@ using FoPid.App.ViewModels;
 using FoPid.Core.Diagnostics;
 using FoPid.Core.Model;
 using FoPid.Core.Tests.Diagnostics;
+using FoPid.Core.Tests.Fakes;
 using Xunit;
 
 namespace FoPid.Core.Tests.ViewModels;
@@ -81,13 +82,165 @@ public sealed class PortCheckTargetTests
         Assert.False(vm.ShowFreePorts);
     }
 
-    private static PortCheckViewModel Create(Task<PortDiagnosis> diagnosis, Task<IReadOnlyList<int>>? suggestions = null)
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Process_menu_opens_lookup_for_the_selected_pid(bool allPorts)
+    {
+        var pid = Environment.ProcessId;
+        var settings = new InMemorySettingsStore();
+        var loc = new Localizer(settings);
+        var sockets = new FakeSocketTableProvider
+        {
+            Sockets = [new(PortProtocol.Tcp, "127.0.0.1", 8081, null, 0, TcpConnState.Listen, pid, false)]
+        };
+        var processes = new FakeProcessInspector();
+        var lookup = new PidLookupViewModel(new ProcessLookup(processes, sockets), null!, null!, loc);
+        var shell = new ShellViewModel(loc, null!, null!, new(), settings, null!, null!, lookup);
+        var selections = new List<string>();
+        shell.RequestNavSelection += selections.Add;
+        if (allPorts)
+        {
+            var vm = new AllPortsViewModel(sockets, processes, null!, settings, null!, shell, loc);
+            await vm.LoadSocketsAsync();
+            await vm.OpenPidLookupCommand.ExecuteAsync(Assert.Single(vm.FilteredRows).Pid);
+        }
+        else
+        {
+            var diagnosis = (await Diagnose(8081, PortProtocol.Tcp)) with
+            {
+                Processes = [processes.Get(pid)], SocketOwners = sockets.Sockets, Verdict = PortVerdict.OccupiedByProcess
+            };
+            var vm = Create(Task.FromResult(diagnosis), shell: shell);
+            await vm.CheckCommand.ExecuteAsync(null);
+            var row = Assert.Single(vm.ProcessRows);
+            await row.OpenPidLookupCommand.ExecuteAsync(row.Process.ProcessId);
+        }
+
+        Assert.Equal("PidLookup", Assert.Single(selections));
+        Assert.Equal(pid.ToString(), lookup.PidText);
+        Assert.Equal(pid, lookup.Result?.Process.ProcessId);
+        Assert.Equal(8081, Assert.Single(lookup.Result!.Sockets).LocalPort);
+        Assert.False(shell.OpenPidLookupCommand.CanExecute(0));
+    }
+
+    [Theory]
+    [InlineData(42, 0)]
+    [InlineData(43, 1)]
+    [InlineData(0, 1)]
+    public async Task Watch_refreshes_evidence_but_only_notifies_on_owner_or_verdict_change(int previousPid, int notifications)
+    {
+        var processes = new FakeProcessInspector();
+        var current = (await Diagnose(8081, PortProtocol.Tcp)) with
+        {
+            Verdict = PortVerdict.OccupiedByProcess,
+            Processes = [processes.Get(42)],
+            Firewall = new FirewallInfo(FirewallStatus.Blocked, "Public", true, [], null)
+        };
+        var toast = new Toast();
+        var vm = Create(Task.FromResult(current), toast: toast);
+        vm.Diagnosis = current with
+        {
+            Firewall = null,
+            Verdict = previousPid == 0 ? PortVerdict.Free : current.Verdict,
+            Processes = previousPid == 0 ? [] : [processes.Get(previousPid)]
+        };
+        var tick = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.IsWatching = true;
+        try
+        {
+            vm.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(vm.WatchStatusText))
+                    tick.TrySetResult();
+            };
+            await tick.Task.WaitAsync(TimeSpan.FromSeconds(15));
+            Assert.Same(current, vm.Diagnosis);
+            Assert.True(vm.FwCritical);
+            Assert.Equal(notifications, toast.Count);
+        }
+        finally
+        {
+            vm.IsWatching = false;
+        }
+    }
+
+    [Theory]
+    [InlineData("8080, 0")]
+    [InlineData("8080, 65536")]
+    [InlineData("8080, 53/udpp")]
+    [InlineData("8080, 53/udp/extra")]
+    [InlineData("8080, invalid")]
+    public async Task Invalid_profile_keeps_the_input_for_correction_and_never_saves_a_partial_list(string input)
+    {
+        var dialogs = new ProfileDialogs(input, null);
+        var vm = Create(Diagnose(8081, PortProtocol.Tcp), dialogs: dialogs);
+        await vm.NewProfileCommand.ExecuteAsync(null);
+
+        Assert.Empty(vm.Profiles);
+        Assert.Equal(input, dialogs.RetryText);
+        Assert.Contains(vm.Loc["Profile.InvalidPorts"], dialogs.RetryPrompt);
+    }
+
+    [Fact]
+    public async Task Cancelling_an_invalid_edit_preserves_the_saved_profile()
+    {
+        var dialogs = new ProfileDialogs("8080, 53/unknown", null);
+        var vm = Create(Diagnose(8081, PortProtocol.Tcp), dialogs: dialogs);
+        var original = new ProjectProfile { Name = "Project", Ports = [new() { Port = 5432 }] };
+        vm.Profiles.Add(original);
+        vm.SelectedProfile = original;
+        await vm.EditProfileCommand.ExecuteAsync(null);
+
+        Assert.Same(original, Assert.Single(vm.Profiles));
+        Assert.Equal("5432", vm.SelectedProfile!.PortsText);
+    }
+
+    [Fact]
+    public async Task Corrected_profile_saves_distinct_ports_and_protocols()
+    {
+        var dialogs = new ProfileDialogs("8080, bad", "8080, 8080/tcp; 53/UDP");
+        var vm = Create(Diagnose(8081, PortProtocol.Tcp), dialogs: dialogs);
+        await vm.NewProfileCommand.ExecuteAsync(null);
+
+        Assert.Equal("8080, 53/udp", Assert.Single(vm.Profiles).PortsText);
+    }
+
+    private sealed class Toast : IToastService
+    {
+        public int Count { get; private set; }
+        public void Show(string title, string body) => Count++;
+    }
+
+    private sealed class ProfileDialogs(string input, string? correction) : IDialogService
+    {
+        private readonly Queue<string?> _answers = new(["Project", input, correction]);
+        public string? RetryText { get; private set; }
+        public string? RetryPrompt { get; private set; }
+        public Task<string?> PromptTextAsync(string title, string body, string defaultText, string confirmLabel, string closeLabel)
+        {
+            if (_answers.Count == 1)
+                (RetryText, RetryPrompt) = (defaultText, body);
+            return Task.FromResult(_answers.Dequeue());
+        }
+
+        public void SetXamlRoot(Microsoft.UI.Xaml.XamlRoot root) => throw new NotSupportedException();
+        public Task<bool> ShowConfirmationAsync(string title, string body, string confirm, string close) => throw new NotSupportedException();
+        public Task<bool> ShowRemediationAsync(RemediationDialogRequest request) => throw new NotSupportedException();
+        public Task ShowMessageAsync(string title, string body, string close) => throw new NotSupportedException();
+        public Task ShowExceptionAsync(string title, string message, string copy, string close) => throw new NotSupportedException();
+    }
+
+    private static PortCheckViewModel Create(Task<PortDiagnosis> diagnosis, Task<IReadOnlyList<int>>? suggestions = null,
+        IDialogService? dialogs = null, IToastService? toast = null, ShellViewModel? shell = null)
     {
         var settings = new InMemorySettingsStore();
         var lists = new EmptyPortLists();
-        return new PortCheckViewModel(new PendingDiagnosis(diagnosis), null!, lists, settings, null!,
-            new Localizer(settings), new PendingSuggestions(suggestions ?? Task.FromResult<IReadOnlyList<int>>([8083])),
-            lists, null!) { PortValue = 8081 };
+        var loc = new Localizer(settings);
+        shell ??= new ShellViewModel(loc, null!, null!, new(), settings, null!, null!, new(null!, null!, null!, loc));
+        return new PortCheckViewModel(new PendingDiagnosis(diagnosis), null!, lists, settings, dialogs!,
+            loc, new PendingSuggestions(suggestions ?? Task.FromResult<IReadOnlyList<int>>([8083])),
+            lists, toast!, shell) { PortValue = 8081 };
     }
 
     private sealed class PendingDiagnosis(Task<PortDiagnosis> result) : IPortDiagnosticEngine
@@ -106,6 +259,6 @@ public sealed class PortCheckTargetTests
         IReadOnlyList<FavoritePort> IFavoritesStore.Load() => [];
         List<ProjectProfile> IProfilesStore.Load() => [];
         public void Save(IReadOnlyList<FavoritePort> favorites) => throw new NotSupportedException();
-        public void Save(IEnumerable<ProjectProfile> profiles) => throw new NotSupportedException();
+        public void Save(IEnumerable<ProjectProfile> profiles) { }
     }
 }

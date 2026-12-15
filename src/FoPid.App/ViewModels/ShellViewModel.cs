@@ -20,6 +20,7 @@ public partial class ShellViewModel : ObservableObject
     private readonly ISettingsStore _settingsStore;
     private readonly IUpdateChecker _updateChecker;
     private readonly IToastService _toast;
+    private readonly PidLookupViewModel _pidLookup;
     private Type? _currentPageType;
 
     [ObservableProperty]
@@ -57,8 +58,15 @@ public partial class ShellViewModel : ObservableObject
         PortCheckNavigationState portCheckNav,
         ISettingsStore settingsStore,
         IUpdateChecker updateChecker,
-        IToastService toast)
+        IToastService toast,
+        PidLookupViewModel pidLookup)
     {
+        _pidLookup = pidLookup;
+        _pidLookup.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(PidLookupViewModel.IsBusy))
+                OpenPidLookupCommand.NotifyCanExecuteChanged();
+        };
         _toast = toast;
         _settingsStore = settingsStore;
         _updateChecker = updateChecker;
@@ -113,6 +121,19 @@ public partial class ShellViewModel : ObservableObject
     public event Action<string>? RequestNavSelection;
 
     public void SetCurrentPage(Type pageType) => _currentPageType = pageType;
+
+    private bool CanOpenPidLookup(int pid) => pid > 0 && !_pidLookup.IsBusy;
+
+    [RelayCommand(CanExecute = nameof(CanOpenPidLookup))]
+    private async Task OpenPidLookupAsync(int pid)
+    {
+        if (!CanOpenPidLookup(pid))
+            return;
+
+        _pidLookup.PidText = pid.ToString();
+        RequestNavSelection?.Invoke("PidLookup");
+        await _pidLookup.LookupCommand.ExecuteAsync(null);
+    }
 
     public void NavigateToPortCheck(int port, PortProtocol protocol)
     {

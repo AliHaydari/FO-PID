@@ -129,7 +129,7 @@ Turn on **Watch** to monitor the port: FO-PID re-diagnoses it every 3 seconds, s
 
 ### Profiles
 
-Expand **Profiles** to save a set of ports for a project (for example `5432, 6379/udp, 8080`; the `/tcp` or `/udp` suffix is optional and TCP is the default). Use **New**, **Edit**, **Delete**, then **Check all** to diagnose every port in the profile (up to four at a time). The results list shows a verdict glyph, short verdict and owner for each port; click a row to open the full diagnosis. Profiles are stored in `profiles.json`.
+Expand **Profiles** to save a set of ports for a project (for example `5432, 6379/udp, 8080`; the `/tcp` or `/udp` suffix is optional and TCP is the default). Use **New**, **Edit**, **Delete**, then **Check all** to diagnose every port in the profile (up to four at a time). The results list shows a verdict glyph, short verdict and owner for each port; click a row to open the full diagnosis. If any entry is invalid, you can correct the list before saving. Profiles are stored in `profiles.json`.
 
 ### Verdict card
 
@@ -137,7 +137,7 @@ After a check, a colored card shows a headline. FO-PID assigns one of eight verd
 
 | Verdict | What it means |
 |---------|---------------|
-| **Free** | A bind probe succeeded. Nothing blocks this port for the chosen protocol. A port that only has TIME_WAIT sockets is also reported Free, with a TIME_WAIT warning. |
+| **Free** | A bind probe succeeded. Nothing blocks this port for the chosen protocol. If only TIME_WAIT sockets remain, a successful bind also shows a TIME_WAIT warning. |
 | **Occupied by process** | A real socket is bound and the owning process (name and PID) was identified. The same verdict is used when the bind probe says *in use* (`10048`) but no socket is visible, usually because FO-PID is not elevated; the headline then says the owner could not be identified. |
 | **Occupied by HTTP.SYS** | The port is held by HTTP.SYS (shown as PID 4 / System elsewhere). The real owner is in the HTTP.SYS evidence. |
 | **Blocked by exclusion** | The bind was denied (`10013`) and the port is inside a Windows **excluded port range**. No process owns it, so nothing appears in Task Manager. Common with Hyper-V, WSL, Docker. |
@@ -158,7 +158,7 @@ Under the verdict card, FO-PID may add a hint about who really owns the port:
 
 ### Nearest free ports
 
-When the port is not free, FO-PID lists up to five nearby free ports automatically; **Find free port** does the same on demand. Click a port to copy it. A candidate is skipped if it has a socket, is in an exclusion range, a registry reservation, a portproxy listen port, or the TCP/UDP dynamic (ephemeral) range. Every remaining candidate is also bind-probed before it is suggested. If nothing is found you see *No free port found nearby*.
+When the port is not free, FO-PID lists up to five nearby free ports automatically; **Find free port** does the same on demand. Click a port to copy it. A candidate is skipped if it has an active socket, is in an exclusion range, a registry reservation, a portproxy listen port, or the TCP/UDP dynamic (ephemeral) range. Every remaining candidate is also bind-probed before it is suggested. If nothing is found you see *No free port found nearby*.
 
 ### Remediation cards
 
@@ -202,7 +202,7 @@ Warnings with a fix include an action button (for example **Restart WinNAT**). *
 
 Sections appear only when relevant data exists (except **Diagnostic details**, always shown after a check).
 
-- **Processes holding the port**: display name, path, user, start time, services and command line. Per-process actions: **End task**, **End process tree**, and a **…** menu with **Open file location**, **Copy PID** and **Copy command line**. **End task** and **End process tree** appear only for a process that really holds the port (a TCP listener, any UDP socket, or the http.sys URL registrant); protected processes show them disabled. For warned system processes (`svchost`, `explorer`, ...), they are in the **…** menu instead. **End task** first asks a windowed app to close, waits 3 seconds, and force-ends it only if it still holds the port. **End process tree** ends the process and its children immediately. Before ending, FO-PID re-verifies the process (start time) and that it still owns the socket or URL registration; otherwise it fails with *Check the port again*. It refuses to end itself, its parent, or an elevated process when FO-PID is not elevated. Missing details (typically when not elevated) are hidden.
+- **Processes holding the port**: display name, path, user, start time, services and command line. Per-process actions: **End task**, **End process tree**, and a **…** menu with **PID Lookup**, **Open file location**, **Copy PID** and **Copy command line**. **End task** and **End process tree** appear only for a process that really holds the port (a TCP listener, any UDP socket, or the http.sys URL registrant); protected processes show them disabled. For warned system processes (`svchost`, `explorer`, ...), they are in the **…** menu instead. **End task** first asks a windowed app to close, waits 3 seconds, and force-ends it only if it still holds the port. **End process tree** ends the process and its children immediately. Before ending, FO-PID re-verifies the process (start time) and that it still owns the socket or URL registration; otherwise it fails with *Check the port again*. It refuses to end itself, its parent, or an elevated process when FO-PID is not elevated. Missing details (typically when not elevated) are hidden.
 - **Socket bindings**: protocol, local, remote, state and PID.
 - **Bind probe results**: what happened when FO-PID tried to bind: endpoint, result, native error. `10048` = address in use, `10013` = access denied.
 - **Port exclusion ranges matching this port**: range, protocol, IP version, and **Administered** (Yes = created by a user or policy and deletable; No = automatic, use Restart WinNAT or reserve the port instead).
@@ -237,7 +237,7 @@ Click a column header to sort: **Port**, **Protocol**, **Address**, **State**, *
 | Action | How |
 |--------|-----|
 | Open in Port Check | Double-click a row, or select it and press `Enter` |
-| End task, Copy PID, Open file location | Right-click a row, or use its **…** button |
+| PID Lookup, End task, Copy PID, Open file location | Right-click a row, or use its **…** button |
 
 Use **All Ports** for "what is listening right now?", then open the suspicious row in **Port Check** for the full diagnosis. Snapshots help catch what a program opens or leaves behind.
 
@@ -245,7 +245,7 @@ Use **All Ports** for "what is listening right now?", then open the suspicious r
 
 ## 6. Range Scan
 
-**Range Scan** checks every port in a range and shows whether each is **In use** or **Excluded**. Quick mode reports every other port as **Not listed** (it was only seen as absent from the socket table); **Deep probe (bind test)** confirms it as **Free**.
+**Range Scan** checks every port in a range and shows whether each is **In use** or **Excluded**. Quick mode reports every other port as **Not listed** (TIME_WAIT rows do not count as active sockets); **Deep probe (bind test)** confirms it as **Free**.
 
 ![Range Scan](screenshots/range-scan.png)
 
@@ -261,7 +261,7 @@ A progress bar shows the scan; the summary reads **N not listed · N in use · N
 
 | Status | Meaning |
 |--------|---------|
-| **Not listed** | Quick mode: no socket and not excluded. Not bind-tested, so not confirmed free |
+| **Not listed** | Quick mode: no active socket and not excluded. Not bind-tested, so not confirmed free |
 | **Free** | Deep probe only: the bind probe succeeded |
 | **In use** | A socket is bound or the probe returned in-use |
 | **Excluded** | Inside an excluded range |
@@ -409,7 +409,7 @@ For manual inspection of the same data, see the `netsh` cheat-sheet in [`README.
 |---------|---------|
 | `fopid-cli check <port> [--udp] [--json\|--md]` | Full diagnosis report (plain text by default) |
 | `fopid-cli free [<near-port>] [--count N] [--udp] [--allow-dynamic] [--json]` | Nearest free ports (default near 8080, count 5; `--allow-dynamic` also allows ports in the dynamic range) |
-| `fopid-cli scan <from>-<to> [--udp] [--all] [--json]` | Occupied and excluded ports in a range, one per line: `port status process/pid` (`--all` also lists `unlisted` ports, i.e. absent from the socket table) |
+| `fopid-cli scan <from>-<to> [--udp] [--all] [--json]` | Occupied and excluded ports in a range, one per line: `port status process/pid` (`--all` also lists `unlisted` ports, those without active sockets or exclusions) |
 | `fopid-cli kill <port> [--udp] [--tree] [--yes]` | End the process holding the port (`--tree`: with its child processes): a process that owns a listener on it, or the URL registrant when http.sys owns the socket. Asks per process unless `--yes`; `--yes` is required when input is redirected. Protected system processes are refused |
 | `fopid-cli wait <port> [--udp] [--until free\|listening] [--timeout <seconds>]` | Wait until the port is free (default) or listening; default timeout 60 s, `0` = no limit |
 | `fopid-cli --help`, `--version` | Usage and version |

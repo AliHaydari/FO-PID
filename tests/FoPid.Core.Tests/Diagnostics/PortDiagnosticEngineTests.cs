@@ -251,6 +251,20 @@ public sealed class PortDiagnosticEngineTests
   }
 
   [Fact]
+  public async Task Time_wait_cannot_override_a_failed_bind()
+  {
+    var h = new DiagnosticTestHarness();
+    h.SocketTable.Sockets = [
+      new SocketOwner(PortProtocol.Tcp, "127.0.0.1", Port, "127.0.0.1", 9000, TcpConnState.TimeWait, 0, false)
+    ];
+    h.Probe.FailingPorts.Add(Port);
+    var result = await h.CreateEngine().DiagnoseAsync(Port, PortProtocol.Tcp, CancellationToken.None);
+
+    Assert.Equal(PortVerdict.OccupiedByProcess, result.Verdict);
+    Assert.Empty(result.Processes);
+  }
+
+  [Fact]
   public async Task Diagnose_time_wait_only_returns_Free_with_PORT_IN_TIME_WAIT_warning()
   {
     var h = new DiagnosticTestHarness();

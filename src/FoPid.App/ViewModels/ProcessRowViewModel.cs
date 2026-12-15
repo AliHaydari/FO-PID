@@ -21,6 +21,7 @@ public sealed partial class ProcessRowViewModel : ObservableObject
         ProcessModel process,
         ILocalizer localizer,
         Func<RemediationOption, Task> executeRemediationAsync,
+        IAsyncRelayCommand<int> openPidLookupCommand,
         Action? onCopied = null,
         bool canKill = true)
     {
@@ -28,6 +29,7 @@ public sealed partial class ProcessRowViewModel : ObservableObject
         Process = process;
         _localizer = localizer;
         _executeRemediationAsync = executeRemediationAsync;
+        OpenPidLookupCommand = openPidLookupCommand;
         _onCopied = onCopied;
     }
 
@@ -78,6 +80,10 @@ public sealed partial class ProcessRowViewModel : ObservableObject
     public string OpenLocationLabel => _localizer["PortCheck.Action.OpenLocation"];
 
     public string CopyPidLabel => _localizer["PortCheck.Action.CopyPid"];
+
+    public string PidLookupLabel => _localizer["Shell.Nav.PidLookup"];
+
+    public IAsyncRelayCommand<int> OpenPidLookupCommand { get; }
 
     public string CopyCommandLineLabel => _localizer["PortCheck.Action.CopyCommandLine"];
 

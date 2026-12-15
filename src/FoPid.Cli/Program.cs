@@ -103,7 +103,7 @@ try
             if (m is not { Success: true } || !TryPort(m.Groups[1].Value, out var from) || !TryPort(m.Groups[2].Value, out var to) || from > to)
                 return Fail("scan needs a range like 8000-8100");
             var sockets = sp.GetRequiredService<ISocketTableProvider>().GetAll()
-                .Where(s => s.Protocol == proto && s.LocalPort >= from && s.LocalPort <= to)
+                .Where(s => s.Protocol == proto && s.LocalPort >= from && s.LocalPort <= to && !s.IsTimeWait())
                 .GroupBy(s => s.LocalPort).ToDictionary(g => g.Key, g => g.OrderBy(s => s.State == TcpConnState.Listen ? 0 : 1).First());
             var exclusions = (await sp.GetRequiredService<IExcludedPortRangeProvider>().GetAllAsync(CancellationToken.None))
                 .Where(e => e.Protocol == proto).ToList();
@@ -168,7 +168,7 @@ try
             {
                 var socks = table.GetAll().Where(s => s.Protocol == proto && s.LocalPort == port).ToList();
                 return listening ? socks.Any(s => PortDiagnosticEngine.IsListener(s, proto))
-                    : socks.All(s => proto == PortProtocol.Tcp && s.State == TcpConnState.TimeWait) && probe.ProbeAll(port, proto).All(r => r.Succeeded); // TIME_WAIT rows do not hold the port (same rule as check)
+                    : socks.All(s => s.IsTimeWait()) && probe.ProbeAll(port, proto).All(r => r.Succeeded);
             }
             var limit = timeout ?? 60;
             var sw = Stopwatch.StartNew();
