@@ -500,10 +500,16 @@ public partial class PortCheckViewModel : ObservableObject
         }
     }
 
-    private bool ApplyDiagnosis(PortDiagnosis diagnosis, bool refreshSuggestions = true)
+    private bool ApplyDiagnosis(PortDiagnosis diagnosis, bool fromWatch = false)
     {
         if (!IsSameTarget(diagnosis, PortValue, SelectedProtocol))
             return false;
+
+        var entry = IsWatching ? new TimelineEntry(diagnosis, _localizer, _lastWatch is null) : null;
+        var previous = _lastWatch;
+        if (entry is not null && previous is null && IsSameTarget(Diagnosis, diagnosis.Port, diagnosis.Protocol))
+            previous = new TimelineEntry(Diagnosis!, _localizer, false);
+        var changed = entry is not null && previous is not null && !entry.SameState(previous);
 
         var sameTarget = IsSameTarget(_previousDiagnosis, diagnosis.Port, diagnosis.Protocol);
         BeforeAfterText = sameTarget && diagnosis.Verdict != _previousDiagnosis!.Verdict
@@ -555,9 +561,19 @@ public partial class PortCheckViewModel : ObservableObject
 
         RebuildRemediations();
         NotifyEvidenceProperties();
-        if (refreshSuggestions)
+        if (!fromWatch || previous is null || changed)
             RefreshSuggestions(diagnosis);
         NotifyExtraEvidence();
+
+        if (entry is not null)
+        {
+            _lastWatch = entry;
+            if (entry.IsInitial || changed)
+                Timeline = [entry, .. Timeline.Take(TimelineLimit - 1)];
+            if (changed)
+                NotifyWatchChange(entry);
+            OnPropertyChanged(nameof(WatchStatusText));
+        }
         return true;
     }
 
@@ -659,6 +675,12 @@ public partial class PortCheckViewModel : ObservableObject
     private void RefreshLocalizedProperties()
     {
         OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(WatchLabel));
+        OnPropertyChanged(nameof(WatchStatusText));
+        OnPropertyChanged(nameof(TimelineHint));
+        OnPropertyChanged(nameof(ClearTimelineLabel));
+        if (HasTimeline)
+            Timeline = [.. Timeline];
         OnPropertyChanged(nameof(PortLabel));
         OnPropertyChanged(nameof(ProtocolLabel));
         OnPropertyChanged(nameof(TcpLabel));

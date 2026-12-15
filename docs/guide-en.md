@@ -131,9 +131,13 @@ After a check, changing the port or protocol hides the whole result (evidence, f
 - **Favorites** appear as chips under the input row. Click one to load that port and protocol and run a check. A fresh install starts with six: Cosmos DB Emulator (8081), PostgreSQL (5432), SQL Server (1433), Redis (6379), ASP.NET Core http (5000) and https (7001). Favorites are saved in `favorites.json`.
 - **Recent** shows the last 8 checks of the current session as `port/protocol` chips. Click one to re-run it. This list is not saved between launches.
 
-### Watch mode
+### Watch and Timeline
 
-Turn on **Watch** to monitor the port: FO-PID re-diagnoses it every 3 seconds, shows *Watching… last check HH:mm:ss*, and raises a Windows toast when the verdict or the owning process changes (for example "Port 8080 is now free" or "Port 8080 is now in use by node (PID 4242)"). Watch stops by itself when you change the port or protocol. Typical use: wait for a service to release a port, or catch what grabs it.
+Turn on **Watch** to check the selected port immediately and every 3 seconds. Changing the port or protocol stops Watch.
+
+**Timeline** marks the first result of each watch. When the verdict or set of owners changes, FO-PID sends a Windows notification and adds a row showing the local time, port, protocol, status and identified owners with PIDs. Hover over the time for the date. Manual checks of the watched port also count.
+
+The latest 100 events across watched ports stay in memory for this session, newest first. Stopping Watch keeps the list visible. **Clear timeline** removes the entries and leaves Watch running. A change that begins and ends between checks can go unnoticed.
 
 ### Profiles and project health
 

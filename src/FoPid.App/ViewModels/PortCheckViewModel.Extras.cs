@@ -23,6 +23,8 @@ public partial class PortCheckViewModel
     private readonly IProfilesStore _profilesStore;
     private readonly IToastService _toast;
     private CancellationTokenSource? _watchCts;
+    private const int TimelineLimit = 100;
+    private TimelineEntry? _lastWatch;
     private int _watchPort;
     private PortProtocol _watchProtocol;
     private int _freePortsVersion;
@@ -47,8 +49,20 @@ public partial class PortCheckViewModel
     [ObservableProperty]
     public partial bool IsWatching { get; set; }
 
+    public string WatchStatusText => !IsWatching ? string.Empty : _lastWatch is null
+        ? _localizer["Watch.Starting"] : _localizer.Format("Watch.Status", _lastWatch.Time);
+
     [ObservableProperty]
-    public partial string WatchStatusText { get; set; } = string.Empty;
+    [NotifyPropertyChangedFor(nameof(HasTimeline), nameof(TimelineHeader))]
+    public partial TimelineEntry[] Timeline { get; private set; } = [];
+
+    public bool HasTimeline => Timeline.Length > 0;
+    public string TimelineHeader => _localizer.Format("Timeline.Header", Timeline.Length);
+    public string TimelineHint => _localizer.Format("Timeline.Hint", TimelineLimit);
+    public string ClearTimelineLabel => _localizer["Timeline.Clear"];
+
+    [RelayCommand]
+    private void ClearTimeline() => Timeline = [];
 
     [ObservableProperty]
     public partial ProjectProfile? SelectedProfile { get; set; }
@@ -142,17 +156,16 @@ public partial class PortCheckViewModel
     partial void OnIsWatchingChanged(bool value)
     {
         _watchCts?.Cancel();
+        _watchCts?.Dispose();
         _watchCts = null;
+        _lastWatch = null;
+        OnPropertyChanged(nameof(WatchStatusText));
         if (!value)
-        {
-            WatchStatusText = string.Empty;
             return;
-        }
 
         _watchPort = CurrentPort;
         _watchProtocol = SelectedProtocol;
         _watchCts = new CancellationTokenSource();
-        WatchStatusText = _localizer.Format("Watch.Status", DateTime.Now.ToString("HH:mm:ss"));
         _ = WatchLoopAsync(_watchPort, _watchProtocol, _watchCts.Token);
     }
 
@@ -167,7 +180,7 @@ public partial class PortCheckViewModel
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(3));
         try
         {
-            while (await timer.WaitForNextTickAsync(ct))
+            do
             {
                 PortDiagnosis result;
                 try
@@ -186,16 +199,9 @@ public partial class PortCheckViewModel
                 if (ct.IsCancellationRequested)
                     break;
 
-                var previous = IsSameTarget(Diagnosis, port, protocol) ? Diagnosis : null;
-                var changed = previous is not null &&
-                    (result.Verdict != previous.Verdict || OwnerPid(result) != OwnerPid(previous));
-                if (!ApplyDiagnosis(result, refreshSuggestions: previous is null || changed))
-                    continue;
-
-                if (changed)
-                    NotifyWatchChange(result);
-                WatchStatusText = _localizer.Format("Watch.Status", DateTime.Now.ToString("HH:mm:ss"));
+                ApplyDiagnosis(result, fromWatch: true);
             }
+            while (await timer.WaitForNextTickAsync(ct));
         }
         catch (OperationCanceledException)
         {
@@ -203,17 +209,15 @@ public partial class PortCheckViewModel
         }
     }
 
-    private static int OwnerPid(PortDiagnosis d) => d.Processes.FirstOrDefault()?.ProcessId ?? 0;
-
-    private void NotifyWatchChange(PortDiagnosis d)
+    private void NotifyWatchChange(TimelineEntry entry)
     {
-        var proc = d.Processes.FirstOrDefault();
-        var body = d.Verdict switch
+        var port = entry.Target.Port;
+        var body = entry.Verdict switch
         {
-            PortVerdict.Free => _localizer.Format("Watch.NowFree", d.Port),
-            PortVerdict.OccupiedByProcess when proc is not null =>
-                _localizer.Format("Watch.NowInUse", d.Port, ProcessLabel.From(proc).Name, proc.ProcessId),
-            _ => _localizer.Format("Watch.Changed", d.Port, _localizer[$"Verdict.{d.Verdict}.Short"]),
+            PortVerdict.Free => _localizer.Format("Watch.NowFree", port),
+            PortVerdict.OccupiedByProcess when entry.Owner.Length > 0 =>
+                _localizer.Format("Watch.NowInUse", port, entry.Owner),
+            _ => _localizer.Format("Watch.Changed", port, entry.Status),
         };
         _toast.Show("FO-PID", body);
     }
