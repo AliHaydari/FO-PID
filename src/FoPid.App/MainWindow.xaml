@@ -3,6 +3,7 @@
     x:Class="FoPid.App.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:vm="using:FoPid.App.ViewModels"
+    xmlns:controls="using:FoPid.App.Controls"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Grid>
         <Grid.RowDefinitions>
@@ -52,6 +53,7 @@
 
         <InfoBar
             Grid.Row="1"
+            Visibility="{x:Bind ViewModel.IsFullMode, Mode=OneWay}"
             Margin="16,0,16,0"
             VerticalAlignment="Top"
             Canvas.ZIndex="1"
@@ -68,6 +70,7 @@
 
         <NavigationView
             x:Name="NavView"
+            Visibility="{x:Bind ViewModel.IsFullMode, Mode=OneWay}"
             Grid.Row="1"
             FlowDirection="{x:Bind ViewModel.FlowDirection, Mode=OneWay}"
             IsBackButtonVisible="Collapsed"
@@ -125,6 +128,7 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBox
                         x:Name="SmartSearchBox"
@@ -151,6 +155,14 @@
                                   IsActive="{x:Bind Search.SearchCommand.IsRunning, Mode=OneWay}"
                                   Visibility="{x:Bind Search.SearchCommand.IsRunning, Mode=OneWay}"
                                   AutomationProperties.Name="{x:Bind ViewModel.SearchTitle, Mode=OneWay}" />
+                    <Button Grid.Column="3" Command="{x:Bind ViewModel.ToggleCompactCommand}"
+                            AutomationProperties.Name="{x:Bind ViewModel.CompactLabel, Mode=OneWay}"
+                            AutomationProperties.AcceleratorKey="Ctrl+M" ToolTipService.ToolTip="Ctrl+M">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE73F;" FontSize="14" />
+                            <TextBlock Text="{x:Bind ViewModel.CompactLabel, Mode=OneWay}" />
+                        </StackPanel>
+                    </Button>
                 </Grid>
                 <TextBlock Grid.Row="1" Margin="24,6,24,0" TextWrapping="Wrap"
                            AutomationProperties.LiveSetting="Polite"
@@ -182,5 +194,7 @@
                 <Frame x:Name="ContentFrame" Grid.Row="3" />
             </Grid>
         </NavigationView>
+        <controls:CompactPortCheck x:Name="CompactView" Grid.Row="1"
+                                   Visibility="{x:Bind ViewModel.IsCompact, Mode=OneWay}" />
     </Grid>
 </Window>

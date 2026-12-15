@@ -105,9 +105,11 @@ public partial class PortCheckViewModel : ObservableObject
     public partial int SelectedProtocolIndex { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CompactStatus))]
     public partial bool IsChecking { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CompactStatus))]
     [NotifyCanExecuteChangedFor(nameof(CopyReportCommand), nameof(CopyMarkdownCommand),
         nameof(CopyJsonCommand), nameof(SaveReportCommand))]
     public partial bool HasDiagnosis { get; set; }
@@ -119,7 +121,11 @@ public partial class PortCheckViewModel : ObservableObject
     public partial string? BeforeAfterText { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CompactStatus))]
     public partial string VerdictHeadline { get; set; } = string.Empty;
+
+    public string CompactStatus => IsChecking ? CheckingLabel :
+        HasDiagnosis ? VerdictHeadline : _localizer["Compact.Hint"];
 
     [ObservableProperty]
     public partial string? VerdictSubtitle { get; set; }
@@ -642,13 +648,19 @@ public partial class PortCheckViewModel : ObservableObject
     private string BuildHeadline(PortDiagnosis diagnosis)
     {
         var port = diagnosis.Port;
+        if (diagnosis.Verdict == PortVerdict.OccupiedByProcess)
+        {
+            var owners = PortDiagnosticEngine.GetOwnerPids(diagnosis);
+            if (owners.Length > 1)
+                return _localizer.Format("Verdict.OccupiedByProcess.Shared", port, owners.Length);
+            if (owners is [var pid] && diagnosis.Processes.FirstOrDefault(p => p.ProcessId == pid) is { } owner)
+                return _localizer.Format("Verdict.OccupiedByProcess.Headline", port, ProcessLabel.From(owner).Name, pid);
+            return _localizer.Format("Verdict.OccupiedByProcess.HeadlineUnknownOwner", port);
+        }
+
         return diagnosis.Verdict switch
         {
             PortVerdict.Free => _localizer.Format("Verdict.Free.Headline", port),
-            PortVerdict.OccupiedByProcess when diagnosis.Processes.FirstOrDefault() is { } owner =>
-                _localizer.Format("Verdict.OccupiedByProcess.Headline", port, ProcessLabel.From(owner).Name, owner.ProcessId),
-            PortVerdict.OccupiedByProcess =>
-                _localizer.Format("Verdict.OccupiedByProcess.HeadlineUnknownOwner", port),
             PortVerdict.OccupiedByHttpSys =>
                 _localizer.Format(
                     "Verdict.OccupiedByHttpSys.Headline",
@@ -714,6 +726,7 @@ public partial class PortCheckViewModel : ObservableObject
         OnPropertyChanged(nameof(CopiedText));
         OnPropertyChanged(nameof(RecentLabel));
         OnPropertyChanged(nameof(CheckingLabel));
+        OnPropertyChanged(nameof(CompactStatus));
         OnPropertyChanged(nameof(DurationLabel));
         OnPropertyChanged(nameof(ElevationLabel));
         OnPropertyChanged(nameof(RegistryReservedLabel));

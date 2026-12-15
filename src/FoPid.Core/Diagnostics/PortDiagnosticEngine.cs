@@ -306,6 +306,21 @@ public sealed class PortDiagnosticEngine : IPortDiagnosticEngine
     public static bool IsListener(SocketOwner row, PortProtocol protocol) =>
         protocol == PortProtocol.Udp || row.State == TcpConnState.Listen;
 
+    public static int[] GetOwnerPids(PortDiagnosis diagnosis)
+    {
+        IEnumerable<int> ids = diagnosis.Verdict switch
+        {
+            PortVerdict.OccupiedByHttpSys => diagnosis.HttpSysRegistrations.Select(r => r.ProcessId),
+            PortVerdict.OccupiedByProcess when diagnosis.SocketOwners.Count == 0 =>
+                diagnosis.Processes.Select(p => p.ProcessId),
+            PortVerdict.OccupiedByProcess => diagnosis.SocketOwners
+                .Where(s => s.LocalPort == diagnosis.Port && s.Protocol == diagnosis.Protocol && IsListener(s, diagnosis.Protocol))
+                .Select(s => s.ProcessId),
+            _ => []
+        };
+        return ids.Where(pid => pid > 0).Distinct().Order().ToArray();
+    }
+
     private static bool HasListenOrUdp(IReadOnlyList<SocketOwner> rows, PortProtocol protocol) =>
         rows.Any(r => IsListener(r, protocol));
 

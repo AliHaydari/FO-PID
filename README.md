@@ -85,6 +85,10 @@ Prefer a terminal? `fopid-cli check 8080`.
 
 ## Features in detail
 
+### Compact mode
+
+Press `Ctrl+M` to check or watch a TCP or UDP port in a small window next to your editor. **Always on top** keeps the window visible while you work. Choose **View details** for the full diagnosis, or press `Ctrl+M` again to return to the previous page. Watch continues across mode changes.
+
 ### Smart Search
 
 Press `Ctrl+K` from any page, type or paste a query, then press `Enter`. Use `Esc` in the search box to clear it.
@@ -217,6 +221,7 @@ fopid-cli --help | --version
 | `F5` | Re-check (Port Check) / refresh (All Ports) |
 | `Ctrl+F` | Focus search (All Ports) |
 | `Ctrl+K` | Focus Smart Search on any page |
+| `Ctrl+M` | Toggle compact mode |
 | `Ctrl+Shift+C` | Copy report as Markdown (Port Check) |
 | `Esc` | Cancel scan (Range Scan) |
 

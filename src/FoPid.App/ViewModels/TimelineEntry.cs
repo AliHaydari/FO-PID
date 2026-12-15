@@ -18,7 +18,7 @@ public sealed class TimelineEntry
         Verdict = diagnosis.Verdict;
         IsInitial = initial;
 
-        var owners = OwnerIds(diagnosis).Where(pid => pid > 0).Distinct().Order().Select(pid =>
+        var owners = PortDiagnosticEngine.GetOwnerPids(diagnosis).Select(pid =>
         {
             var process = diagnosis.Processes.FirstOrDefault(p => p.ProcessId == pid);
             var name = process is null
@@ -53,18 +53,5 @@ public sealed class TimelineEntry
                 return false;
 
         return true;
-    }
-
-    private static IEnumerable<int> OwnerIds(PortDiagnosis diagnosis)
-    {
-        if (diagnosis.Verdict == PortVerdict.OccupiedByHttpSys)
-            return diagnosis.HttpSysRegistrations.Select(r => r.ProcessId);
-        if (diagnosis.Verdict != PortVerdict.OccupiedByProcess)
-            return [];
-        if (diagnosis.SocketOwners.Count == 0)
-            return diagnosis.Processes.Select(p => p.ProcessId);
-
-        return diagnosis.SocketOwners.Where(s => s.LocalPort == diagnosis.Port && s.Protocol == diagnosis.Protocol
-            && PortDiagnosticEngine.IsListener(s, diagnosis.Protocol)).Select(s => s.ProcessId);
     }
 }

@@ -10,6 +10,11 @@ public static class Strings
     {
         // Shell
         ["Shell.AppTitle"] = "FO-PID",
+        ["Compact.Enter"] = "Compact mode",
+        ["Compact.Exit"] = "Full mode",
+        ["Compact.Pin"] = "Always on top",
+        ["Compact.Hint"] = "Enter a port and press Enter to check it, or turn on Watch.",
+        ["Compact.Details"] = "View details",
         ["Shell.Nav.PortCheck"] = "Port Check",
         ["Shell.Nav.AllPorts"] = "All Ports",
         ["Shell.Nav.RangeScan"] = "Range Scan",
@@ -182,6 +187,7 @@ public static class Strings
         // Verdicts
         ["Verdict.Free.Headline"] = "Port {0} is free",
         ["Verdict.OccupiedByProcess.Headline"] = "Port {0} is in use by {1} (PID {2})",
+        ["Verdict.OccupiedByProcess.Shared"] = "Port {0} is in use by {1} processes",
         ["Verdict.OccupiedByProcess.HeadlineUnknownOwner"] = "Port {0} is in use; the owner could not be identified",
         ["Verdict.OccupiedByHttpSys.Headline"] = "Port {0} is held by HTTP.SYS on behalf of {1}",
         ["Verdict.BlockedByExclusion.Headline"] = "Port {0} is blocked by a Windows port exclusion — no process owns it",
@@ -389,6 +395,11 @@ public static class Strings
     {
         // Shell
         ["Shell.AppTitle"] = "FO-PID",
+        ["Compact.Enter"] = "حالت فشرده",
+        ["Compact.Exit"] = "حالت کامل",
+        ["Compact.Pin"] = "همیشه روی صفحه",
+        ["Compact.Hint"] = "شمارهٔ پورت را وارد کنید و Enter بزنید یا پایش را روشن کنید.",
+        ["Compact.Details"] = "مشاهدهٔ جزئیات",
         ["Shell.Nav.PortCheck"] = "بررسی پورت",
         ["Shell.Nav.AllPorts"] = "همه پورت‌ها",
         ["Shell.Nav.RangeScan"] = "اسکن بازه",
@@ -561,6 +572,7 @@ public static class Strings
         // Verdicts
         ["Verdict.Free.Headline"] = "پورت {0} آزاد است",
         ["Verdict.OccupiedByProcess.Headline"] = "پورت {0} توسط {1} (PID {2}) استفاده می‌شود",
+        ["Verdict.OccupiedByProcess.Shared"] = "پورت {0} در اختیار {1} پردازه است",
         ["Verdict.OccupiedByProcess.HeadlineUnknownOwner"] = "پورت {0} در حال استفاده است؛ مالک آن قابل تشخیص نبود",
         ["Verdict.OccupiedByHttpSys.Headline"] = "پورت {0} توسط HTTP.SYS به نمایندگی از {1} نگه‌داری می‌شود",
         ["Verdict.BlockedByExclusion.Headline"] = "پورت {0} توسط مستثنی پورت ویندوز مسدود شده — هیچ فرآیندی مالک آن نیست",
