@@ -254,11 +254,12 @@ public sealed class PortCheckTargetTests
             int port, PortProtocol protocol, int count, bool avoidDynamicRange, CancellationToken ct) => result;
     }
 
-    private sealed class EmptyPortLists : IFavoritesStore, IProfilesStore
-    {
-        IReadOnlyList<FavoritePort> IFavoritesStore.Load() => [];
-        List<ProjectProfile> IProfilesStore.Load() => [];
-        public void Save(IReadOnlyList<FavoritePort> favorites) => throw new NotSupportedException();
-        public void Save(IEnumerable<ProjectProfile> profiles) { }
-    }
+}
+
+internal sealed class EmptyPortLists : IFavoritesStore, IProfilesStore
+{
+    IReadOnlyList<FavoritePort> IFavoritesStore.Load() => [];
+    List<ProjectProfile> IProfilesStore.Load() => [];
+    public void Save(IReadOnlyList<FavoritePort> favorites) => throw new NotSupportedException();
+    public void Save(IEnumerable<ProjectProfile> profiles) { }
 }

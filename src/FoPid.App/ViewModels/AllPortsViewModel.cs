@@ -367,10 +367,18 @@ public partial class AllPortsViewModel : ObservableObject
         if (!string.IsNullOrWhiteSpace(SearchText))
         {
             var term = SearchText.Trim();
-            query = query.Where(r =>
-                r.Port.ToString().Contains(term, StringComparison.OrdinalIgnoreCase)
-                || r.ProcessName.Contains(term, StringComparison.OrdinalIgnoreCase)
-                || r.Pid.ToString().Contains(term, StringComparison.OrdinalIgnoreCase));
+            if (term.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            {
+                var name = term[..^4];
+                query = query.Where(r => r.ProcessName.Equals(name, StringComparison.OrdinalIgnoreCase)
+                    || r.ProcessName.Equals(term, StringComparison.OrdinalIgnoreCase));
+            }
+            else
+            {
+                query = query.Where(r => r.Port.ToString().Contains(term, StringComparison.OrdinalIgnoreCase)
+                    || r.ProcessName.Contains(term, StringComparison.OrdinalIgnoreCase)
+                    || r.Pid.ToString().Contains(term, StringComparison.OrdinalIgnoreCase));
+            }
         }
 
         query = SortColumn switch

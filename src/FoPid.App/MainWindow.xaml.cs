@@ -24,6 +24,7 @@ public sealed partial class MainWindow : Window
     private bool _isApplyingMinSize;
 
     public ShellViewModel ViewModel { get; }
+    public SmartSearchViewModel Search { get; } = App.GetService<SmartSearchViewModel>();
 
     public MainWindow(ShellViewModel viewModel)
     {
@@ -54,6 +55,11 @@ public sealed partial class MainWindow : Window
         AddShortcut(Windows.System.VirtualKey.Number2, () => OnRequestNavSelection("AllPorts"));
         AddShortcut(Windows.System.VirtualKey.Number3, () => OnRequestNavSelection("RangeScan"));
         AddShortcut(Windows.System.VirtualKey.Number4, () => OnRequestNavSelection("PidLookup"));
+        AddShortcut(Windows.System.VirtualKey.K, () =>
+        {
+            SmartSearchBox.Focus(FocusState.Keyboard);
+            SmartSearchBox.SelectAll();
+        });
         AddShortcut((Windows.System.VirtualKey)188, () => NavView.SelectedItem = NavView.SettingsItem);
 
         Activated += OnActivated;
@@ -124,6 +130,27 @@ public sealed partial class MainWindow : Window
         ApplySettingsNavLabel();
         NavView.SelectedItem = NavView.MenuItems[0];
         NavigateTo(typeof(PortCheckPage));
+    }
+
+    private void SmartSearchBox_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Enter)
+        {
+            e.Handled = true;
+            if (Search.SearchCommand.CanExecute(null))
+                Search.SearchCommand.Execute(null);
+        }
+        else if (e.Key == Windows.System.VirtualKey.Escape)
+        {
+            e.Handled = true;
+            Search.Query = string.Empty;
+        }
+    }
+
+    private void SearchResults_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is ProfileResultRow row)
+            Search.OpenResultCommand.Execute(row);
     }
 
     private void OnRequestFrameNavigation(Type pageType) =>

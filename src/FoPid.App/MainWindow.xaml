@@ -2,6 +2,7 @@
     Title="FO-PID"
     x:Class="FoPid.App.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:vm="using:FoPid.App.ViewModels"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Grid>
         <Grid.RowDefinitions>
@@ -112,7 +113,74 @@
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.MenuItems>
-            <Frame x:Name="ContentFrame" />
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Grid Margin="24,16,24,0" ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox
+                        x:Name="SmartSearchBox"
+                        FlowDirection="LeftToRight"
+                        TextReadingOrder="UseFlowDirection"
+                        MaxHeight="64"
+                        AcceptsReturn="True"
+                        IsSpellCheckEnabled="False"
+                        IsTextPredictionEnabled="False"
+                        AutomationProperties.Name="{x:Bind ViewModel.SearchTitle, Mode=OneWay}"
+                        PlaceholderText="{x:Bind ViewModel.SearchHint, Mode=OneWay}"
+                        ToolTipService.ToolTip="{x:Bind ViewModel.SearchExamples, Mode=OneWay}"
+                        PreviewKeyDown="SmartSearchBox_PreviewKeyDown"
+                        Text="{x:Bind Search.Query, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <Button Grid.Column="1" Command="{x:Bind Search.SearchCommand}"
+                            AutomationProperties.Name="{x:Bind ViewModel.SearchTitle, Mode=OneWay}"
+                            ToolTipService.ToolTip="{x:Bind ViewModel.SearchExamples, Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE721;" FontSize="14" />
+                            <TextBlock Text="{x:Bind ViewModel.SearchTitle, Mode=OneWay}" />
+                        </StackPanel>
+                    </Button>
+                    <ProgressRing Grid.Column="2" Width="20" Height="20"
+                                  IsActive="{x:Bind Search.SearchCommand.IsRunning, Mode=OneWay}"
+                                  Visibility="{x:Bind Search.SearchCommand.IsRunning, Mode=OneWay}"
+                                  AutomationProperties.Name="{x:Bind ViewModel.SearchTitle, Mode=OneWay}" />
+                </Grid>
+                <TextBlock Grid.Row="1" Margin="24,6,24,0" TextWrapping="Wrap"
+                           AutomationProperties.LiveSetting="Polite"
+                           Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                           Visibility="{x:Bind Search.HasError, Mode=OneWay}"
+                           Text="{x:Bind Search.Error, Mode=OneWay}" />
+                <ListView Grid.Row="2" Margin="24,8,24,0" MaxHeight="200"
+                          SelectionMode="None" IsItemClickEnabled="True" ItemClick="SearchResults_ItemClick"
+                          AutomationProperties.Name="{x:Bind ViewModel.SearchTitle, Mode=OneWay}"
+                          Visibility="{x:Bind Search.HasResults, Mode=OneWay}"
+                          ItemsSource="{x:Bind Search.Results, Mode=OneWay}">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ProfileResultRow">
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{x:Bind Label}" FlowDirection="LeftToRight" FontFamily="Consolas" />
+                                <FontIcon Grid.Column="1" Glyph="{x:Bind Glyph}" FontSize="16" />
+                                <TextBlock Grid.Column="2" Text="{x:Bind Verdict}" />
+                                <TextBlock Grid.Column="3" Text="{x:Bind Owner}" TextTrimming="CharacterEllipsis" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+                <Frame x:Name="ContentFrame" Grid.Row="3" />
+            </Grid>
         </NavigationView>
     </Grid>
 </Window>

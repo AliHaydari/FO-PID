@@ -82,7 +82,7 @@ public sealed partial class PidLookupViewModel(
 
         Result = null;
         SetStatus(null);
-        var digits = string.Concat(PidText.Trim().Select(c => char.IsDigit(c) ? (char)('0' + char.GetNumericValue(c)) : c));
+        var digits = SmartSearchQuery.NormalizeDigits(PidText.Trim());
         if (!int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out var pid) || pid <= 0)
         {
             SetStatus("PidLookup.InvalidPid");

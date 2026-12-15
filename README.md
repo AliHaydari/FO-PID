@@ -85,6 +85,20 @@ Prefer a terminal? `fopid-cli check 8080`.
 
 ## Features in detail
 
+### Smart Search
+
+Press `Ctrl+K` from any page, type or paste a query, then press `Enter`. Use `Esc` in the search box to clear it.
+
+| Input | Result |
+|---|---|
+| `8080`, `۸۰۸۰`, `53/udp` | Check a local port. TCP is the default. |
+| `pid:12452` | Look up a process by ID. |
+| `dotnet.exe` | Show matching sockets in All Ports, including non-listening connections. |
+| `https://localhost:7001/swagger` | Check local TCP port 7001. No request goes to the URL. |
+| `8000-8100` | Run a quick range scan. Add `/udp` for UDP. |
+| `5432, 6379, 53/udp` | Check multiple ports without saving a profile. Select a row for details. |
+| `Bind for 0.0.0.0:8080 failed` | Extract a local port from a binding error. |
+
 ### Port Check
 
 ![Port Check](docs/screenshots/port-check.png)
@@ -200,6 +214,7 @@ fopid-cli --help | --version
 | `Enter` | Run check / start scan / open selected row |
 | `F5` | Re-check (Port Check) / refresh (All Ports) |
 | `Ctrl+F` | Focus search (All Ports) |
+| `Ctrl+K` | Focus Smart Search on any page |
 | `Ctrl+Shift+C` | Copy report as Markdown (Port Check) |
 | `Esc` | Cancel scan (Range Scan) |
 

@@ -95,6 +95,14 @@ You can also turn on **Always run as Administrator** in **Settings**.
 - With **Close to tray** on (see Settings), closing the window hides it instead of quitting; use the tray menu **Exit** to quit.
 - The global hotkey **Ctrl+Alt+P** (on by default) shows the app and opens Port Check from anywhere.
 
+### Smart Search
+
+Press `Ctrl+K` to select the search box on any page. Submit with `Enter` or the Smart Search button. Press `Esc` in the box to clear the query and temporary results.
+
+- Use `8080`, `53/udp` or a list like `5432, 6379, 53/udp`. TCP is the default. Persian and Arabic digits work too. Select a result to open Port Check. Lists do not create or change profiles.
+- Use `8000-8100` or `8000-8100/udp` for a quick scan, `pid:12452` for PID Lookup, or `dotnet.exe` for live sockets in All Ports. Process searches reset the protocol, listening and snapshot filters.
+- Paste an HTTP or HTTPS URL or a binding error such as `listen tcp 0.0.0.0:8080: bind: address already in use`. The app checks the port locally. It never contacts the host in the query. When a binding error lists multiple endpoints, check that the first one is the port you intended.
+
 ### Update notice
 
 On startup (unless disabled in Settings) FO-PID asks GitHub for the latest release of `AliHaydari/FO-PID`. If a newer version exists, a bar at the top shows **Version X is available** with a **Download** button that opens the release page. Draft and prerelease releases are ignored. Nothing is downloaded or installed automatically.
@@ -311,6 +319,7 @@ The Persian UI uses the same layout, mirrored right-to-left:
 | `Enter` | Port Check: run the check. Range Scan: start the scan (in From/To). All Ports: open the selected row. |
 | `F5` | Port Check: re-check. All Ports: refresh. |
 | `Ctrl+F` | All Ports: focus search |
+| `Ctrl+K` | Focus Smart Search on any page |
 | `Ctrl+Shift+C` | Port Check: copy the report as Markdown |
 | `Esc` | Range Scan: cancel the running scan |
 
