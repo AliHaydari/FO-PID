@@ -206,6 +206,57 @@ public sealed class PortCheckTargetTests
         Assert.Equal("8080, 53/udp", Assert.Single(vm.Profiles).PortsText);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Expectations_are_applied_only_after_confirmation(bool save)
+    {
+        var dialogs = new ProfileDialogs("", null)
+        {
+            Configure = draft =>
+            {
+                draft.Ports[0].Expectation = PortExpectation.Listening;
+                draft.Ports[0].ServiceName = "Redis";
+                return save;
+            }
+        };
+        var vm = Create(Diagnose(6379, PortProtocol.Tcp), dialogs: dialogs);
+        var original = new ProjectProfile { Name = "App", Ports = [new() { Port = 6379 }] };
+        vm.Profiles.Add(original);
+        vm.SelectedProfile = original;
+        await vm.CheckProfileCommand.ExecuteAsync(null);
+
+        await vm.ConfigureHealthCommand.ExecuteAsync(null);
+
+        var saved = Assert.Single(vm.Profiles);
+        Assert.Same(saved, vm.SelectedProfile);
+        Assert.Equal(save ? PortExpectation.Listening : PortExpectation.ReportOnly, saved.Ports[0].Expectation);
+        Assert.Equal(save ? "Redis" : "", saved.Ports[0].ServiceName);
+        Assert.Equal(!save, vm.HasProfileResults);
+    }
+
+    [Fact]
+    public async Task Editing_ports_preserves_rules_only_for_the_same_port_and_protocol()
+    {
+        var vm = Create(Diagnose(8081, PortProtocol.Tcp), dialogs: new ProfileDialogs("53/udp, 5432, 53", null));
+        vm.Profiles.Add(new ProjectProfile
+        {
+            Name = "Project",
+            Ports = [
+                new() { Port = 53, Protocol = PortProtocol.Udp, Expectation = PortExpectation.Listening, ServiceName = "DNS" },
+                new() { Port = 5432, Expectation = PortExpectation.Free },
+                new() { Port = 8081, Expectation = PortExpectation.Free }
+            ]
+        });
+        vm.SelectedProfile = vm.Profiles[0];
+        await vm.EditProfileCommand.ExecuteAsync(null);
+
+        var ports = Assert.Single(vm.Profiles).Ports;
+        Assert.Equal([PortExpectation.Listening, PortExpectation.Free, PortExpectation.ReportOnly], ports.Select(p => p.Expectation));
+        Assert.Equal("DNS", ports[0].ServiceName);
+        Assert.Empty(ports[2].ServiceName);
+    }
+
     private sealed class Toast : IToastService
     {
         public int Count { get; private set; }
@@ -215,6 +266,9 @@ public sealed class PortCheckTargetTests
     private sealed class ProfileDialogs(string input, string? correction) : IDialogService
     {
         private readonly Queue<string?> _answers = new(["Project", input, correction]);
+        public Func<ProjectProfile, bool>? Configure { get; init; }
+        public Task<bool> ConfigureProjectHealthAsync(ProjectProfile draft) =>
+            Task.FromResult(Configure?.Invoke(draft) ?? throw new NotSupportedException());
         public string? RetryText { get; private set; }
         public string? RetryPrompt { get; private set; }
         public Task<string?> PromptTextAsync(string title, string body, string defaultText, string confirmLabel, string closeLabel)

@@ -135,9 +135,22 @@ After a check, changing the port or protocol hides the whole result (evidence, f
 
 Turn on **Watch** to monitor the port: FO-PID re-diagnoses it every 3 seconds, shows *Watching… last check HH:mm:ss*, and raises a Windows toast when the verdict or the owning process changes (for example "Port 8080 is now free" or "Port 8080 is now in use by node (PID 4242)"). Watch stops by itself when you change the port or protocol. Typical use: wait for a service to release a port, or catch what grabs it.
 
-### Profiles
+### Profiles and project health
 
-Expand **Profiles** to save a set of ports for a project (for example `5432, 6379/udp, 8080`; the `/tcp` or `/udp` suffix is optional and TCP is the default). Use **New**, **Edit**, **Delete**, then **Check all** to diagnose every port in the profile (up to four at a time). The results list shows a verdict glyph, short verdict and owner for each port; click a row to open the full diagnosis. If any entry is invalid, you can correct the list before saving. Profiles are stored in `profiles.json`.
+1. In **Port Check**, expand **Profiles & project health**. Select a saved profile or choose **New** and enter a name and a list like `5432, 6379, 5000, 53/udp`. TCP is the default. You can correct invalid entries before saving.
+2. Choose **Set expectations**. Give each port an optional service label, choose its expected state and click **Save**.
+3. Click **Check all** to diagnose up to four ports at a time. Select a result to run a detailed check on that port.
+
+| Example | Expected state | What passes |
+|---|---|---|
+| PostgreSQL on `5432` | Must be listening | A TCP socket in the Listen state |
+| DNS on `53/udp` | Must be listening | A UDP socket bound to that local port |
+| API on `5000` | Must be free | Port Check confirms the port is free |
+| Optional cache on `6379` | Report only | Shows the diagnosis without affecting readiness |
+
+**Ready** means all configured expectations passed. A failed requirement takes priority over unknown results. If no requirement failed but some could not be verified, readiness is unknown. A profile containing only report-only ports has no readiness verdict. Service labels do not verify the listening process or test application responses.
+
+Profiles are stored in `profiles.json`. New and legacy ports default to **Report only**. **Edit** preserves labels and expectations for unchanged port and protocol pairs.
 
 ### Verdict card
 
