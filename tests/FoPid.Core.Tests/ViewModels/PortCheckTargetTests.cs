@@ -262,6 +262,91 @@ public sealed class PortCheckTargetTests
         Assert.Empty(ports[2].ServiceName);
     }
 
+    [Theory]
+    [InlineData("new")]
+    [InlineData("edit")]
+    [InlineData("health")]
+    [InlineData("delete")]
+    public async Task Failed_profile_writes_show_an_error_and_keep_the_saved_selection_and_results(string action)
+    {
+        var directory = Directory.CreateTempSubdirectory("FoPidProfiles-");
+        try
+        {
+            var path = Path.Combine(directory.FullName, "profiles.json");
+            var store = new ProfilesStore(path);
+            store.Save([new ProjectProfile { Name = "Original", Ports = [new() { Port = 8081 }] }]);
+            var dialogs = new ProfileDialogs("6379", null)
+            {
+                Configure = draft =>
+                {
+                    draft.Ports[0].Expectation = PortExpectation.Free;
+                    return true;
+                }
+            };
+            var vm = Create(Diagnose(8081, PortProtocol.Tcp), dialogs: dialogs, profiles: store);
+            var original = Assert.Single(vm.Profiles);
+            vm.SelectedProfile = original;
+            await vm.CheckProfileCommand.ExecuteAsync(null);
+            var result = Assert.Single(vm.ProfileResults);
+            var command = action switch
+            {
+                "new" => vm.NewProfileCommand,
+                "edit" => vm.EditProfileCommand,
+                "health" => vm.ConfigureHealthCommand,
+                "delete" => vm.DeleteProfileCommand,
+                _ => throw new ArgumentOutOfRangeException(nameof(action))
+            };
+
+            using (File.OpenRead(path))
+                await command.ExecuteAsync(null);
+
+            Assert.Equal(vm.Loc["Profile.SaveFailed"], dialogs.Message);
+            Assert.False(File.Exists(path + ".tmp"));
+            Assert.Same(original, Assert.Single(vm.Profiles));
+            Assert.Same(original, vm.SelectedProfile);
+            Assert.Same(result, Assert.Single(vm.ProfileResults));
+            Assert.Equal(PortExpectation.ReportOnly, original.Ports[0].Expectation);
+            var saved = Assert.Single(store.Load());
+            Assert.Equal("Original", saved.Name);
+            Assert.Equal(original.Ports, saved.Ports);
+
+            await vm.DeleteProfileCommand.ExecuteAsync(null);
+            Assert.Empty(store.Load());
+            Assert.Empty(vm.Profiles);
+            Assert.Null(vm.SelectedProfile);
+            Assert.Empty(vm.ProfileResults);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Unwritable_profile_directory_shows_a_localized_error_without_adding_the_profile()
+    {
+        var directory = Directory.CreateTempSubdirectory("FoPidProfiles-");
+        try
+        {
+            var path = Path.Combine(directory.FullName, "profiles.json");
+            Directory.CreateDirectory(path + ".tmp");
+            var dialogs = new ProfileDialogs("5000", null);
+            var vm = Create(Diagnose(5000, PortProtocol.Tcp), dialogs: dialogs, profiles: new ProfilesStore(path));
+            vm.Loc.Language = AppLanguage.Persian;
+
+            await vm.NewProfileCommand.ExecuteAsync(null);
+
+            Assert.Contains("ذخیره نشد", dialogs.Message);
+            Assert.Empty(vm.Profiles);
+            Assert.Null(vm.SelectedProfile);
+            Assert.False(File.Exists(path));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     private sealed class Toast : IToastService
     {
         public int Count { get; private set; }
@@ -284,14 +369,20 @@ public sealed class PortCheckTargetTests
         }
 
         public void SetXamlRoot(Microsoft.UI.Xaml.XamlRoot root) => throw new NotSupportedException();
-        public Task<bool> ShowConfirmationAsync(string title, string body, string confirm, string close) => throw new NotSupportedException();
+        public Task<bool> ShowConfirmationAsync(string title, string body, string confirm, string close) => Task.FromResult(true);
         public Task<bool> ShowRemediationAsync(RemediationDialogRequest request) => throw new NotSupportedException();
-        public Task ShowMessageAsync(string title, string body, string close) => throw new NotSupportedException();
+        public string? Message { get; private set; }
+        public Task ShowMessageAsync(string title, string body, string close)
+        {
+            Message = body;
+            return Task.CompletedTask;
+        }
         public Task ShowExceptionAsync(string title, string message, string copy, string close) => throw new NotSupportedException();
     }
 
     private static PortCheckViewModel Create(Task<PortDiagnosis> diagnosis, Task<IReadOnlyList<int>>? suggestions = null,
-        IDialogService? dialogs = null, IToastService? toast = null, ShellViewModel? shell = null)
+        IDialogService? dialogs = null, IToastService? toast = null, ShellViewModel? shell = null,
+        IProfilesStore? profiles = null)
     {
         var settings = new InMemorySettingsStore();
         var lists = new EmptyPortLists();
@@ -299,7 +390,7 @@ public sealed class PortCheckTargetTests
         shell ??= new ShellViewModel(loc, null!, null!, new(), settings, null!, null!, new(null!, null!, null!, loc));
         return new PortCheckViewModel(new PendingDiagnosis(diagnosis), null!, lists, settings, dialogs!,
             loc, new PendingSuggestions(suggestions ?? Task.FromResult<IReadOnlyList<int>>([8083])),
-            lists, toast!, shell) { PortValue = 8081 };
+            profiles ?? lists, toast!, shell) { PortValue = 8081 };
     }
 
     private sealed class PendingDiagnosis(Task<PortDiagnosis> result) : IPortDiagnosticEngine

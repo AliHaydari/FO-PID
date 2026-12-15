@@ -58,6 +58,26 @@ public sealed class ProjectHealthTests
     }
 
     [Fact]
+    public async Task Shared_http_port_shows_registered_owners_instead_of_the_system_listener()
+    {
+        var diagnosis = await _data.CreateEngine().DiagnoseAsync(80, PortProtocol.Tcp, default);
+        var http = diagnosis with
+        {
+            Verdict = PortVerdict.OccupiedByHttpSys,
+            SocketOwners = [new(PortProtocol.Tcp, "0.0.0.0", 80, null, 0, TcpConnState.Listen, 4, false)],
+            HttpSysRegistrations = [new(50, @"C:\services\Api.exe", [], []), new(29, "Worker.exe", [], [])]
+        };
+        var vm = Create(new PendingEngine(Task.FromResult(http)));
+        vm.SelectedProfile = new() { Ports = [Target(80, PortExpectation.Listening)] };
+
+        await vm.CheckProfileCommand.ExecuteAsync(null);
+
+        var row = Assert.Single(vm.ProfileResults);
+        Assert.True(row.Passed);
+        Assert.Equal("Worker.exe (PID 29) · Api.exe (PID 50)", row.Owner);
+    }
+
+    [Fact]
     public async Task Failed_requirements_take_priority_over_unknown_and_recheck_replaces_the_result()
     {
         _data.SocketTable.Sockets = [

@@ -1,5 +1,4 @@
 using FoPid.App.Localization;
-using FoPid.Core.Diagnostics;
 using FoPid.Core.Model;
 
 namespace FoPid.App.ViewModels;
@@ -18,18 +17,7 @@ public sealed class TimelineEntry
         Verdict = diagnosis.Verdict;
         IsInitial = initial;
 
-        var owners = PortDiagnosticEngine.GetOwnerPids(diagnosis).Select(pid =>
-        {
-            var process = diagnosis.Processes.FirstOrDefault(p => p.ProcessId == pid);
-            var name = process is null
-                ? Path.GetFileName(diagnosis.HttpSysRegistrations.FirstOrDefault(r => r.ProcessId == pid)?.ImageName)
-                : ProcessLabel.From(process).Name;
-            return (Pid: pid, Started: process?.StartTime, Name: name);
-        }).ToArray();
-
-        _owners = owners.Select(o => (o.Pid, o.Started)).ToArray();
-        Owner = string.Join(" · ", owners.Select(o => string.IsNullOrWhiteSpace(o.Name)
-            ? $"PID {o.Pid}" : $"{o.Name} (PID {o.Pid})"));
+        (Owner, _owners) = ProcessLabel.DescribeOwners(diagnosis);
     }
 
     public DateTimeOffset CheckedAt { get; }

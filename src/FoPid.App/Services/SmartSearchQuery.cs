@@ -81,7 +81,7 @@ public abstract partial record SmartSearchQuery
     [GeneratedRegex(@"^([0-9]+)\s*-\s*([0-9]+)(?:/(tcp|udp))?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex RangePattern();
 
-    [GeneratedRegex(@"^(?:[\p{L}_][\w.-]*|[\w][\w .-]*\.exe)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?:[\p{L}_][\w.-]*|\w[\w .-]*\.(?:exe|dll))$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ProcessPattern();
 
     [GeneratedRegex("""(?:(?:\b(?<transport>tcp|udp)\s+)?(?:\blocalhost|\b(?:[0-9]{1,3}\.){3}[0-9]{1,3}|\[[0-9a-f:]+\]|\*):|\bport\s*[:=]?\s*['"]?)(?<port>[0-9]+)\b""",
