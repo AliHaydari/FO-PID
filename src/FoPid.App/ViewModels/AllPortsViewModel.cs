@@ -237,7 +237,7 @@ public partial class AllPortsViewModel : ObservableObject
 
         if (_settingsStore.Load().ConfirmBeforeKill)
         {
-            var body = $"{_localizer[option.DescriptionKey]}{Environment.NewLine}{Environment.NewLine}{option.Argument}";
+            var body = $"{_localizer[option.DescriptionKey]}{Environment.NewLine}{Environment.NewLine}PID {row.Pid} ({row.DisplayName})";
             var showProtected = ProtectedProcesses.IsWarned(row.ProcessName);
             var approved = await _dialogService.ShowRemediationAsync(new RemediationDialogRequest(
                 option,
@@ -323,6 +323,7 @@ public partial class AllPortsViewModel : ObservableObject
         var pids = sockets.Select(s => s.ProcessId).Distinct().ToList();
         var processes = _processInspector.GetMany(pids)
             .ToDictionary(p => p.ProcessId);
+        var labels = processes.Values.ToDictionary(p => p.ProcessId, ProcessLabel.From);
 
         return sockets.Select(s =>
         {
@@ -332,6 +333,7 @@ public partial class AllPortsViewModel : ObservableObject
                 : "—";
             return new AllPortsRowViewModel(s, proc?.Name, services)
             {
+                Label = labels.GetValueOrDefault(s.ProcessId),
                 Loc = _localizer,
                 ExecutablePath = proc?.ExecutablePath,
                 ProcessStartTime = proc?.StartTime,
@@ -376,7 +378,7 @@ public partial class AllPortsViewModel : ObservableObject
             else
             {
                 query = query.Where(r => r.Port.ToString().Contains(term, StringComparison.OrdinalIgnoreCase)
-                    || r.ProcessName.Contains(term, StringComparison.OrdinalIgnoreCase)
+                    || r.DisplayName.Contains(term, StringComparison.OrdinalIgnoreCase)
                     || r.Pid.ToString().Contains(term, StringComparison.OrdinalIgnoreCase));
             }
         }
@@ -393,8 +395,8 @@ public partial class AllPortsViewModel : ObservableObject
                 ? query.OrderByDescending(r => r.StateText)
                 : query.OrderBy(r => r.StateText),
             "Process" => SortDescending
-                ? query.OrderByDescending(r => r.ProcessName)
-                : query.OrderBy(r => r.ProcessName),
+                ? query.OrderByDescending(r => r.DisplayName)
+                : query.OrderBy(r => r.DisplayName),
             "Pid" => SortDescending
                 ? query.OrderByDescending(r => r.Pid)
                 : query.OrderBy(r => r.Pid),
@@ -410,7 +412,8 @@ public partial class AllPortsViewModel : ObservableObject
         _newCount = sorted.Count(r => r.IsNew);
         _goneCount = sorted.Count(r => r.IsGone);
         var unchanged = sorted.Count == FilteredRows.Count
-            && sorted.Zip(FilteredRows).All(p => p.First.Socket == p.Second.Socket && p.First.ProcessName == p.Second.ProcessName && p.First.Change == p.Second.Change);
+            && sorted.Zip(FilteredRows).All(p => p.First.Socket == p.Second.Socket && p.First.Label == p.Second.Label
+                && p.First.ProcessStartTime == p.Second.ProcessStartTime && p.First.Change == p.Second.Change);
 
         // Identical results are left untouched so scroll and selection survive auto-refresh ticks.
         if (!unchanged)

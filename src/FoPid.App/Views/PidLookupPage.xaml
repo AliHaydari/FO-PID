@@ -8,6 +8,30 @@
     <Page.Resources>
         <conv:BoolToVisibilityConverter x:Key="BoolToVis" />
         <conv:NullOrEmptyToVisibilityConverter x:Key="TextToVis" />
+        <DataTemplate x:Key="ProcessLinkTemplate" x:DataType="vm:ProcessLink">
+            <Button
+                Margin="{x:Bind Indent}"
+                Padding="12,8"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Stretch"
+                Command="{x:Bind OpenCommand}"
+                CommandParameter="{x:Bind Pid}"
+                IsHitTestVisible="{x:Bind CanOpen}"
+                IsTabStop="{x:Bind CanOpen}"
+                AutomationProperties.Name="{x:Bind Title}">
+                <StackPanel Spacing="3">
+                    <TextBlock Text="{x:Bind Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Text="{x:Bind Summary}" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" />
+                    <TextBlock
+                        Text="{x:Bind Target}"
+                        FlowDirection="LeftToRight"
+                        TextTrimming="CharacterEllipsis"
+                        ToolTipService.ToolTip="{x:Bind Target}"
+                        Visibility="{x:Bind Target, Converter={StaticResource TextToVis}}"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+            </Button>
+        </DataTemplate>
     </Page.Resources>
 
     <Grid Padding="24" RowSpacing="12" FlowDirection="{x:Bind ViewModel.Loc.FlowDirection}">
@@ -35,8 +59,20 @@
                 Content="{x:Bind ViewModel.SearchLabel}"
                 Command="{x:Bind ViewModel.LookupCommand}"
                 IsEnabled="{x:Bind ViewModel.CanLookup, Mode=OneWay}" />
+            <Button
+                VerticalAlignment="Bottom"
+                Content="{x:Bind ViewModel.DotnetLabel}"
+                Command="{x:Bind ViewModel.ListDotnetCommand}"
+                IsEnabled="{x:Bind ViewModel.CanLookup, Mode=OneWay}" />
         </StackPanel>
         <StackPanel Grid.Row="2" Spacing="8">
+            <TextBox
+                Text="{x:Bind ViewModel.HostFilter, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                PlaceholderText="{x:Bind ViewModel.FilterLabel}"
+                AutomationProperties.Name="{x:Bind ViewModel.FilterLabel}"
+                Visibility="{x:Bind ViewModel.HasHosts, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
+            <TextBlock Text="{x:Bind ViewModel.FilterNotice, Mode=OneWay}"
+                       Visibility="{x:Bind ViewModel.FilterNotice, Mode=OneWay, Converter={StaticResource TextToVis}}" />
             <ProgressBar
                 IsIndeterminate="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
                 Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource BoolToVis}}"
@@ -47,6 +83,13 @@
                 TextWrapping="Wrap"
                 Visibility="{x:Bind ViewModel.StatusText, Mode=OneWay, Converter={StaticResource TextToVis}}" />
         </StackPanel>
+        <ListView
+            Grid.Row="3"
+            ItemsSource="{x:Bind ViewModel.FilteredHosts, Mode=OneWay}"
+            AutomationProperties.Name="{x:Bind ViewModel.DotnetLabel}"
+            ItemTemplate="{StaticResource ProcessLinkTemplate}"
+            SelectionMode="None"
+            Visibility="{x:Bind ViewModel.HasHosts, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
         <ListView
             Grid.Row="3"
             AutomationProperties.Name="{x:Bind ViewModel.SocketsLabel}"
@@ -92,6 +135,9 @@
                         Text="{x:Bind ViewModel.ActionNotice, Mode=OneWay}"
                         TextWrapping="Wrap"
                         Visibility="{x:Bind ViewModel.ActionNotice, Mode=OneWay, Converter={StaticResource TextToVis}}" />
+                    <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="{x:Bind ViewModel.TreeLabel}" />
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.Tree, Mode=OneWay}"
+                                  ItemTemplate="{StaticResource ProcessLinkTemplate}" />
                     <TextBlock
                         Margin="0,8,0,0"
                         Style="{StaticResource SubtitleTextBlockStyle}"
@@ -103,13 +149,22 @@
                 </StackPanel>
             </ListView.Header>
             <ListView.ItemTemplate>
-                <DataTemplate>
-                    <TextBlock
-                        FlowDirection="LeftToRight"
-                        FontFamily="Cascadia Mono, Consolas"
-                        Text="{Binding}"
-                        TextWrapping="Wrap"
-                        IsTextSelectionEnabled="True" />
+                <DataTemplate x:DataType="vm:ProcessSocket">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock
+                            FlowDirection="LeftToRight"
+                            VerticalAlignment="Center"
+                            FontFamily="Cascadia Mono, Consolas"
+                            Text="{x:Bind Text}"
+                            TextWrapping="Wrap"
+                            IsTextSelectionEnabled="True" />
+                        <HyperlinkButton Grid.Column="1" Content="{x:Bind CheckLabel}"
+                                         Tag="{x:Bind Socket}" Click="CheckSocket_Click" />
+                    </Grid>
                 </DataTemplate>
             </ListView.ItemTemplate>
         </ListView>

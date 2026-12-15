@@ -578,6 +578,9 @@ public sealed class RemediationExecutorTests
 
         public IReadOnlyList<ProcessInfo> GetMany(IEnumerable<int> processIds) =>
             processIds.Select(Get).ToList();
+
+        public IReadOnlyList<ProcessInfo> GetFamily(ProcessInfo process) => [];
+        public IReadOnlyList<ProcessInfo> GetDotnetProcesses() => [];
     }
 
     private sealed class ParentAwareProcessInspector : IProcessInspector
@@ -628,6 +631,9 @@ public sealed class RemediationExecutorTests
 
         public IReadOnlyList<ProcessInfo> GetMany(IEnumerable<int> processIds) =>
             processIds.Select(Get).ToList();
+
+        public IReadOnlyList<ProcessInfo> GetFamily(ProcessInfo process) => [];
+        public IReadOnlyList<ProcessInfo> GetDotnetProcesses() => [];
     }
 
     private sealed class UacDecliningProcessRunner : IProcessRunner

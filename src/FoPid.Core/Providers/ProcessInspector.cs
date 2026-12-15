@@ -30,7 +30,27 @@ public sealed class ProcessInspector : IProcessInspector
         if (pidList.Count == 0)
             return Array.Empty<ProcessInfo>();
 
-        var wmiData = QueryWmiBatch(pidList);
+        var where = string.Join(" OR ", pidList.Select(pid => $"ProcessId = {pid}"));
+        return Inspect(pidList, QueryWmiBatch(where));
+    }
+
+    public IReadOnlyList<ProcessInfo> GetFamily(ProcessInfo process)
+    {
+        var where = $"ParentProcessId = {process.ProcessId}";
+        if (process.ParentProcessId is > 0)
+            where += $" OR ProcessId = {process.ParentProcessId}";
+        var family = QueryWmiBatch(where, includeOwner: false);
+        return Inspect(family.Keys.ToList(), family);
+    }
+
+    public IReadOnlyList<ProcessInfo> GetDotnetProcesses()
+    {
+        var hosts = QueryWmiBatch("Name = 'dotnet.exe'", includeOwner: false, bestEffort: false);
+        return Inspect(hosts.Keys.ToList(), hosts);
+    }
+
+    private IReadOnlyList<ProcessInfo> Inspect(List<int> pidList, Dictionary<int, WmiProcessData> wmiData)
+    {
         var servicesByPid = _serviceInspector
             .GetServicesForProcesses(pidList)
             .GroupBy(service => service.ProcessId)
@@ -161,13 +181,12 @@ public sealed class ProcessInspector : IProcessInspector
             Services: Array.Empty<ServiceInfo>());
     }
 
-    private static Dictionary<int, WmiProcessData> QueryWmiBatch(IReadOnlyList<int> pids)
+    private static Dictionary<int, WmiProcessData> QueryWmiBatch(string where, bool includeOwner = true, bool bestEffort = true)
     {
         var results = new Dictionary<int, WmiProcessData>();
 
         try
         {
-            var where = string.Join(" OR ", pids.Select(pid => $"ProcessId = {pid}"));
             var query =
                 $"SELECT ProcessId, CommandLine, ParentProcessId, ExecutablePath FROM Win32_Process WHERE {where}";
 
@@ -183,6 +202,11 @@ public sealed class ProcessInspector : IProcessInspector
                         : Convert.ToInt32(obj["ParentProcessId"]);
 
                     string? userName = null;
+                    if (!includeOwner)
+                    {
+                        results[pid] = new WmiProcessData(commandLine, parentProcessId, null);
+                        continue;
+                    }
                     try
                     {
                         var owner = obj.InvokeMethod("GetOwner", null);
@@ -205,7 +229,7 @@ public sealed class ProcessInspector : IProcessInspector
                 }
             }
         }
-        catch
+        catch when (bestEffort)
         {
             // Best-effort — partial or empty results are acceptable
         }

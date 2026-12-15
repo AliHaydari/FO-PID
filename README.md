@@ -161,6 +161,8 @@ Scans a From-To range for **In use** and **Excluded** ports and shows colored ti
 
 ### PID Lookup
 
+Press `Ctrl+4` and choose **Show dotnet processes** to see running `dotnet.exe` hosts, including background workers without ports. Filter by project, path, PID or port. Select one to inspect its parent and direct children. Select a related process to follow the tree, or choose **Port Check** next to a socket.
+
 Choose **PID Lookup** from the **…** menu of a process in **Port Check** or **All Ports** to look it up immediately. You can also press `Ctrl+4` and enter a Windows process ID. See the process name, executable path, start time, user, associated Windows services, and the TCP and UDP sockets Windows reports for it. Process details are available even when it has no sockets.
 
 **Request close** asks the app to close its main window. **Force end** terminates that process after confirmation. FO-PID rechecks the process start time before either action and blocks protected targets.

@@ -12,6 +12,12 @@ public sealed partial class PidLookupPage : Page
 
     public PidLookupPage() => InitializeComponent();
 
+    private void CheckSocket_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: FoPid.Core.Model.SocketOwner socket })
+            App.GetService<ShellViewModel>().NavigateToPortCheck(socket.LocalPort, socket.Protocol);
+    }
+
     private void Page_Loaded(object sender, RoutedEventArgs e)
     {
         App.GetService<IDialogService>().SetXamlRoot(XamlRoot);

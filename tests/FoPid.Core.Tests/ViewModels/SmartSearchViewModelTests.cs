@@ -79,6 +79,31 @@ public sealed class SmartSearchViewModelTests
     }
 
     [Fact]
+    public async Task Hosted_apps_are_searchable_by_project_and_keep_the_real_process_name_after_refresh()
+    {
+        var api = _data.ProcessInspector.Get(42) with { Name = "dotnet", CommandLine = "dotnet Shop.Api.dll --key private" };
+        _data.ProcessInspector.Processes[42] = api;
+        _data.ProcessInspector.Processes[43] = api with { ProcessId = 43, CommandLine = "dotnet Other.dll" };
+        _data.SocketTable.Sockets = [
+            new(PortProtocol.Tcp, "127.0.0.1", 5001, null, 0, TcpConnState.Listen, 42, false),
+            new(PortProtocol.Tcp, "127.0.0.1", 5002, null, 0, TcpConnState.Listen, 43, false)
+        ];
+
+        await Submit("shop.api");
+        var match = Assert.Single(_all.FilteredRows);
+        Assert.Equal("dotnet", match.ProcessName);
+        Assert.Equal("Shop.Api.dll · dotnet", match.DisplayName);
+        Assert.Equal("Shop.Api.dll", match.ProcessTip);
+        await Submit("dotnet.exe");
+        Assert.Equal(2, _all.FilteredRows.Count);
+        _data.ProcessInspector.Processes[42] = api with { CommandLine = "dotnet Admin.dll" };
+        await _all.RefreshCommand.ExecuteAsync(null);
+        Assert.Contains(_all.FilteredRows, r => r.Pid == 42 && r.DisplayName == "Admin.dll · dotnet");
+        await Submit("private");
+        Assert.Empty(_all.FilteredRows);
+    }
+
+    [Fact]
     public async Task Range_starts_a_quick_scan_and_respects_protocol()
     {
         _range.DeepProbe = true;

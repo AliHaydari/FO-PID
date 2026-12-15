@@ -95,6 +95,7 @@ public sealed class PortCheckTargetTests
             Sockets = [new(PortProtocol.Tcp, "127.0.0.1", 8081, null, 0, TcpConnState.Listen, pid, false)]
         };
         var processes = new FakeProcessInspector();
+        processes.Processes[pid] = processes.Get(pid) with { Name = "dotnet", CommandLine = "dotnet MyApp.dll" };
         var lookup = new PidLookupViewModel(new ProcessLookup(processes, sockets), null!, null!, loc);
         var shell = new ShellViewModel(loc, null!, null!, new(), settings, null!, null!, lookup);
         var selections = new List<string>();
@@ -114,12 +115,15 @@ public sealed class PortCheckTargetTests
             var vm = Create(Task.FromResult(diagnosis), shell: shell);
             await vm.CheckCommand.ExecuteAsync(null);
             var row = Assert.Single(vm.ProcessRows);
+            Assert.Contains("MyApp.dll", vm.VerdictHeadline);
+            Assert.Equal($"MyApp.dll · dotnet (PID {pid})", row.DisplayName);
             await row.OpenPidLookupCommand.ExecuteAsync(row.Process.ProcessId);
         }
 
         Assert.Equal("PidLookup", Assert.Single(selections));
         Assert.Equal(pid.ToString(), lookup.PidText);
         Assert.Equal(pid, lookup.Result?.Process.ProcessId);
+        Assert.Equal($"MyApp.dll · dotnet (PID {pid})", lookup.Heading);
         Assert.Equal(8081, Assert.Single(lookup.Result!.Sockets).LocalPort);
         Assert.False(shell.OpenPidLookupCommand.CanExecute(0));
     }
