@@ -10,6 +10,8 @@ public interface IDialogService
 
     Task<bool> ShowRemediationAsync(RemediationDialogRequest request);
 
+    Task<bool> ConfigureProjectHealthAsync(ProjectProfile draft);
+
     Task ShowMessageAsync(string title, string body, string closeLabel);
 
     Task ShowExceptionAsync(string title, string message, string copyLabel, string closeLabel);

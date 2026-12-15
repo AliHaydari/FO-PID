@@ -141,7 +141,7 @@ After a check, changing the port or protocol hides the whole result until the in
 **Favorites, Recent, Profiles.**
 - **Favorite** toggle saves a port/protocol with a label; chips are shown under the input (six defaults: Cosmos DB Emulator 8081, PostgreSQL 5432, SQL Server 1433, Redis 6379, ASP.NET Core 5000/7001).
 - **Recent** keeps the last 8 checks of the session.
-- **Profiles** are named port sets for a project (`5432, 6379/udp, 8080`); **Check all** diagnoses them together and shows a summary row per port.
+- **Profiles & project health** lets you save a project's ports and check them together. Choose **Set expectations** to label each port and specify the state you need. For example, PostgreSQL on `5432` must be listening and your API port `5000` must be free. **Check all** shows readiness, actual states and owners. Existing ports default to **Report only** and do not affect readiness. Labels help identify ports, but do not verify the identity or behavior of the listening service.
 
 **Watch.** Re-checks the port every 3 seconds and shows a Windows toast when the verdict or owner changes (for example "Port 8080 is now free"). Stops when you change the port.
 

@@ -3,11 +3,19 @@ using FoPid.Core.Model;
 
 namespace FoPid.App.Services;
 
-public sealed class ProfilePort
+public enum PortExpectation { ReportOnly, Listening, Free }
+
+public sealed record ProfilePort
 {
     public int Port { get; set; }
 
     public PortProtocol Protocol { get; set; } = PortProtocol.Tcp;
+
+    public string ServiceName { get; set; } = string.Empty;
+
+    public PortExpectation Expectation { get; set; }
+
+    public override string ToString() => $"{Port}/{(Protocol == PortProtocol.Udp ? "UDP" : "TCP")}";
 }
 
 public sealed class ProjectProfile
@@ -29,14 +37,18 @@ public interface IProfilesStore
 
 public sealed class ProfilesStore : IProfilesStore
 {
-    private static string FilePath => Path.Combine(AppDataPaths.RootDirectory, "profiles.json");
+    private readonly string _filePath;
+
+    public ProfilesStore() : this(Path.Combine(AppDataPaths.RootDirectory, "profiles.json")) { }
+
+    public ProfilesStore(string filePath) => _filePath = filePath;
 
     public List<ProjectProfile> Load()
     {
         try
         {
-            return File.Exists(FilePath)
-                ? JsonSerializer.Deserialize(File.ReadAllText(FilePath), FoPidJsonContext.Default.ListProjectProfile) ?? []
+            return File.Exists(_filePath)
+                ? JsonSerializer.Deserialize(File.ReadAllText(_filePath), FoPidJsonContext.Default.ListProjectProfile) ?? []
                 : [];
         }
         catch
@@ -49,10 +61,10 @@ public sealed class ProfilesStore : IProfilesStore
     {
         try
         {
-            Directory.CreateDirectory(AppDataPaths.RootDirectory);
-            var tempPath = FilePath + ".tmp";
+            Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
+            var tempPath = _filePath + ".tmp";
             File.WriteAllText(tempPath, JsonSerializer.Serialize(profiles.ToList(), FoPidJsonContext.Default.ListProjectProfile));
-            File.Move(tempPath, FilePath, overwrite: true);
+            File.Move(tempPath, _filePath, overwrite: true);
         }
         catch
         {

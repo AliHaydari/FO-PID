@@ -1,12 +1,14 @@
+using FoPid.App.Localization;
 using FoPid.Core.Model;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Windows.ApplicationModel.DataTransfer;
 
 namespace FoPid.App.Services;
 
-public sealed class DialogService : IDialogService
+public sealed class DialogService(ILocalizer loc) : IDialogService
 {
     private XamlRoot? _xamlRoot;
 
@@ -101,6 +103,52 @@ public sealed class DialogService : IDialogService
 
         var result = await dialog.ShowAsync();
         return result == ContentDialogResult.Primary ? textBox.Text.Trim() : null;
+    }
+
+    public async Task<bool> ConfigureProjectHealthAsync(ProjectProfile draft)
+    {
+        var dialog = CreateDialog(draft.Name, loc["Health.Save"], loc["Dialog.Cancel"]);
+        dialog.FlowDirection = loc.FlowDirection;
+        var rows = new StackPanel { Spacing = 12 };
+        rows.Children.Add(new TextBlock { Text = loc["Health.Hint"], TextWrapping = TextWrapping.Wrap });
+        var options = Enum.GetValues<PortExpectation>();
+        foreach (var port in draft.Ports)
+        {
+            var row = new Grid { ColumnSpacing = 8 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(88) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.Children.Add(new TextBlock
+            {
+                Text = port.ToString(), FlowDirection = FlowDirection.LeftToRight,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+
+            var name = new TextBox { Text = port.ServiceName, PlaceholderText = loc["Health.Service"] };
+            AutomationProperties.SetName(name, $"{port} · {loc["Health.Service"]}");
+            name.TextChanged += (_, _) => port.ServiceName = name.Text.Trim();
+            Grid.SetColumn(name, 1);
+            row.Children.Add(name);
+
+            var expectation = new ComboBox
+            {
+                ItemsSource = options.Select(option => loc[$"Health.{option}"]).ToArray(),
+                SelectedIndex = Array.IndexOf(options, port.Expectation),
+                MinWidth = 136
+            };
+            AutomationProperties.SetName(expectation, $"{port} · {loc["Health.Expectation"]}");
+            expectation.SelectionChanged += (_, _) =>
+            {
+                if (expectation.SelectedIndex >= 0)
+                    port.Expectation = options[expectation.SelectedIndex];
+            };
+            Grid.SetColumn(expectation, 2);
+            row.Children.Add(expectation);
+            rows.Children.Add(row);
+        }
+
+        dialog.Content = new ScrollViewer { Content = rows, MaxHeight = 380 };
+        return await dialog.ShowAsync() == ContentDialogResult.Primary;
     }
 
     private ContentDialog CreateDialog(string title, string? primary, string close)

@@ -5,6 +5,7 @@ using FoPid.App.Services;
 using FoPid.Core.Diagnostics;
 using FoPid.Core.Model;
 using FoPid.Core.Reporting;
+using Microsoft.UI.Xaml.Controls;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
 using Windows.Storage.Pickers;
@@ -16,16 +17,8 @@ public sealed record OwnerHintRow(string Glyph, string Text);
 
 public sealed record FirewallRuleRow(string Name, string Action, string Program);
 
-public sealed record ProfileResultRow(int Port, PortProtocol Protocol, string Glyph, string Verdict, string Owner)
-{
-    public string Label => $"{Port}/{(Protocol == PortProtocol.Udp ? "UDP" : "TCP")}";
-
-    public override string ToString() => $"{Label} · {Verdict} {Owner}".TrimEnd();
-}
-
 public partial class PortCheckViewModel
 {
-    private static readonly Converters.VerdictToGlyphConverter GlyphConverter = new();
     private readonly IFreePortFinder _freePortFinder;
     private readonly IProfilesStore _profilesStore;
     private readonly IToastService _toast;
@@ -38,7 +31,9 @@ public partial class PortCheckViewModel
 
     public ObservableCollection<ProjectProfile> Profiles { get; private set; } = new();
 
-    public ObservableCollection<ProfileResultRow> ProfileResults { get; } = new();
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasProfileResults), nameof(ProfileSummary), nameof(ProfileSeverity))]
+    public partial ProfileResultRow[] ProfileResults { get; private set; } = [];
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanFindFreePort))]
@@ -65,7 +60,32 @@ public partial class PortCheckViewModel
 
     public bool HasSelectedProfile => SelectedProfile is not null;
 
-    public bool HasProfileResults => ProfileResults.Count > 0;
+    public bool HasProfileResults => ProfileResults.Length > 0;
+
+    public InfoBarSeverity ProfileSeverity =>
+        ProfileResults.Any(r => r.Failed) ? InfoBarSeverity.Error :
+        ProfileResults.Any(r => r.Unknown) ? InfoBarSeverity.Warning :
+        ProfileResults.Any(r => r.Passed) ? InfoBarSeverity.Success : InfoBarSeverity.Informational;
+
+    public string ProfileSummary
+    {
+        get
+        {
+            if (!HasProfileResults)
+                return string.Empty;
+
+            var passed = ProfileResults.Count(r => r.Passed);
+            var failed = ProfileResults.Count(r => r.Failed);
+            var unknown = ProfileResults.Count(r => r.Unknown);
+            var required = passed + failed + unknown;
+            if (required == 0)
+                return _localizer["Health.NoRules"];
+
+            var status = failed > 0 ? "Health.NotReady" : unknown > 0 ? "Health.Unconfirmed" : "Health.Ready";
+            return _localizer.Format("Health.Summary", _localizer[status], passed, required, failed, unknown,
+                ProfileResults.Length - required);
+        }
+    }
 
     public bool HasOwnerHints => Diagnosis?.OwnerHints.Count > 0;
 
@@ -115,9 +135,8 @@ public partial class PortCheckViewModel
 
     partial void OnSelectedProfileChanged(ProjectProfile? value)
     {
-        ProfileResults.Clear();
+        ProfileResults = [];
         OnPropertyChanged(nameof(HasSelectedProfile));
-        OnPropertyChanged(nameof(HasProfileResults));
     }
 
     partial void OnIsWatchingChanged(bool value)
@@ -344,6 +363,26 @@ public partial class PortCheckViewModel
         if (profile is null)
             return;
 
+        ReplaceProfile(current, profile);
+    }
+
+    [RelayCommand]
+    private async Task ConfigureHealthAsync()
+    {
+        if (SelectedProfile is not { } current)
+            return;
+
+        var draft = new ProjectProfile
+        {
+            Name = current.Name,
+            Ports = current.Ports.Select(p => p with { }).ToList()
+        };
+        if (await _dialogService.ConfigureProjectHealthAsync(draft))
+            ReplaceProfile(current, draft);
+    }
+
+    private void ReplaceProfile(ProjectProfile current, ProjectProfile profile)
+    {
         Profiles[Profiles.IndexOf(current)] = profile;
         SaveProfiles();
         SelectedProfile = profile;
@@ -388,7 +427,14 @@ public partial class PortCheckViewModel
 
             var ports = SmartSearchQuery.ParsePorts(text);
             if (ports.Count > 0)
+            {
+                if (existing is not null)
+                {
+                    var saved = existing.Ports.ToDictionary(p => (p.Port, p.Protocol));
+                    ports = ports.Select(p => saved.GetValueOrDefault((p.Port, p.Protocol), p)).ToList();
+                }
                 return new ProjectProfile { Name = name, Ports = ports };
+            }
 
             prompt = _localizer["Profile.InvalidPorts"];
         }
@@ -402,16 +448,16 @@ public partial class PortCheckViewModel
             return;
 
         IsProfileChecking = true;
-        ProfileResults.Clear();
+        ProfileResults = [];
         try
         {
-            foreach (var row in await DiagnosePortsAsync(profile.Ports, CancellationToken.None))
-                ProfileResults.Add(row);
+            var results = await DiagnosePortsAsync(profile.Ports, CancellationToken.None);
+            if (SelectedProfile == profile)
+                ProfileResults = results;
         }
         finally
         {
             IsProfileChecking = false;
-            OnPropertyChanged(nameof(HasProfileResults));
         }
     }
 
@@ -424,12 +470,11 @@ public partial class PortCheckViewModel
             try
             {
                 var d = await Task.Run(() => _engine.DiagnoseAsync(p.Port, p.Protocol, ct), ct);
-                var proc = d.Processes.FirstOrDefault();
-                return ToRow(p, d.Verdict, proc is null ? string.Empty : $"{proc.Name} (PID {proc.ProcessId})");
+                return new ProfileResultRow(p, d, _localizer);
             }
             catch when (!ct.IsCancellationRequested)
             {
-                return ToRow(p, PortVerdict.Indeterminate, string.Empty);
+                return new ProfileResultRow(p, null, _localizer);
             }
             finally
             {
@@ -437,13 +482,6 @@ public partial class PortCheckViewModel
             }
         }));
     }
-
-    private ProfileResultRow ToRow(ProfilePort p, PortVerdict verdict, string owner) =>
-        new(p.Port,
-            p.Protocol,
-            (string)GlyphConverter.Convert(verdict, typeof(string), null!, string.Empty),
-            _localizer[$"Verdict.{verdict}.Short"],
-            owner);
 
     [RelayCommand]
     private async Task LoadProfileRowAsync(ProfileResultRow row)
@@ -465,7 +503,9 @@ public partial class PortCheckViewModel
 
     public string WatchLabel => _localizer["Watch.Toggle"];
 
-    public string ProfileSectionLabel => _localizer["Profile.Section"];
+    public string ProfileSectionLabel => _localizer["Health.Section"];
+
+    public string ConfigureHealthLabel => _localizer["Health.Configure"];
 
     public string ProfileSelectLabel => _localizer["Profile.Select"];
 
