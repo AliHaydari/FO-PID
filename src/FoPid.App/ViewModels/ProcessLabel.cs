@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using FoPid.Core.Diagnostics;
 using FoPid.Core.Model;
 
 namespace FoPid.App.ViewModels;
@@ -8,6 +9,22 @@ internal sealed record ProcessLabel(string Host, string? Target, string? Verb)
     public string Name => Target is not null ? $"{Path.GetFileName(Target)} · {Host}" :
         Verb is null ? Host : $"{Host} {Verb}";
     public string Heading(int pid) => $"{Name} (PID {pid})";
+
+    public static (string Text, (int Pid, DateTime? Started)[] Identities) DescribeOwners(PortDiagnosis diagnosis)
+    {
+        var owners = PortDiagnosticEngine.GetOwnerPids(diagnosis).Select(pid =>
+        {
+            var process = diagnosis.Processes.FirstOrDefault(p => p.ProcessId == pid);
+            var name = process is null
+                ? Path.GetFileName(diagnosis.HttpSysRegistrations.FirstOrDefault(r => r.ProcessId == pid)?.ImageName)
+                : From(process).Name;
+            return (Pid: pid, Started: process?.StartTime, Name: name);
+        }).ToArray();
+
+        var text = string.Join(" · ", owners.Select(o => string.IsNullOrWhiteSpace(o.Name)
+            ? $"PID {o.Pid}" : $"{o.Name} (PID {o.Pid})"));
+        return (text, owners.Select(o => (o.Pid, o.Started)).ToArray());
+    }
 
     public static ProcessLabel From(ProcessInfo process)
     {

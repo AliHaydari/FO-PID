@@ -117,6 +117,43 @@ public sealed class SmartSearchViewModelTests
     }
 
     [Fact]
+    public async Task Hosted_dll_with_spaces_can_be_found_by_its_displayed_file_name()
+    {
+        _data.ProcessInspector.Processes[42] = _data.ProcessInspector.Get(42) with
+        {
+            Name = "dotnet", CommandLine = "dotnet \"C:\\sites\\My Api.dll\""
+        };
+        _data.SocketTable.Sockets = [
+            new(PortProtocol.Tcp, "127.0.0.1", 5001, null, 0, TcpConnState.Listen, 42, false)
+        ];
+
+        await Submit("my api.DLL");
+
+        Assert.Equal("AllPorts", Assert.Single(_pages));
+        Assert.Equal("My Api.dll · dotnet", Assert.Single(_all.FilteredRows).DisplayName);
+    }
+
+    [Fact]
+    public async Task Batch_shows_each_shared_owner_once_in_pid_order_even_after_socket_reordering()
+    {
+        var a = new SocketOwner(PortProtocol.Udp, "0.0.0.0", 5353, null, 0, TcpConnState.Unknown, 42, false);
+        var b = a with { ProcessId = 43 };
+        _data.ProcessInspector.Processes[42] = _data.ProcessInspector.Get(42) with
+        {
+            Name = "dotnet", CommandLine = "dotnet Demo.dll"
+        };
+        _data.ProcessInspector.Processes[43] = _data.ProcessInspector.Get(43) with { Name = "other" };
+        _data.SocketTable.Sockets = [b, a, b with { LocalAddress = "::", IsIPv6 = true }];
+
+        const string expected = "Demo.dll · dotnet (PID 42) · other (PID 43)";
+        await Submit("5353/udp, 8080");
+        Assert.Equal(expected, _search.Results[0].Owner);
+        _data.SocketTable.Sockets = [a, b];
+        await Submit("5353/udp, 8080");
+        Assert.Equal(expected, _search.Results[0].Owner);
+    }
+
+    [Fact]
     public async Task Temporary_batch_opens_a_result_without_overwriting_profiles()
     {
         var profile = new ProjectProfile { Name = "Saved" };

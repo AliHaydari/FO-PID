@@ -59,16 +59,17 @@ public sealed class ProfilesStore : IProfilesStore
 
     public void Save(IEnumerable<ProjectProfile> profiles)
     {
+        Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
+        var tempPath = _filePath + ".tmp";
+        File.WriteAllText(tempPath, JsonSerializer.Serialize(profiles.ToList(), FoPidJsonContext.Default.ListProjectProfile));
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
-            var tempPath = _filePath + ".tmp";
-            File.WriteAllText(tempPath, JsonSerializer.Serialize(profiles.ToList(), FoPidJsonContext.Default.ListProjectProfile));
             File.Move(tempPath, _filePath, overwrite: true);
         }
         catch
         {
-            // Never crash the app because of profile persistence.
+            File.Delete(tempPath);
+            throw;
         }
     }
 }

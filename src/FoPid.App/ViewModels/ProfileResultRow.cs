@@ -19,7 +19,7 @@ public sealed class ProfileResultRow(ProfilePort target, PortDiagnosis? diagnosi
     public string ExpectedText => loc[$"Health.{target.Expectation}"];
     public string Verdict => loc[$"Verdict.{_actual}.Short"];
     public string Glyph => (string)GlyphConverter.Convert(_actual, typeof(string), null!, string.Empty);
-    public string Owner { get; } = OwnerText(diagnosis);
+    public string Owner { get; } = diagnosis is null ? string.Empty : ProcessLabel.DescribeOwners(diagnosis).Text;
     public PortHealth Health { get; } = Evaluate(target, diagnosis);
     public string HealthText => loc[$"Health.{Health}"];
     public bool Passed => Health == PortHealth.Passed;
@@ -46,15 +46,5 @@ public sealed class ProfileResultRow(ProfilePort target, PortDiagnosis? diagnosi
 
         return diagnosis.Verdict is PortVerdict.OccupiedByProcess or PortVerdict.OccupiedByHttpSys
             ? PortHealth.Unknown : PortHealth.Failed;
-    }
-
-    private static string OwnerText(PortDiagnosis? diagnosis)
-    {
-        if (diagnosis is null)
-            return string.Empty;
-        var listener = diagnosis.SocketOwners.FirstOrDefault(s => PortDiagnosticEngine.IsListener(s, diagnosis.Protocol));
-        var proc = listener is null ? diagnosis.Processes.FirstOrDefault()
-            : diagnosis.Processes.FirstOrDefault(p => p.ProcessId == listener.ProcessId);
-        return proc is null ? string.Empty : ProcessLabel.From(proc).Heading(proc.ProcessId);
     }
 }

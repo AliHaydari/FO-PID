@@ -32,9 +32,19 @@ public sealed class SettingsFavoritesStoreTests : IDisposable
     }
 
     [Fact]
+    public void Removing_all_favorites_keeps_the_list_empty_on_restart()
+    {
+        var store = new FavoritesStore(_favoritesPath);
+        Assert.NotEmpty(store.Load());
+        store.Save([]);
+
+        Assert.Empty(new FavoritesStore(_favoritesPath).Load());
+    }
+
+    [Fact]
     public void Corrupt_file_re_seeds_defaults()
     {
-        File.WriteAllText(_favoritesPath, "[]");
+        File.WriteAllText(_favoritesPath, "[{");
         var store = new FavoritesStore(_favoritesPath);
 
         var favorites = store.Load();

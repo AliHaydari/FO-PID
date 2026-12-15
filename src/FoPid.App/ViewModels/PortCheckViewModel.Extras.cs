@@ -342,17 +342,29 @@ public partial class PortCheckViewModel
         }
     }
 
-    private void SaveProfiles() => _profilesStore.Save(Profiles);
+    private async Task<bool> TrySaveProfilesAsync(IEnumerable<ProjectProfile> profiles)
+    {
+        try
+        {
+            _profilesStore.Save(profiles);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            await _dialogService.ShowMessageAsync(
+                _localizer["Dialog.Error"], _localizer["Profile.SaveFailed"], _localizer["Dialog.Close"]);
+            return false;
+        }
+    }
 
     [RelayCommand]
     private async Task NewProfileAsync()
     {
         var profile = await PromptProfileAsync(null);
-        if (profile is null)
+        if (profile is null || !await TrySaveProfilesAsync(Profiles.Append(profile)))
             return;
 
         Profiles.Add(profile);
-        SaveProfiles();
         SelectedProfile = profile;
     }
 
@@ -367,7 +379,7 @@ public partial class PortCheckViewModel
         if (profile is null)
             return;
 
-        ReplaceProfile(current, profile);
+        await ReplaceProfileAsync(current, profile);
     }
 
     [RelayCommand]
@@ -382,13 +394,16 @@ public partial class PortCheckViewModel
             Ports = current.Ports.Select(p => p with { }).ToList()
         };
         if (await _dialogService.ConfigureProjectHealthAsync(draft))
-            ReplaceProfile(current, draft);
+            await ReplaceProfileAsync(current, draft);
     }
 
-    private void ReplaceProfile(ProjectProfile current, ProjectProfile profile)
+    private async Task ReplaceProfileAsync(ProjectProfile current, ProjectProfile profile)
     {
-        Profiles[Profiles.IndexOf(current)] = profile;
-        SaveProfiles();
+        var index = Profiles.IndexOf(current);
+        if (index < 0 || !await TrySaveProfilesAsync(Profiles.Select((p, i) => i == index ? profile : p)))
+            return;
+
+        Profiles[index] = profile;
         SelectedProfile = profile;
     }
 
@@ -404,11 +419,10 @@ public partial class PortCheckViewModel
             _localizer.Format("Profile.DeleteConfirm", current.Name),
             _localizer["Dialog.Confirm"],
             _localizer["Dialog.Cancel"]);
-        if (!ok)
+        if (!ok || !await TrySaveProfilesAsync(Profiles.Where(p => p != current)))
             return;
 
         Profiles.Remove(current);
-        SaveProfiles();
         SelectedProfile = null;
     }
 

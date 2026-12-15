@@ -37,9 +37,7 @@ public sealed class FavoritesStore : IFavoritesStore
 
             var json = File.ReadAllText(_filePath);
             var favorites = JsonSerializer.Deserialize(json, FoPidJsonContext.Default.ListFavoritePort);
-            return favorites?.Count > 0
-                ? favorites
-                : SeedFavorites.Select(Clone).ToList();
+            return favorites ?? SeedFavorites.Select(Clone).ToList();
         }
         catch
         {
