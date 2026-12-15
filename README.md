@@ -143,7 +143,7 @@ After a check, changing the port or protocol hides the whole result until the in
 - **Recent** keeps the last 8 checks of the session.
 - **Profiles & project health** lets you save a project's ports and check them together. Choose **Set expectations** to label each port and specify the state you need. For example, PostgreSQL on `5432` must be listening and your API port `5000` must be free. **Check all** shows readiness, actual states and owners. Existing ports default to **Report only** and do not affect readiness. Labels help identify ports, but do not verify the identity or behavior of the listening service.
 
-**Watch.** Re-checks the port every 3 seconds and shows a Windows toast when the verdict or owner changes (for example "Port 8080 is now free"). Stops when you change the port.
+**Watch and Timeline.** Watch checks the port immediately and every 3 seconds. A Windows notification announces changes to the verdict or owners. Timeline shows the initial reading and subsequent changes, with local time, port, protocol and any identified owners. Changing the port or protocol stops Watch. The last 100 events stay in memory until you clear them or exit FO-PID.
 
 **Export report.** Copy as text, Markdown or JSON, or save to `.md` / `.json` / `.txt`.
 

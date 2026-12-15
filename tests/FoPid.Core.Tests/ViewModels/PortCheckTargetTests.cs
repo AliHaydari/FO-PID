@@ -150,18 +150,19 @@ public sealed class PortCheckTargetTests
             Processes = previousPid == 0 ? [] : [processes.Get(previousPid)]
         };
         var tick = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        vm.IsWatching = true;
         try
         {
             vm.PropertyChanged += (_, e) =>
             {
-                if (e.PropertyName == nameof(vm.WatchStatusText))
+                if (e.PropertyName == nameof(vm.WatchStatusText) && vm.HasTimeline)
                     tick.TrySetResult();
             };
+            vm.IsWatching = true;
             await tick.Task.WaitAsync(TimeSpan.FromSeconds(15));
             Assert.Same(current, vm.Diagnosis);
             Assert.True(vm.FwCritical);
             Assert.Equal(notifications, toast.Count);
+            Assert.True(Assert.Single(vm.Timeline).IsInitial);
         }
         finally
         {

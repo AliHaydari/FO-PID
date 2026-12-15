@@ -105,6 +105,60 @@
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     Visibility="{x:Bind ViewModel.IsWatching, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
 
+                <Expander
+                    Header="{x:Bind ViewModel.TimelineHeader, Mode=OneWay}"
+                    AutomationProperties.Name="{x:Bind ViewModel.TimelineHeader, Mode=OneWay}"
+                    IsExpanded="True"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Stretch"
+                    Visibility="{x:Bind ViewModel.HasTimeline, Mode=OneWay}">
+                    <StackPanel Spacing="8">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{x:Bind ViewModel.TimelineHint, Mode=OneWay}"
+                                       Style="{StaticResource HeaderCell}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <Button Grid.Column="1" Content="{x:Bind ViewModel.ClearTimelineLabel, Mode=OneWay}"
+                                    Command="{x:Bind ViewModel.ClearTimelineCommand}" />
+                        </Grid>
+                        <ScrollViewer MaxHeight="220" AutomationProperties.Name="{x:Bind ViewModel.TimelineHeader, Mode=OneWay}">
+                            <ItemsRepeater ItemsSource="{x:Bind ViewModel.Timeline, Mode=OneWay}">
+                                <ItemsRepeater.ItemTemplate>
+                                    <DataTemplate x:DataType="viewmodels:TimelineEntry">
+                                        <Grid ColumnSpacing="12" Padding="4,7,12,7">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="76" />
+                                                <ColumnDefinition Width="18" />
+                                                <ColumnDefinition Width="92" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{x:Bind Time}" Style="{StaticResource MonoText}"
+                                                       ToolTipService.ToolTip="{x:Bind Timestamp}" VerticalAlignment="Center" />
+                                            <FontIcon Grid.Column="1" FontSize="15"
+                                                      Glyph="{x:Bind Verdict, Converter={StaticResource VerdictToGlyph}}"
+                                                      Foreground="{x:Bind Verdict, Converter={StaticResource VerdictToBrush}}" />
+                                            <TextBlock Grid.Column="2" Text="{x:Bind Target.Label}" VerticalAlignment="Center"
+                                                       Style="{StaticResource MonoText}" />
+                                            <StackPanel Grid.Column="3" VerticalAlignment="Center">
+                                                <TextBlock Text="{x:Bind Status}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                <TextBlock Text="{x:Bind Owner}" IsTextSelectionEnabled="True" TextWrapping="Wrap"
+                                                           Visibility="{x:Bind Owner, Converter={StaticResource NullOrEmptyToVis}}" />
+                                            </StackPanel>
+                                            <Border Grid.Column="4" Style="{StaticResource Badge}" VerticalAlignment="Center"
+                                                    Visibility="{x:Bind IsInitial}">
+                                                <TextBlock Text="{x:Bind InitialLabel}" Style="{StaticResource HeaderCell}" />
+                                            </Border>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsRepeater.ItemTemplate>
+                            </ItemsRepeater>
+                        </ScrollViewer>
+                    </StackPanel>
+                </Expander>
+
                 <ItemsRepeater ItemsSource="{x:Bind ViewModel.Favorites, Mode=OneWay}">
                     <ItemsRepeater.Layout>
                         <controls:WrapLayout HorizontalSpacing="8" VerticalSpacing="8" />
