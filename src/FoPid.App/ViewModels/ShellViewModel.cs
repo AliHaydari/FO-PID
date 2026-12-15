@@ -104,6 +104,10 @@ public partial class ShellViewModel : ObservableObject
 
     public string AppTitleText => Loc["Shell.AppTitle"];
 
+    public string SearchTitle => Loc["SmartSearch.Title"];
+    public string SearchHint => Loc["SmartSearch.Hint"];
+    public string SearchExamples => Loc["SmartSearch.Examples"];
+
     public bool IsElevated => _elevation.IsElevated;
 
     public string ElevationBadgeText =>
@@ -122,6 +126,8 @@ public partial class ShellViewModel : ObservableObject
 
     public void SetCurrentPage(Type pageType) => _currentPageType = pageType;
 
+    public void SelectPage(string tag) => RequestNavSelection?.Invoke(tag);
+
     private bool CanOpenPidLookup(int pid) => pid > 0 && !_pidLookup.IsBusy;
 
     [RelayCommand(CanExecute = nameof(CanOpenPidLookup))]
@@ -131,7 +137,7 @@ public partial class ShellViewModel : ObservableObject
             return;
 
         _pidLookup.PidText = pid.ToString();
-        RequestNavSelection?.Invoke("PidLookup");
+        SelectPage("PidLookup");
         await _pidLookup.LookupCommand.ExecuteAsync(null);
     }
 
@@ -139,7 +145,7 @@ public partial class ShellViewModel : ObservableObject
     {
         _portCheckNav.Set(port, protocol);
         SetCurrentPage(typeof(PortCheckPage));
-        RequestNavSelection?.Invoke("PortCheck");
+        SelectPage("PortCheck");
         RequestFrameNavigation?.Invoke(typeof(PortCheckPage));
     }
 
@@ -175,6 +181,9 @@ public partial class ShellViewModel : ObservableObject
         OnPropertyChanged(nameof(NavPidLookupTip));
         OnPropertyChanged(nameof(NavSettingsTip));
         OnPropertyChanged(nameof(AppTitleText));
+        OnPropertyChanged(nameof(SearchTitle));
+        OnPropertyChanged(nameof(SearchHint));
+        OnPropertyChanged(nameof(SearchExamples));
         OnPropertyChanged(nameof(ElevationBadgeText));
 
         if (_currentPageType is not null)

@@ -16,6 +16,13 @@ public static class Strings
         ["Shell.Nav.PidLookup"] = "PID Lookup",
         ["Shell.Nav.Settings"] = "Settings",
 
+        ["SmartSearch.Title"] = "Smart Search",
+        ["SmartSearch.Hint"] = "Port, PID, process, URL, range or error message  (Ctrl+K)",
+        ["SmartSearch.Examples"] = "8080  ·  53/udp  ·  pid:12452  ·  dotnet.exe  ·  8000-8100  ·  5432,6379\nURLs and error messages check local ports only.",
+        ["SmartSearch.Invalid"] = "Enter a port (1–65535), pid:123, process name, HTTP(S) URL, range, port list or error with a local address.",
+        ["SmartSearch.Busy"] = "A check is already running on that page. Try again when it finishes.",
+        ["SmartSearch.Failed"] = "The search failed. Try again.",
+
         ["PidLookup.Pid"] = "Process ID (PID)",
         ["PidLookup.Search"] = "Look up PID",
         ["PidLookup.Sockets"] = "Network sockets",
@@ -355,6 +362,13 @@ public static class Strings
         ["Shell.Nav.RangeScan"] = "اسکن بازه",
         ["Shell.Nav.PidLookup"] = "جست‌وجو با PID",
         ["Shell.Nav.Settings"] = "تنظیمات",
+
+        ["SmartSearch.Title"] = "جست‌وجوی هوشمند",
+        ["SmartSearch.Hint"] = "پورت، PID، نام پردازش، نشانی، بازه یا متن خطا  (Ctrl+K)",
+        ["SmartSearch.Examples"] = "8080  ·  53/udp  ·  pid:12452  ·  dotnet.exe  ·  8000-8100  ·  5432,6379\nبرای نشانی و متن خطا فقط پورت محلی بررسی می‌شود.",
+        ["SmartSearch.Invalid"] = "پورت (۱ تا ۶۵۵۳۵)، pid:123، نام پردازش، نشانی وب، بازه، فهرست پورت‌ها یا متن خطای حاوی نشانی محلی را وارد کنید.",
+        ["SmartSearch.Busy"] = "بررسی دیگری در آن صفحه در حال اجراست. پس از پایان آن دوباره امتحان کنید.",
+        ["SmartSearch.Failed"] = "جست‌وجو انجام نشد. دوباره امتحان کنید.",
 
         ["PidLookup.Pid"] = "شناسهٔ پردازه (PID)",
         ["PidLookup.Search"] = "جست‌وجوی PID",

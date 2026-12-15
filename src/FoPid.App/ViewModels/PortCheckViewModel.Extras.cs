@@ -19,6 +19,8 @@ public sealed record FirewallRuleRow(string Name, string Action, string Program)
 public sealed record ProfileResultRow(int Port, PortProtocol Protocol, string Glyph, string Verdict, string Owner)
 {
     public string Label => $"{Port}/{(Protocol == PortProtocol.Udp ? "UDP" : "TCP")}";
+
+    public override string ToString() => $"{Label} · {Verdict} {Owner}".TrimEnd();
 }
 
 public partial class PortCheckViewModel
@@ -384,33 +386,12 @@ public partial class PortCheckViewModel
             if (text is null)
                 return null;
 
-            var ports = ParsePorts(text);
+            var ports = SmartSearchQuery.ParsePorts(text);
             if (ports.Count > 0)
                 return new ProjectProfile { Name = name, Ports = ports };
 
             prompt = _localizer["Profile.InvalidPorts"];
         }
-    }
-
-    internal static List<ProfilePort> ParsePorts(string text)
-    {
-        var list = new List<ProfilePort>();
-        foreach (var token in text.Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            var parts = token.Split('/');
-            if (parts.Length > 2 || !int.TryParse(parts[0], out var port) || port is < 1 or > 65535)
-                return [];
-
-            var udp = parts.Length > 1 && parts[1].Equals("udp", StringComparison.OrdinalIgnoreCase);
-            if (parts.Length > 1 && !udp && !parts[1].Equals("tcp", StringComparison.OrdinalIgnoreCase))
-                return [];
-
-            var protocol = udp ? PortProtocol.Udp : PortProtocol.Tcp;
-            if (!list.Any(p => p.Port == port && p.Protocol == protocol))
-                list.Add(new ProfilePort { Port = port, Protocol = protocol });
-        }
-
-        return list;
     }
 
     [RelayCommand]
@@ -424,27 +405,7 @@ public partial class PortCheckViewModel
         ProfileResults.Clear();
         try
         {
-            using var gate = new SemaphoreSlim(4);
-            var tasks = profile.Ports.Select(async p =>
-            {
-                await gate.WaitAsync();
-                try
-                {
-                    var d = await Task.Run(() => _engine.DiagnoseAsync(p.Port, p.Protocol, CancellationToken.None));
-                    var proc = d.Processes.FirstOrDefault();
-                    return ToRow(p, d.Verdict, proc is null ? string.Empty : $"{proc.Name} (PID {proc.ProcessId})");
-                }
-                catch
-                {
-                    return ToRow(p, PortVerdict.Indeterminate, string.Empty);
-                }
-                finally
-                {
-                    gate.Release();
-                }
-            }).ToList();
-
-            foreach (var row in await Task.WhenAll(tasks))
+            foreach (var row in await DiagnosePortsAsync(profile.Ports, CancellationToken.None))
                 ProfileResults.Add(row);
         }
         finally
@@ -452,6 +413,29 @@ public partial class PortCheckViewModel
             IsProfileChecking = false;
             OnPropertyChanged(nameof(HasProfileResults));
         }
+    }
+
+    internal async Task<ProfileResultRow[]> DiagnosePortsAsync(IReadOnlyList<ProfilePort> ports, CancellationToken ct)
+    {
+        using var gate = new SemaphoreSlim(4);
+        return await Task.WhenAll(ports.Select(async p =>
+        {
+            await gate.WaitAsync(ct);
+            try
+            {
+                var d = await Task.Run(() => _engine.DiagnoseAsync(p.Port, p.Protocol, ct), ct);
+                var proc = d.Processes.FirstOrDefault();
+                return ToRow(p, d.Verdict, proc is null ? string.Empty : $"{proc.Name} (PID {proc.ProcessId})");
+            }
+            catch when (!ct.IsCancellationRequested)
+            {
+                return ToRow(p, PortVerdict.Indeterminate, string.Empty);
+            }
+            finally
+            {
+                gate.Release();
+            }
+        }));
     }
 
     private ProfileResultRow ToRow(ProfilePort p, PortVerdict verdict, string owner) =>

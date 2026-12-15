@@ -25,6 +25,7 @@ public static class AppServiceRegistration
         services.AddSingleton<IDialogService, DialogService>();
         services.AddSingleton<IUpdateChecker, UpdateChecker>();
         services.AddSingleton<ShellViewModel>();
+        services.AddSingleton<SmartSearchViewModel>();
         // Singletons so results survive page navigation (pages themselves are recreated).
         services.AddSingleton<PortCheckViewModel>();
         services.AddSingleton<AllPortsViewModel>();
