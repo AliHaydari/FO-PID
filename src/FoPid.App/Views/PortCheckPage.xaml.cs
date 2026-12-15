@@ -17,8 +17,7 @@ public sealed partial class PortCheckPage : Page
         InitializeComponent();
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
-        // NumberBox marks Enter as handled, so a plain KeyDown/KeyUp handler never sees it.
-        PortBox.AddHandler(KeyDownEvent, new KeyEventHandler(OnPortBoxKeyDown), true);
+        Controls.PortInput.Register(PortBox, ViewModel);
     }
 
     protected override void OnNavigatedTo(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
@@ -71,19 +70,6 @@ public sealed partial class PortCheckPage : Page
             ViewModel.Diagnosis.Verdict, typeof(Microsoft.UI.Xaml.Media.Brush), null!, string.Empty);
         VerdictIcon.Glyph = (string)glyphConverter.Convert(
             ViewModel.Diagnosis.Verdict, typeof(string), null!, string.Empty);
-    }
-
-    private void OnPortBoxKeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (e.Key == Windows.System.VirtualKey.Enter)
-        {
-            // Value/Text are not committed yet when Enter arrives; read the inner TextBox.
-            if (e.OriginalSource is TextBox { Text: var text } && double.TryParse(text, out var typed))
-                ViewModel.PortValue = typed;
-            if (ViewModel.CheckCommand.CanExecute(null))
-                _ = ViewModel.CheckCommand.ExecuteAsync(null);
-            e.Handled = true;
-        }
     }
 
     private async void FavoriteChip_Click(object sender, RoutedEventArgs e)

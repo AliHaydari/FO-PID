@@ -95,6 +95,12 @@ You can also turn on **Always run as Administrator** in **Settings**.
 - With **Close to tray** on (see Settings), closing the window hides it instead of quitting; use the tray menu **Exit** to quit.
 - The global hotkey **Ctrl+Alt+P** (on by default) shows the app and opens Port Check from anywhere.
 
+### Compact mode
+
+Choose **Compact mode** beside Smart Search or press `Ctrl+M`. Enter a port, select TCP or UDP and press `Enter` or **Check**. Enable **Watch** to keep the result current. **Always on top** pins the compact window until you unpin it or return to full mode.
+
+**View details** opens the current result in Port Check. **Full mode** or `Ctrl+M` restores the previous page and window bounds. The port, protocol and watch session are shared across modes. `Ctrl+K` returns to full mode and focuses Smart Search.
+
 ### Smart Search
 
 Press `Ctrl+K` to select the search box on any page. Submit with `Enter` or the Smart Search button. Press `Esc` in the box to clear the query and temporary results.
@@ -347,6 +353,7 @@ The Persian UI uses the same layout, mirrored right-to-left:
 | `F5` | Port Check: re-check. All Ports: refresh. |
 | `Ctrl+F` | All Ports: focus search |
 | `Ctrl+K` | Focus Smart Search on any page |
+| `Ctrl+M` | Toggle compact mode |
 | `Ctrl+Shift+C` | Port Check: copy the report as Markdown |
 | `Esc` | Range Scan: cancel the running scan |
 

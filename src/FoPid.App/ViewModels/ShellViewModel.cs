@@ -22,6 +22,42 @@ public partial class ShellViewModel : ObservableObject
     private readonly IToastService _toast;
     private readonly PidLookupViewModel _pidLookup;
     private Type? _currentPageType;
+    private bool _isPinned;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFullMode))]
+    public partial bool IsCompact { get; private set; }
+
+    public bool IsFullMode => !IsCompact;
+
+    public bool IsPinned
+    {
+        get => _isPinned;
+        set => SetProperty(ref _isPinned, IsCompact && value);
+    }
+
+    public string CompactLabel => Loc["Compact.Enter"];
+    public string FullModeLabel => Loc["Compact.Exit"];
+    public string PinLabel => Loc["Compact.Pin"];
+    public string DetailsLabel => Loc["Compact.Details"];
+
+    [RelayCommand]
+    private void ToggleCompact()
+    {
+        if (IsCompact)
+            ExitCompact();
+        else
+            IsCompact = true;
+    }
+
+    public void ExitCompact()
+    {
+        IsPinned = false;
+        IsCompact = false;
+    }
+
+    [RelayCommand]
+    private void ShowPortDetails() => SelectPage("PortCheck");
 
     [ObservableProperty]
     public partial bool IsUpdateBarOpen { get; set; }
@@ -126,7 +162,11 @@ public partial class ShellViewModel : ObservableObject
 
     public void SetCurrentPage(Type pageType) => _currentPageType = pageType;
 
-    public void SelectPage(string tag) => RequestNavSelection?.Invoke(tag);
+    public void SelectPage(string tag)
+    {
+        ExitCompact();
+        RequestNavSelection?.Invoke(tag);
+    }
 
     private bool CanOpenPidLookup(int pid) => pid > 0 && !_pidLookup.IsBusy;
 
@@ -181,6 +221,10 @@ public partial class ShellViewModel : ObservableObject
         OnPropertyChanged(nameof(NavPidLookupTip));
         OnPropertyChanged(nameof(NavSettingsTip));
         OnPropertyChanged(nameof(AppTitleText));
+        OnPropertyChanged(nameof(CompactLabel));
+        OnPropertyChanged(nameof(FullModeLabel));
+        OnPropertyChanged(nameof(PinLabel));
+        OnPropertyChanged(nameof(DetailsLabel));
         OnPropertyChanged(nameof(SearchTitle));
         OnPropertyChanged(nameof(SearchHint));
         OnPropertyChanged(nameof(SearchExamples));

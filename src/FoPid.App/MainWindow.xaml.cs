@@ -2,6 +2,7 @@ using FoPid.App.Services;
 using FoPid.App.ViewModels;
 using FoPid.App.Views;
 using Microsoft.UI;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -11,6 +12,7 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Windows.Graphics;
 using WinRT.Interop;
+using WinUIEx;
 
 namespace FoPid.App;
 
@@ -18,10 +20,8 @@ public sealed partial class MainWindow : Window
 {
     private const int DefaultWidth = 1100;
     private const int DefaultHeight = 760;
-    private const int MinWidth = 800;
-    private const int MinHeight = 600;
-
-    private bool _isApplyingMinSize;
+    private RectInt32 _fullBounds;
+    private bool _wasMaximized;
 
     public ShellViewModel ViewModel { get; }
     public SmartSearchViewModel Search { get; } = App.GetService<SmartSearchViewModel>();
@@ -44,6 +44,7 @@ public sealed partial class MainWindow : Window
         SetTitleBar(AppTitleBar);
 
         var appWindow = GetAppWindow();
+        SetMinimumSize(false);
         appWindow.Resize(new SizeInt32(DefaultWidth, DefaultHeight));
 
         // Unpackaged WinUI: taskbar/title icon needs an explicit path; EXE ApplicationIcon alone is not enough with a custom title bar.
@@ -51,19 +52,24 @@ public sealed partial class MainWindow : Window
         if (File.Exists(iconPath))
             appWindow.SetIcon(iconPath);
 
-        AddShortcut(Windows.System.VirtualKey.Number1, () => OnRequestNavSelection("PortCheck"));
-        AddShortcut(Windows.System.VirtualKey.Number2, () => OnRequestNavSelection("AllPorts"));
-        AddShortcut(Windows.System.VirtualKey.Number3, () => OnRequestNavSelection("RangeScan"));
-        AddShortcut(Windows.System.VirtualKey.Number4, () => OnRequestNavSelection("PidLookup"));
+        AddShortcut(Windows.System.VirtualKey.Number1, () => ViewModel.SelectPage("PortCheck"));
+        AddShortcut(Windows.System.VirtualKey.Number2, () => ViewModel.SelectPage("AllPorts"));
+        AddShortcut(Windows.System.VirtualKey.Number3, () => ViewModel.SelectPage("RangeScan"));
+        AddShortcut(Windows.System.VirtualKey.Number4, () => ViewModel.SelectPage("PidLookup"));
+        AddShortcut(Windows.System.VirtualKey.M, () => ViewModel.ToggleCompactCommand.Execute(null));
         AddShortcut(Windows.System.VirtualKey.K, () =>
         {
+            ViewModel.ExitCompact();
             SmartSearchBox.Focus(FocusState.Keyboard);
             SmartSearchBox.SelectAll();
         });
-        AddShortcut((Windows.System.VirtualKey)188, () => NavView.SelectedItem = NavView.SettingsItem);
+        AddShortcut((Windows.System.VirtualKey)188, () =>
+        {
+            ViewModel.ExitCompact();
+            NavView.SelectedItem = NavView.SettingsItem;
+        });
 
         Activated += OnActivated;
-        SizeChanged += OnSizeChanged;
 
         _tray = new TrayHost(this);
         appWindow.Closing += (_, e) =>
@@ -87,7 +93,10 @@ public sealed partial class MainWindow : Window
     public void ShowPage(string tag)
     {
         App.ActivateMainWindow();
-        OnRequestNavSelection(tag);
+        if (ViewModel.IsCompact && tag == "PortCheck")
+            DispatcherQueue.TryEnqueue(CompactView.FocusPort);
+        else
+            ViewModel.SelectPage(tag);
     }
 
     public void ExitApplication()
@@ -101,6 +110,10 @@ public sealed partial class MainWindow : Window
     {
         if (e.PropertyName is null or "" or nameof(ShellViewModel.NavSettingsText))
             ApplySettingsNavLabel();
+        if (e.PropertyName == nameof(ShellViewModel.IsCompact))
+            ApplyWindowMode();
+        if (e.PropertyName == nameof(ShellViewModel.IsPinned))
+            WindowManager.Get(this).IsAlwaysOnTop = ViewModel.IsPinned;
     }
 
     private void ApplySettingsNavLabel()
@@ -199,21 +212,37 @@ public sealed partial class MainWindow : Window
         ContentFrame.Navigate(pageType);
     }
 
-    private void OnSizeChanged(object sender, WindowSizeChangedEventArgs args)
+    private void SetMinimumSize(bool compact)
     {
-        if (_isApplyingMinSize)
-            return;
+        var manager = WindowManager.Get(this);
+        manager.MinWidth = compact ? 420 : 800;
+        manager.MinHeight = compact ? 270 : 600;
+    }
 
-        var width = (int)args.Size.Width;
-        var height = (int)args.Size.Height;
-        if (width >= MinWidth && height >= MinHeight)
-            return;
+    private void ApplyWindowMode()
+    {
+        var window = GetAppWindow();
+        var presenter = (OverlappedPresenter)window.Presenter;
+        if (ViewModel.IsCompact)
+        {
+            _wasMaximized = presenter.State == OverlappedPresenterState.Maximized;
+            if (_wasMaximized)
+                presenter.Restore();
 
-        _isApplyingMinSize = true;
-        GetAppWindow().Resize(new SizeInt32(
-            Math.Max(width, MinWidth),
-            Math.Max(height, MinHeight)));
-        _isApplyingMinSize = false;
+            _fullBounds = new RectInt32(window.Position.X, window.Position.Y, window.Size.Width, window.Size.Height);
+            SetMinimumSize(true);
+            presenter.IsMaximizable = false;
+            this.SetWindowSize(460, 306);
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, CompactView.FocusPort);
+        }
+        else
+        {
+            presenter.IsMaximizable = true;
+            window.MoveAndResize(_fullBounds);
+            SetMinimumSize(false);
+            if (_wasMaximized)
+                presenter.Maximize();
+        }
     }
 
     private AppWindow GetAppWindow()
