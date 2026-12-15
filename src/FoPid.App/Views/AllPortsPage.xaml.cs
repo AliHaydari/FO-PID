@@ -122,6 +122,13 @@ public sealed partial class AllPortsPage : Page
     private MenuFlyout BuildMenu(AllPortsRowViewModel row)
     {
         var flyout = new MenuFlyout();
+        if (!row.IsGone && row.Pid > 0)
+            flyout.Items.Add(new MenuFlyoutItem
+            {
+                Text = ViewModel.Loc["Shell.Nav.PidLookup"],
+                CommandParameter = row.Pid,
+                Command = ViewModel.OpenPidLookupCommand
+            });
         flyout.Items.Add(CreateMenuItem(ViewModel.MenuEndTask, () => ViewModel.EndTaskCommand.Execute(row)));
         flyout.Items.Add(CreateMenuItem(ViewModel.MenuCopyPid, () => ViewModel.CopyPidCommand.Execute(row)));
         flyout.Items.Add(CreateMenuItem(ViewModel.MenuOpenLocation, () => ViewModel.OpenLocationCommand.Execute(row)));

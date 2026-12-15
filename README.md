@@ -95,7 +95,7 @@ Enter a port and protocol and FO-PID runs a full diagnosis (budget about 10 seco
 
 | Verdict | Meaning |
 |---------|---------|
-| Free | A bind probe succeeded. A port with only TIME_WAIT sockets is also Free, with a TIME_WAIT warning. |
+| Free | A bind probe succeeded. If only TIME_WAIT sockets remain, a successful bind also shows a TIME_WAIT warning. |
 | Occupied by process | A real socket is bound; owner name and PID shown. Also used when the bind probe says in use (`10048`) but no socket is visible, usually because FO-PID is not elevated; the owner is then reported as not identified. |
 | Occupied by HTTP.SYS | Held by HTTP.SYS (PID 4); the real owner is in the evidence. |
 | Blocked by exclusion | The bind was denied (`10013`) and the port is inside a Windows excluded port range; no process owns it. |
@@ -106,7 +106,7 @@ Enter a port and protocol and FO-PID runs a full diagnosis (budget about 10 seco
 
 **Owner hints.** Under the verdict: the **Docker container** (matched via `docker ps` when Docker is on PATH), the **WSL** distributions (when the owner is a WSL helper such as `wslrelay` or `vmmem`), or the **IIS application pool** (when HTTP.SYS holds the port and the request queue is named).
 
-**Nearest free ports.** When the port is not free, up to five nearby free ports appear (click to copy); **Find free port** does it on demand. Ports with a socket, in an exclusion range, registry-reserved, a portproxy listen port, or in the dynamic range are skipped; the rest are bind-probed before they are suggested.
+**Nearest free ports.** When the port is not free, up to five nearby free ports appear (click to copy); **Find free port** does it on demand. Ports with an active socket, in an exclusion range, registry-reserved, a portproxy listen port, or in the dynamic range are skipped; the rest are bind-probed before they are suggested.
 
 **Remediation cards.** Each fix shows a description, a risk badge (Low / Medium / High), and **Requires admin** / **Requires reboot** badges. **Apply** opens a confirmation dialog with the command where available. The lowest-risk Low or Medium card carries a **Recommended** badge; there is none for Free or Blocked by the system, and Delete URL ACL, the firewall allow rule and Copy commands are never recommended. After a successful fix marked as requiring a reboot, FO-PID shows a dialog telling you to restart Windows. You can end a process from its row in the evidence.
 
@@ -137,17 +137,17 @@ After a check, changing the port or protocol hides the whole result until the in
 
 ![All Ports](docs/screenshots/all-ports.png)
 
-A live, virtualized table of every TCP/UDP socket: search by port, process or PID, filter by protocol, **Listening only**, **Auto-refresh (5 s)**, sort by any column (Port, Protocol, Address, State, Process, PID, Services). **Take snapshot** then **Show changes** marks sockets that are **New** or **Gone** since the snapshot. Double-click (or `Enter`) opens the row in Port Check; right-click or **…** offers End task, Copy PID and Open file location. Use it to see what is listening right now.
+A live, virtualized table of every TCP/UDP socket: search by port, process or PID, filter by protocol, **Listening only**, **Auto-refresh (5 s)**, sort by any column (Port, Protocol, Address, State, Process, PID, Services). **Take snapshot** then **Show changes** marks sockets that are **New** or **Gone** since the snapshot. Double-click (or `Enter`) opens the row in Port Check; right-click or **…** offers PID Lookup, End task, Copy PID and Open file location. Use it to see what is listening right now.
 
 ### Range Scan
 
 ![Range Scan](docs/screenshots/range-scan.png)
 
-Scans a From-To range for **In use** and **Excluded** ports and shows colored tiles plus a summary. The default is fast (socket table plus exclusion ranges) and reports the rest as **Not listed** (only seen as absent from the socket table); **Deep probe (bind test)** binds every port momentarily, confirms **Free** and is capped at 2000 ports. **Show only problems** (on by default) hides the Free / Not listed tiles. Click a tile to open that port in Port Check (a run of adjacent excluded ports becomes one range tile, which opens the first port of the range); `Esc` cancels. Use it to find a free port block or spot exclusion blocks.
+Scans a From-To range for **In use** and **Excluded** ports and shows colored tiles plus a summary. The default is fast (socket table plus exclusion ranges) and reports the rest as **Not listed** (TIME_WAIT rows do not count as active sockets); **Deep probe (bind test)** binds every port momentarily, confirms **Free** and is capped at 2000 ports. **Show only problems** (on by default) hides the Free / Not listed tiles. Click a tile to open that port in Port Check (a run of adjacent excluded ports becomes one range tile, which opens the first port of the range); `Esc` cancels. Use it to find a free port block or spot exclusion blocks.
 
 ### PID Lookup
 
-Open **PID Lookup** (`Ctrl+4`) and enter a Windows process ID. See the process name, executable path, start time, user, associated Windows services, and the TCP and UDP sockets Windows reports for it. Process details are available even when it has no sockets.
+Choose **PID Lookup** from the **…** menu of a process in **Port Check** or **All Ports** to look it up immediately. You can also press `Ctrl+4` and enter a Windows process ID. See the process name, executable path, start time, user, associated Windows services, and the TCP and UDP sockets Windows reports for it. Process details are available even when it has no sockets.
 
 **Request close** asks the app to close its main window. **Force end** terminates that process after confirmation. FO-PID rechecks the process start time before either action and blocks protected targets.
 

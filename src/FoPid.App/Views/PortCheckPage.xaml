@@ -460,6 +460,7 @@
                                             <FontIcon Glyph="&#xE712;" FontSize="16" />
                                             <DropDownButton.Flyout>
                                                 <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                                    <MenuFlyoutItem Text="{x:Bind PidLookupLabel}" CommandParameter="{x:Bind Process.ProcessId}" Command="{x:Bind OpenPidLookupCommand}" />
                                                     <MenuFlyoutItem Text="{x:Bind OpenLocationLabel}" Command="{x:Bind OpenLocationCommand}" />
                                                     <MenuFlyoutItem Text="{x:Bind CopyPidLabel}" Command="{x:Bind CopyPidCommand}" />
                                                     <MenuFlyoutItem Text="{x:Bind CopyCommandLineLabel}" Command="{x:Bind CopyCommandLineCommand}" />

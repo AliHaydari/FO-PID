@@ -62,7 +62,7 @@ public sealed class PortCheckPresentationTests
     public void Row_without_a_listener_has_no_end_task_action()
     {
         var info = new ProcessInfo(1, "node", null, null, null, null, null, null, null, null, false, null, false, null, []);
-        var row = new ProcessRowViewModel(info, new FakeLocalizer(), _ => Task.CompletedTask, canKill: false);
+        var row = new ProcessRowViewModel(info, new FakeLocalizer(), _ => Task.CompletedTask, null!, canKill: false);
 
         Assert.False(row.CanEndTask);
         Assert.False(row.ShowKillButtons);
@@ -78,7 +78,7 @@ public sealed class PortCheckPresentationTests
         string name, bool isProtected, bool inMenu, bool buttons)
     {
         var info = new ProcessInfo(1, name, null, null, null, null, null, null, null, null, false, null, isProtected, null, []);
-        var row = new ProcessRowViewModel(info, new FakeLocalizer(), _ => Task.CompletedTask);
+        var row = new ProcessRowViewModel(info, new FakeLocalizer(), _ => Task.CompletedTask, null!);
 
         Assert.Equal(inMenu, row.ShowKillInMenu);
         Assert.Equal(buttons, row.ShowKillButtons);

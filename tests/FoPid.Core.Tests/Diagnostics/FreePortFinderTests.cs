@@ -20,6 +20,16 @@ public sealed class FreePortFinderTests
         new(PortProtocol.Tcp, "0.0.0.0", port, null, 0, TcpConnState.Listen, 1, false);
 
     [Fact]
+    public async Task Time_wait_port_is_suggested_only_if_bind_succeeds()
+    {
+        _sockets.Sockets = [Listener(8000) with { State = TcpConnState.TimeWait, ProcessId = 0 }];
+        var finder = Create();
+        Assert.Equal([8000], await finder.FindNearestAsync(8000, PortProtocol.Tcp, 1));
+        _probe.FailingPorts.Add(8000);
+        Assert.Equal([7999], await finder.FindNearestAsync(8000, PortProtocol.Tcp, 1));
+    }
+
+    [Fact]
     public async Task Alternates_around_start_port()
     {
         Assert.Equal([8000, 7999, 8001], await Create().FindNearestAsync(8000, PortProtocol.Tcp, 3));

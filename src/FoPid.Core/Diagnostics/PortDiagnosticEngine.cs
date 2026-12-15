@@ -124,7 +124,7 @@ public sealed class PortDiagnosticEngine : IPortDiagnosticEngine
         foreach (var note in verdictErrors)
             errors.Add(note);
 
-        var pids = portSockets.Select(s => s.ProcessId).Distinct().ToList();
+        var pids = portSockets.Where(s => !s.IsTimeWait()).Select(s => s.ProcessId).Distinct().ToList();
         if (verdict == PortVerdict.OccupiedByHttpSys)
         {
             foreach (var reg in httpRegistrations.Where(r => HttpSysCoversPort(r, port)))
@@ -247,17 +247,18 @@ public sealed class PortDiagnosticEngine : IPortDiagnosticEngine
             return (PortVerdict.BlockedPrivileged, errors, warnings);
 
         var hasAddrInUse = probes.Any(p => p.NativeErrorCode == 10048);
-        if (hasAddrInUse && portSockets.Count == 0)
+        var noActiveSockets = portSockets.All(s => s.IsTimeWait());
+        if (hasAddrInUse && noActiveSockets)
         {
             errors.Add(ElevationNote);
             return (PortVerdict.OccupiedByProcess, errors, warnings);
         }
 
-        if (probes.All(p => p.Succeeded) && portSockets.Count == 0)
-            return (PortVerdict.Free, errors, warnings);
-
-        if (IsTimeWaitOnly(portSockets, protocol))
+        if (noActiveSockets && probes.Count > 0 && probes.All(p => p.Succeeded))
         {
+            if (portSockets.Count == 0)
+                return (PortVerdict.Free, errors, warnings);
+
             warnings.Add(new SystemHealthWarning(
                 "PORT_IN_TIME_WAIT",
                 "Warning.PortInTimeWait.Title",
@@ -318,15 +319,6 @@ public sealed class PortDiagnosticEngine : IPortDiagnosticEngine
 
     public static bool IsLoopbackBound(SocketOwner row) =>
         IPAddress.TryParse(row.LocalAddress, out var ip) && IPAddress.IsLoopback(ip);
-
-    private static bool IsTimeWaitOnly(IReadOnlyList<SocketOwner> rows, PortProtocol protocol)
-    {
-        if (protocol != PortProtocol.Tcp || rows.Count == 0)
-            return false;
-
-        return rows.All(r => r.State == TcpConnState.TimeWait)
-            && !rows.Any(r => r.State == TcpConnState.Listen);
-    }
 
     private static bool HttpSysCoversPort(IReadOnlyList<HttpSysRegistration> registrations, int port)
     {
