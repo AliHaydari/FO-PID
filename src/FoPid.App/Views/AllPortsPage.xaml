@@ -12,7 +12,7 @@
         <GridLength x:Key="ColProtocolWidth">64</GridLength>
         <GridLength x:Key="ColAddressWidth">170</GridLength>
         <GridLength x:Key="ColStateWidth">90</GridLength>
-        <GridLength x:Key="ColProcessWidth">1*</GridLength>
+        <GridLength x:Key="ColProcessWidth">2*</GridLength>
         <GridLength x:Key="ColServicesWidth">1*</GridLength>
         <GridLength x:Key="ColPidWidth">64</GridLength>
         <GridLength x:Key="ColMoreWidth">40</GridLength>
@@ -260,7 +260,8 @@
                                 Text="{x:Bind StateText}" />
                             <TextBlock
                                 Grid.Column="4"
-                                Text="{x:Bind ProcessName}"
+                                Text="{x:Bind DisplayName}"
+                                ToolTipService.ToolTip="{x:Bind ProcessTip}"
                                 TextTrimming="CharacterEllipsis" />
                             <TextBlock
                                 Grid.Column="5"

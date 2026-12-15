@@ -7,10 +7,21 @@ using FoPid.App.Services;
 using FoPid.Core.Diagnostics;
 using FoPid.Core.Model;
 using FoPid.Core.Remediation;
+using Microsoft.UI.Xaml;
 
 namespace FoPid.App.ViewModels;
 
 public sealed record ProcessDetail(string Label, string Value);
+public sealed record ProcessLink(int Pid, string Title, string Ports, string? Target, DateTime? Started,
+    Thickness Indent, IAsyncRelayCommand<int> OpenCommand, bool CanOpen)
+{
+    public string Summary => Started is { } time ? $"{Ports}  ·  {time:g}" : Ports;
+    public override string ToString() => $"{Title} · {Summary}";
+}
+public sealed record ProcessSocket(SocketOwner Socket, string Text, string CheckLabel)
+{
+    public override string ToString() => Text;
+}
 
 public sealed partial class PidLookupViewModel(
     ProcessLookup lookup, IRemediationExecutor executor, IDialogService dialogs, ILocalizer localizer) : ObservableObject
@@ -23,6 +34,9 @@ public sealed partial class PidLookupViewModel(
     public string PidLabel => Loc["PidLookup.Pid"];
     public string SearchLabel => Loc["PidLookup.Search"];
     public string SocketsLabel => Loc["PidLookup.Sockets"];
+    public string DotnetLabel => Loc["PidLookup.Dotnet"];
+    public string FilterLabel => Loc["PidLookup.Filter"];
+    public string TreeLabel => Loc["PidLookup.Tree"];
     public string CloseLabel => Loc["PidLookup.Close"];
     public string ForceLabel => Loc["PidLookup.Force"];
 
@@ -36,7 +50,7 @@ public sealed partial class PidLookupViewModel(
     public string? StatusText => _statusKey is { } key ? Loc.Format(key, _statusPid) : null;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasResult), nameof(Heading), nameof(Details), nameof(SocketRows),
+    [NotifyPropertyChangedFor(nameof(HasResult), nameof(Heading), nameof(Details), nameof(SocketRows), nameof(Tree),
         nameof(SocketNotice), nameof(ActionNotice), nameof(CanClose), nameof(CanForceEnd))]
     public partial ProcessLookupResult? Result { get; set; }
 
@@ -45,7 +59,7 @@ public sealed partial class PidLookupViewModel(
     public bool CanForceEnd => !IsBusy && Result?.Process is { StartTime: not null, IsProtected: false } process
         && process.ProcessId != Environment.ProcessId;
     public bool CanClose => CanForceEnd && Result!.Process.HasMainWindow;
-    public string? Heading => Result is { Process: var process } ? $"{process.Name} (PID {process.ProcessId})" : null;
+    public string? Heading => Result is { Process: var process } ? ProcessLabel.From(process).Heading(process.ProcessId) : null;
     public string? SocketNotice => Result?.Sockets.Count == 0 ? Loc["PidLookup.NoSockets"] : null;
     public string? ActionNotice => Result?.Process switch
     {
@@ -58,6 +72,8 @@ public sealed partial class PidLookupViewModel(
 
     public ProcessDetail[] Details => Result is not { Process: var process } ? [] :
     [
+        .. ProcessLabel.From(process).Target is { } path
+            ? new[] { new ProcessDetail(Loc["PidLookup.Target"], path) } : [],
         new(Loc["PidLookup.Path"], process.ExecutablePath ?? Loc["PidLookup.Unavailable"]),
         new(Loc["PidLookup.Started"], process.StartTime?.ToString("g") ?? Loc["PidLookup.Unavailable"]),
         new(Loc["PidLookup.User"], process.UserName ?? Loc["PidLookup.Unavailable"]),
@@ -66,10 +82,109 @@ public sealed partial class PidLookupViewModel(
             : string.Join(" · ", process.Services.Select(service => service.DisplayName))),
     ];
 
-    public string[] SocketRows => Result?.Sockets.Select(FormatSocket).ToArray() ?? [];
+    public ProcessSocket[] SocketRows => Result?.Sockets.Select(s =>
+        new ProcessSocket(s, FormatSocket(s), Loc["Shell.Nav.PortCheck"])).ToArray() ?? [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasHosts), nameof(FilteredHosts), nameof(FilterNotice))]
+    public partial ProcessLink[] Hosts { get; private set; } = [];
+
+    public bool HasHosts => Hosts.Length > 0;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FilteredHosts), nameof(FilterNotice))]
+    public partial string HostFilter { get; set; } = string.Empty;
+
+    public ProcessLink[] FilteredHosts
+    {
+        get
+        {
+            var term = SmartSearchQuery.NormalizeDigits(HostFilter.Trim());
+            return term.Length == 0 ? Hosts : Hosts.Where(h =>
+                h.Title.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || h.Target?.Contains(term, StringComparison.OrdinalIgnoreCase) == true
+                || h.Ports.Contains(term, StringComparison.OrdinalIgnoreCase)).ToArray();
+        }
+    }
+
+    public string? FilterNotice => HasHosts && FilteredHosts.Length == 0 ? Loc["PidLookup.NoMatch"] : null;
+
+    public ProcessLink[] Tree
+    {
+        get
+        {
+            if (Result is not { } current)
+                return [];
+            var rows = new List<ProcessLink>();
+            if (current.Parent is { } parent)
+                rows.Add(Link(parent, "Parent"));
+            int depth = rows.Count;
+            rows.Add(Link(current, "Current", depth));
+            rows.AddRange(current.Children.Select(child => Link(child, "Child", depth + 1)));
+            return rows.ToArray();
+        }
+    }
+
+    private ProcessLink Link(ProcessLookupResult result, string? relation = null, int depth = 0)
+    {
+        var process = result.Process;
+        var label = ProcessLabel.From(process);
+        var title = label.Heading(process.ProcessId);
+        if (relation is not null)
+            title = $"{Loc[$"PidLookup.{relation}"]} · {title}";
+        var ports = result.Sockets.Where(s => PortDiagnosticEngine.IsListener(s, s.Protocol))
+            .Select(s => $"{s.LocalPort}/{s.Protocol.ToString().ToUpperInvariant()}").Distinct();
+        var summary = string.Join(", ", ports);
+        if (summary.Length == 0)
+            summary = Loc["PidLookup.NoListeners"];
+        var path = relation is null && label.Target != Path.GetFileName(label.Target) ? label.Target : null;
+        return new(process.ProcessId, title, summary, path, process.StartTime,
+            new Thickness(depth * 20, 0, 0, 0), OpenProcessCommand, relation != "Current");
+    }
+
+    [RelayCommand]
+    private async Task OpenProcessAsync(int pid)
+    {
+        if (IsBusy)
+            return;
+        PidText = pid.ToString(CultureInfo.InvariantCulture);
+        await LookupAsync();
+    }
+
+    [RelayCommand]
+    private async Task ListDotnetAsync()
+    {
+        if (IsBusy)
+            return;
+
+        PidText = string.Empty;
+        Result = null;
+        Hosts = [];
+        HostFilter = string.Empty;
+        SetStatus(null);
+        IsBusy = true;
+        try
+        {
+            var hosts = await Task.Run(lookup.FindDotnet);
+            Hosts = hosts.OrderByDescending(p => p.Sockets.Any(s => PortDiagnosticEngine.IsListener(s, s.Protocol)))
+                .ThenByDescending(p => p.Process.StartTime).Select(p => Link(p)).ToArray();
+            if (!HasHosts)
+                SetStatus("PidLookup.NoDotnet");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or System.Management.ManagementException
+            or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+        {
+            SetStatus("PidLookup.SearchFailed");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
 
     partial void OnPidTextChanged(string value)
     {
+        Hosts = [];
         Result = null;
         SetStatus(null);
     }
@@ -121,7 +236,7 @@ public sealed partial class PidLookupViewModel(
         try
         {
             var label = force ? ForceLabel : CloseLabel;
-            var body = Loc.Format(force ? "PidLookup.ConfirmForce" : "PidLookup.ConfirmClose", target.Name, target.ProcessId);
+            var body = Loc.Format(force ? "PidLookup.ConfirmForce" : "PidLookup.ConfirmClose", ProcessLabel.From(target).Name, target.ProcessId);
             if (target.Services.Count > 0 || ProtectedProcesses.IsWarned(target.Name))
                 body += "\n\n" + Loc["PidLookup.ServiceWarning"];
 

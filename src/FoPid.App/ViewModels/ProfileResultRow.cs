@@ -55,6 +55,6 @@ public sealed class ProfileResultRow(ProfilePort target, PortDiagnosis? diagnosi
         var listener = diagnosis.SocketOwners.FirstOrDefault(s => PortDiagnosticEngine.IsListener(s, diagnosis.Protocol));
         var proc = listener is null ? diagnosis.Processes.FirstOrDefault()
             : diagnosis.Processes.FirstOrDefault(p => p.ProcessId == listener.ProcessId);
-        return proc is null ? string.Empty : $"{proc.Name} (PID {proc.ProcessId})";
+        return proc is null ? string.Empty : ProcessLabel.From(proc).Heading(proc.ProcessId);
     }
 }

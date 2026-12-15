@@ -50,6 +50,10 @@ public sealed partial class AllPortsRowViewModel : ObservableObject
 
     public string ProcessName { get; }
 
+    internal ProcessLabel? Label { get; init; }
+    public string DisplayName => Label?.Name ?? ProcessName;
+    public string ProcessTip => Label?.Target ?? ProcessName;
+
     public int Pid => Socket.ProcessId;
 
     public string ServicesText { get; }

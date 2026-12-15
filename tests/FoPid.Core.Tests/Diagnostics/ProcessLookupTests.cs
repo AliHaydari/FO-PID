@@ -8,6 +8,23 @@ namespace FoPid.Core.Tests.Diagnostics;
 public sealed class ProcessLookupTests
 {
     [Fact]
+    public void Tree_excludes_reused_parent_and_child_pids_and_exited_processes()
+    {
+        var processes = new FakeProcessInspector();
+        var started = new DateTime(2026, 1, 1);
+        processes.Processes[40] = processes.Get(40) with { StartTime = started.AddMinutes(1) };
+        processes.Processes[41] = processes.Get(41) with { ParentProcessId = 40, StartTime = started };
+        processes.Processes[42] = processes.Get(42) with { ParentProcessId = 41, StartTime = started.AddMinutes(-1) };
+        processes.Processes[43] = processes.Get(43) with { ParentProcessId = 41, Name = "<exited>" };
+        processes.Processes[44] = processes.Get(44) with { ParentProcessId = 41, StartTime = started.AddMinutes(2) };
+        var result = new ProcessLookup(processes, new FakeSocketTableProvider()).Find(41);
+
+        Assert.NotNull(result);
+        Assert.Null(result.Parent);
+        Assert.Equal(44, Assert.Single(result.Children).Process.ProcessId);
+    }
+
+    [Fact]
     public void Find_includes_only_sockets_owned_by_the_requested_pid()
     {
         const int pid = 5678;

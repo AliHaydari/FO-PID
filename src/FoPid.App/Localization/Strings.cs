@@ -25,6 +25,16 @@ public static class Strings
 
         ["PidLookup.Pid"] = "Process ID (PID)",
         ["PidLookup.Search"] = "Look up PID",
+        ["PidLookup.Dotnet"] = "Show dotnet processes",
+        ["PidLookup.Filter"] = "Filter by project, path, PID or port",
+        ["PidLookup.NoMatch"] = "No matching dotnet processes.",
+        ["PidLookup.NoDotnet"] = "No dotnet.exe processes found.",
+        ["PidLookup.Target"] = "Project or entry point",
+        ["PidLookup.Tree"] = "Process tree",
+        ["PidLookup.Parent"] = "Parent",
+        ["PidLookup.Current"] = "Selected",
+        ["PidLookup.Child"] = "Child",
+        ["PidLookup.NoListeners"] = "No listening ports",
         ["PidLookup.Sockets"] = "Network sockets",
         ["PidLookup.Close"] = "Request close",
         ["PidLookup.Force"] = "Force end",
@@ -292,7 +302,7 @@ public static class Strings
 
         // All Ports
         ["AllPorts.Title"] = "All Ports",
-        ["AllPorts.Search"] = "Search ports, processes, or PIDs",
+        ["AllPorts.Search"] = "Search ports, processes, projects or PIDs",
         ["AllPorts.Filter.Protocol"] = "Protocol",
         ["AllPorts.Filter.All"] = "All",
         ["AllPorts.Filter.ListeningOnly"] = "Listening only",
@@ -389,6 +399,16 @@ public static class Strings
 
         ["PidLookup.Pid"] = "شناسهٔ پردازه (PID)",
         ["PidLookup.Search"] = "جست‌وجوی PID",
+        ["PidLookup.Dotnet"] = "نمایش پردازه‌های dotnet",
+        ["PidLookup.Filter"] = "فیلتر بر اساس پروژه، مسیر، PID یا پورت",
+        ["PidLookup.NoMatch"] = "پردازه‌ای با این مشخصات پیدا نشد.",
+        ["PidLookup.NoDotnet"] = "پردازه‌ای با نام dotnet.exe پیدا نشد.",
+        ["PidLookup.Target"] = "پروژه یا فایل اجراشده",
+        ["PidLookup.Tree"] = "درخت پردازه‌ها",
+        ["PidLookup.Parent"] = "والد",
+        ["PidLookup.Current"] = "انتخاب‌شده",
+        ["PidLookup.Child"] = "فرزند",
+        ["PidLookup.NoListeners"] = "بدون پورت شنونده",
         ["PidLookup.Sockets"] = "سوکت‌های شبکه",
         ["PidLookup.Close"] = "درخواست بستن",
         ["PidLookup.Force"] = "پایان اجباری",
@@ -656,7 +676,7 @@ public static class Strings
 
         // All Ports
         ["AllPorts.Title"] = "همه پورت‌ها",
-        ["AllPorts.Search"] = "جستجوی پورت، فرآیند یا PID",
+        ["AllPorts.Search"] = "جست‌وجوی پورت، پردازه، پروژه یا PID",
         ["AllPorts.Filter.Protocol"] = "پروتکل",
         ["AllPorts.Filter.All"] = "همه",
         ["AllPorts.Filter.ListeningOnly"] = "فقط در حال گوش دادن",

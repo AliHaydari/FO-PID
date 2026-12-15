@@ -264,6 +264,16 @@ Use **All Ports** for "what is listening right now?", then open the suspicious r
 
 ---
 
+### Identifying dotnet processes
+
+In **PID Lookup** (`Ctrl+4`), choose **Show dotnet processes**. Hosts with a TCP listener or bound UDP port appear first. The list also includes workers without sockets. Filter by project, path, PID or port. Choose the button again for a fresh snapshot.
+
+FO-PID uses the launch command to recognize entries such as `Shop.Api.dll`, `dotnet run --project Shop.csproj`, and `dotnet dnx Example.Tool`. If Windows hides the command or the target is ambiguous, use the PID, start time, ports and parent to tell instances apart. **Smart Search** and **All Ports** also match recognized file names for processes with sockets.
+
+Select a row to inspect the process. Choose a parent or direct child to follow the **Process tree**. **Port Check** beside a socket opens its local port and protocol.
+
+---
+
 ## 6. Range Scan
 
 **Range Scan** checks every port in a range and shows whether each is **In use** or **Excluded**. Quick mode reports every other port as **Not listed** (TIME_WAIT rows do not count as active sockets); **Deep probe (bind test)** confirms it as **Free**.

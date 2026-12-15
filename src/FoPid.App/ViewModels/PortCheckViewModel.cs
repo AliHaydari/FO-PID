@@ -430,6 +430,9 @@ public partial class PortCheckViewModel : ObservableObject
         if (confirm)
         {
             var targetName = option.Argument ?? string.Empty;
+            if (option.Id is "KILL_PROCESS" or "KILL_PROCESS_TREE" && TryParseRemediationPid(targetName, out var pid)
+                && diagnosis.Processes.FirstOrDefault(p => p.ProcessId == pid) is { } target)
+                targetName = $"PID {pid} ({ProcessLabel.From(target).Name})";
             var processName = ResolveRemediationTargetProcessName(option, diagnosis);
             var showProtected = option.Id is "KILL_PROCESS" or "KILL_PROCESS_TREE"
                 && ProtectedProcesses.IsWarned(processName);
@@ -627,7 +630,7 @@ public partial class PortCheckViewModel : ObservableObject
         {
             PortVerdict.Free => _localizer.Format("Verdict.Free.Headline", port),
             PortVerdict.OccupiedByProcess when diagnosis.Processes.FirstOrDefault() is { } owner =>
-                _localizer.Format("Verdict.OccupiedByProcess.Headline", port, owner.Name, owner.ProcessId),
+                _localizer.Format("Verdict.OccupiedByProcess.Headline", port, ProcessLabel.From(owner).Name, owner.ProcessId),
             PortVerdict.OccupiedByProcess =>
                 _localizer.Format("Verdict.OccupiedByProcess.HeadlineUnknownOwner", port),
             PortVerdict.OccupiedByHttpSys =>

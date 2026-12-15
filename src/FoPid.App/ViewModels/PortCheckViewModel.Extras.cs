@@ -212,7 +212,7 @@ public partial class PortCheckViewModel
         {
             PortVerdict.Free => _localizer.Format("Watch.NowFree", d.Port),
             PortVerdict.OccupiedByProcess when proc is not null =>
-                _localizer.Format("Watch.NowInUse", d.Port, proc.Name, proc.ProcessId),
+                _localizer.Format("Watch.NowInUse", d.Port, ProcessLabel.From(proc).Name, proc.ProcessId),
             _ => _localizer.Format("Watch.Changed", d.Port, _localizer[$"Verdict.{d.Verdict}.Short"]),
         };
         _toast.Show("FO-PID", body);

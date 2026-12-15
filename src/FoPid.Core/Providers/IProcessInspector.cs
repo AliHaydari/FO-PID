@@ -6,4 +6,6 @@ public interface IProcessInspector
 {
     ProcessInfo Get(int processId);
     IReadOnlyList<ProcessInfo> GetMany(IEnumerable<int> processIds);
+    IReadOnlyList<ProcessInfo> GetFamily(ProcessInfo process);
+    IReadOnlyList<ProcessInfo> GetDotnetProcesses();
 }

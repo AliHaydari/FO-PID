@@ -35,7 +35,7 @@ public sealed partial class ProcessRowViewModel : ObservableObject
 
     public ProcessModel Process { get; }
 
-    public string DisplayName => $"{Process.Name} (PID {Process.ProcessId})";
+    public string DisplayName => ProcessLabel.From(Process).Heading(Process.ProcessId);
 
     public string? ExecutablePath => Process.ExecutablePath;
 
