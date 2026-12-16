@@ -52,6 +52,21 @@ public sealed class PortCheckTargetTests
     }
 
     [Fact]
+    public async Task Only_docker_and_wsl_hints_offer_the_dashboard_link()
+    {
+        var result = await Diagnose(8081, PortProtocol.Tcp);
+        var vm = Create(Task.FromResult(result));
+        Assert.False(vm.HasContainerHints);
+        foreach (var kind in new[] { OwnerKind.Docker, OwnerKind.Wsl, OwnerKind.Iis })
+        {
+            vm.Diagnosis = result with { OwnerHints = [new OwnerHint(kind, "test", null)] };
+            Assert.Equal(kind != OwnerKind.Iis, vm.HasContainerHints);
+        }
+        vm.Diagnosis = result;
+        Assert.False(vm.HasContainerHints);
+    }
+
+    [Fact]
     public async Task Changing_the_target_disables_the_report_commands()
     {
         var vm = Create(Task.FromResult(await Diagnose(8081, PortProtocol.Tcp)));

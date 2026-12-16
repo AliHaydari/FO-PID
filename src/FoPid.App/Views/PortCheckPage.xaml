@@ -355,6 +355,10 @@
                             </DataTemplate>
                         </ItemsRepeater.ItemTemplate>
                     </ItemsRepeater>
+                    <Button Content="{x:Bind ViewModel.ContainerLinkLabel, Mode=OneWay}"
+                            Visibility="{x:Bind ViewModel.HasContainerHints, Mode=OneWay}"
+                            Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+                            Click="Containers_Click" />
                 </StackPanel>
             </Border>
 

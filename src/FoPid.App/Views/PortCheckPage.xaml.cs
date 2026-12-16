@@ -98,6 +98,12 @@ public sealed partial class PortCheckPage : Page
             await ViewModel.LoadProfileRowCommand.ExecuteAsync(row);
     }
 
+    private void Containers_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.HasDiagnosis && ViewModel.HasContainerHints && ViewModel.Diagnosis is { } current)
+            App.GetService<ContainerDashboardViewModel>().OpenForPort(current.Port, current.Protocol);
+    }
+
     private void CopyMarkdown_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         if (!ViewModel.CopyMarkdownCommand.CanExecute(null))

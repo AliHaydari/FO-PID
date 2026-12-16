@@ -75,6 +75,8 @@ On launch you land on **Port Check**. The left navigation pane switches pages:
 | **Port Check** | Diagnose a single port (default) | `Ctrl+1` |
 | **All Ports** | Browse all live TCP/UDP sockets | `Ctrl+2` |
 | **Range Scan** | Scan a range of ports | `Ctrl+3` |
+| **PID Lookup** | Inspect a process and its relatives | `Ctrl+4` |
+| **Docker & WSL** | Find published ports and Linux listeners | `Ctrl+5` |
 | **Settings** (bottom) | Language, theme, behavior, shortcuts, About | `Ctrl+,` |
 
 ### Elevation badge
@@ -323,6 +325,17 @@ FO-PID uses the launch command to recognize entries such as `Shop.Api.dll`, `dot
 
 Select a row to inspect the process. Choose a parent or direct child to follow the **Process tree**. **Port Check** beside a socket opens its local port and protocol.
 
+### Docker & WSL
+
+Open **Docker & WSL** (`Ctrl+5`). Each source has its own status. The dashboard reads both when you open it and when you press `F5`. Refreshing keeps your filters.
+
+- **Docker** shows published TCP and UDP ports on the local Windows Docker endpoint. The running count includes containers without published ports. IPv4 and IPv6 bindings for the same mapping share a row. A published range is expanded so each host port points to its corresponding container port. Compose project and service names come from labels. If there is no service label, look for the image and container ID.
+- **WSL** lists sockets reported by `ss -H -lntup` in running user distributions. Docker Desktop's internal distributions are skipped. The command runs without `sudo`, so Linux may hide process names and PIDs. A matching Windows listener owned by `wslrelay` or `wslhost` on the same port and protocol is a **possible relay**. A dash means the Windows mapping is unconfirmed. The displayed Linux PID belongs to the distribution.
+
+Press `Ctrl+F` to search by container, service, image, distro, address, PID or port. Use `:6380` for exactly Windows port 6380. Combine search with the source and protocol filters. The copy button copies one row. Select a Windows port to run **Port Check** with its protocol. When a check finds a Docker or WSL hint, **Show this port in Docker & WSL** takes you back with the exact port and protocol selected.
+
+If one source fails, the other remains available. Check that the Docker CLI is on PATH, the engine is running and the active context uses a local named pipe. Remote Docker hosts are skipped. For a failed WSL distribution, check that `ss` is available. The dashboard does not start containers or change forwarding rules.
+
 ---
 
 ## 6. Range Scan
@@ -388,11 +401,12 @@ The Persian UI uses the same layout, mirrored right-to-left:
 | Keys | Action |
 |------|--------|
 | `Ctrl+1` / `Ctrl+2` / `Ctrl+3` | Go to Port Check / All Ports / Range Scan |
+| `Ctrl+4` / `Ctrl+5` | PID Lookup / Docker & WSL |
 | `Ctrl+,` | Open Settings |
 | `Ctrl+Alt+P` | Global: show FO-PID and open Port Check (can be turned off) |
 | `Enter` | Port Check: run the check. Range Scan: start the scan (in From/To). All Ports: open the selected row. |
-| `F5` | Port Check: re-check. All Ports: refresh. |
-| `Ctrl+F` | All Ports: focus search |
+| `F5` | Re-check the port or refresh All Ports or Docker & WSL |
+| `Ctrl+F` | Focus search in All Ports or Docker & WSL |
 | `Ctrl+K` | Focus Smart Search on any page |
 | `Ctrl+M` | Toggle compact mode |
 | `Ctrl+Shift+C` | Port Check: copy the report as Markdown |

@@ -132,6 +132,7 @@ public partial class SettingsViewModel : ObservableObject
         new("Ctrl+2", _localizer["Shell.Nav.AllPorts"]),
         new("Ctrl+3", _localizer["Shell.Nav.RangeScan"]),
         new("Ctrl+4", _localizer["Shell.Nav.PidLookup"]),
+        new("Ctrl+5", _localizer["Shell.Nav.Containers"]),
         new("Ctrl+K", _localizer["SmartSearch.Title"]),
         new("Ctrl+M", _localizer["Compact.Enter"]),
         new("Ctrl+,", _localizer["Shell.Nav.Settings"]),
