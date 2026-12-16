@@ -515,7 +515,7 @@ public partial class PortCheckViewModel
             try
             {
                 var d = await Task.Run(() => _engine.DiagnoseAsync(p.Port, p.Protocol, ct), ct);
-                return new ProfileResultRow(p, d, _localizer);
+                return await ProfileResultRow.CheckAsync(p, d, _localizer, ct);
             }
             catch
             {

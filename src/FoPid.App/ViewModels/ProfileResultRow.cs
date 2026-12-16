@@ -15,6 +15,29 @@ public sealed class ProfileResultRow
     private readonly PortExpectation _expectation;
     private readonly bool _wrongProcess;
     private readonly (int Pid, DateTime? Started)[] _owners;
+    private readonly string _httpExpectation;
+    private HttpHealthResult? _http;
+
+    internal static async Task<ProfileResultRow> CheckAsync(
+        ProfilePort target, PortDiagnosis diagnosis, ILocalizer loc, CancellationToken ct)
+    {
+        var row = new ProfileResultRow(target, diagnosis, loc);
+        if (row.Passed && HttpHealthCheck.Enabled(target))
+        {
+            var listeners = diagnosis.SocketOwners.Where(s => IsListener(s, target));
+            if (row.ExpectedProcess.Length > 0 && diagnosis.Verdict != PortVerdict.OccupiedByHttpSys)
+            {
+                // Different processes can own the IPv4 and IPv6 bindings on the same port.
+                var matching = ProcessLabel.GetOwners(diagnosis)
+                    .Where(o => o.Label?.Matches(row.ExpectedProcess) == true).Select(o => o.Pid).ToHashSet();
+                listeners = listeners.Where(s => matching.Contains(s.ProcessId));
+            }
+            row._http = await HttpHealthCheck.CheckAsync(target, listeners, ct);
+            if (!row._http.Healthy)
+                row.Health = PortHealth.Failed;
+        }
+        return row;
+    }
 
     public ProfileResultRow(ProfilePort target, PortDiagnosis? diagnosis, ILocalizer loc)
     {
@@ -25,6 +48,8 @@ public sealed class ProfileResultRow
         Protocol = target.Protocol;
         Label = target.ToString();
         ServiceName = target.ServiceName;
+        _httpExpectation = HttpHealthCheck.Enabled(target)
+            ? $"{Environment.NewLine}{(target.HttpHealthUseHttps ? "HTTPS" : "HTTP")} {target.HttpHealthPath.Trim()}" : "";
         ExpectedProcess = _expectation == PortExpectation.Listening ? target.ExpectedProcess?.Trim() ?? "" : "";
         var owners = diagnosis is null ? [] : ProcessLabel.GetOwners(diagnosis);
         Owner = ProcessLabel.FormatOwners(owners);
@@ -53,24 +78,34 @@ public sealed class ProfileResultRow
     public string Label { get; }
     public string ServiceName { get; }
     public string ExpectedProcess { get; }
-    public string ExpectedText => ExpectedProcess.Length == 0 ? _loc[$"Health.{_expectation}"]
-        : $"{_loc["Health.Listening"]} · {ExpectedProcess}";
+    public string ExpectedText => _loc[$"Health.{_expectation}"] +
+        (ExpectedProcess.Length == 0 ? "" : $" · {ExpectedProcess}") + _httpExpectation;
     public string Verdict => _loc[$"Verdict.{_actual}.Short"];
     public string Glyph => (string)GlyphConverter.Convert(_actual, typeof(string), null!, string.Empty);
     public string Owner { get; }
-    public PortHealth Health { get; }
-    public string HealthText => _wrongProcess ? _loc["Health.WrongProcess"] : _loc[$"Health.{Health}"];
+    public PortHealth Health { get; private set; }
+    public string HealthText => _http is not null ? _loc[_http.Healthy ? "HttpHealth.Healthy" : "HttpHealth.Unhealthy"]
+        : _wrongProcess ? _loc["Health.WrongProcess"] : _loc[$"Health.{Health}"];
+    public string HttpText => _http switch
+    {
+        { ElapsedMs: { } elapsed } => _loc.Format("HttpHealth.Result", _http.ErrorKey is { } error
+            ? _loc[error] : $"HTTP {_http.StatusCode}", elapsed),
+        { ErrorKey: { } key } => _loc[key],
+        _ => ""
+    };
     public bool Passed => Health == PortHealth.Passed;
     public bool Failed => Health == PortHealth.Failed;
     public bool Unknown => Health == PortHealth.Unknown;
     public bool ReportOnly => Health == PortHealth.ReportOnly;
     public string ServiceLabel => string.IsNullOrEmpty(ServiceName) ? Label : $"{ServiceName} · {Label}";
-    public string WatchResult => ReportOnly ? Verdict : HealthText;
+    public string WatchResult => ReportOnly ? Verdict : _http is null ? HealthText : $"{HealthText} · {HttpText}";
     public bool SameState(ProfileResultRow other) =>
         Port == other.Port && Protocol == other.Protocol && _actual == other._actual &&
+        _http?.StatusCode == other._http?.StatusCode && _http?.ErrorKey == other._http?.ErrorKey &&
         Health == other.Health && _wrongProcess == other._wrongProcess && ProcessLabel.SameOwners(_owners, other._owners);
 
-    public string AccessibleName => $"{ServiceName} {Label} · {ExpectedText} · {Verdict} · {HealthText} {Owner}".Trim();
+    public string AccessibleName => $"{ServiceLabel} · {ExpectedText} · {Verdict} · {HealthText}" +
+        (HttpText.Length == 0 ? "" : $" · {HttpText}") + (Owner.Length == 0 ? "" : $" {Owner}");
 
     public override string ToString() => $"{Label} · {Verdict} {Owner}".TrimEnd();
 

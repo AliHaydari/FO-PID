@@ -174,6 +174,9 @@ public sealed class DialogService(ILocalizer loc) : IDialogService
         var rows = new StackPanel { Spacing = 12 };
         rows.Children.Add(new TextBlock { Text = loc["Health.Hint"], TextWrapping = TextWrapping.Wrap });
         var options = Enum.GetValues<PortExpectation>();
+        void ValidatePaths() => dialog.IsPrimaryButtonEnabled = draft.Ports.All(p =>
+            !HttpHealthCheck.Enabled(p) || HttpHealthCheck.ValidPath(p.HttpHealthPath.Trim()));
+
         foreach (var port in draft.Ports)
         {
             var row = new Grid { ColumnSpacing = 8 };
@@ -201,35 +204,85 @@ public sealed class DialogService(ILocalizer loc) : IDialogService
                 MinWidth = 136
             };
             AutomationProperties.SetName(expectation, $"{port} · {loc["Health.Expectation"]}");
+            var details = new StackPanel
+            {
+                Spacing = 4,
+                Margin = new Thickness(0, 4, 0, 0),
+                Visibility = port.Expectation == PortExpectation.Listening ? Visibility.Visible : Visibility.Collapsed
+            };
             var process = new TextBox
             {
                 Header = loc["Health.ExpectedProcess"],
                 PlaceholderText = "Orders.Api.dll",
-                Text = port.ExpectedProcess ?? string.Empty,
-                Margin = new Thickness(0, 4, 0, 0),
-                Visibility = port.Expectation == PortExpectation.Listening ? Visibility.Visible : Visibility.Collapsed
+                Text = port.ExpectedProcess ?? string.Empty
             };
             AutomationProperties.SetName(process, $"{port} · {loc["Health.ExpectedProcess"]}");
             process.TextChanged += (_, _) => port.ExpectedProcess = process.Text.Trim();
+            details.Children.Add(process);
+            if (port.Protocol == PortProtocol.Tcp)
+                details.Children.Add(BuildHttpHealthFields(port, ValidatePaths));
             expectation.SelectionChanged += (_, _) =>
             {
                 if (expectation.SelectedIndex >= 0)
                 {
                     port.Expectation = options[expectation.SelectedIndex];
-                    process.Visibility = port.Expectation == PortExpectation.Listening ? Visibility.Visible : Visibility.Collapsed;
+                    details.Visibility = port.Expectation == PortExpectation.Listening ? Visibility.Visible : Visibility.Collapsed;
+                    ValidatePaths();
                 }
             };
             Grid.SetColumn(expectation, 2);
             row.Children.Add(expectation);
-            Grid.SetRow(process, 1);
-            Grid.SetColumn(process, 1);
-            Grid.SetColumnSpan(process, 2);
-            row.Children.Add(process);
+            Grid.SetRow(details, 1);
+            Grid.SetColumn(details, 1);
+            Grid.SetColumnSpan(details, 2);
+            row.Children.Add(details);
             rows.Children.Add(row);
         }
 
+        ValidatePaths();
         dialog.Content = new ScrollViewer { Content = rows, MaxHeight = 380 };
         return await dialog.ShowAsync() == ContentDialogResult.Primary;
+    }
+
+    private StackPanel BuildHttpHealthFields(ProfilePort port, Action validate)
+    {
+        var path = new TextBox
+        {
+            Text = port.HttpHealthPath ?? "",
+            PlaceholderText = "/health",
+            FlowDirection = FlowDirection.LeftToRight
+        };
+        AutomationProperties.SetName(path, $"{port} · {loc["HttpHealth.Path"]}");
+        var https = new CheckBox { Content = "HTTPS", IsChecked = port.HttpHealthUseHttps, MinWidth = 0 };
+        AutomationProperties.SetName(https, $"{port} · HTTPS");
+        https.Click += (_, _) => port.HttpHealthUseHttps = https.IsChecked == true;
+        var inputs = new Grid { ColumnSpacing = 8 };
+        inputs.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        inputs.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(https, 1);
+        inputs.Children.Add(path);
+        inputs.Children.Add(https);
+
+        var error = new TextBlock { Text = loc["HttpHealth.InvalidPath"], TextWrapping = TextWrapping.Wrap };
+        void ShowValidation() =>
+            error.Visibility = path.Text.Trim().Length > 0 && !HttpHealthCheck.ValidPath(path.Text.Trim())
+                ? Visibility.Visible : Visibility.Collapsed;
+        ShowValidation();
+        path.TextChanged += (_, _) =>
+        {
+            port.HttpHealthPath = path.Text.Trim();
+            ShowValidation();
+            validate();
+        };
+        return new StackPanel
+        {
+            Spacing = 4,
+            Children =
+            {
+                new TextBlock { Text = loc["HttpHealth.Path"], TextWrapping = TextWrapping.Wrap },
+                inputs, error
+            }
+        };
     }
 
     private ContentDialog CreateDialog(string title, string? primary, string close)

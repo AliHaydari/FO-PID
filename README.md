@@ -149,6 +149,8 @@ Use **Import project** under **Profiles & project health** to scan a solution fo
 - **Recent** keeps the last 8 checks of the session.
 - **Profiles & project health** lets you save a project's ports and check them together. Choose **Set expectations** to label each port and specify the state you need. For example, PostgreSQL on `5432` must be listening and your API port `5000` must be free. **Check all** shows readiness, actual states and owners. Existing ports default to **Report only** and do not affect readiness. For **Must be listening**, set **Expected process** to a name like `postgres.exe` or `Orders.Api.dll` to check the owner. Service labels are for display only.
 
+**HTTP Health Check** lets you add a path like `/health` to a TCP service under **Set expectations → Must be listening**. **Check all** and **Watch project** show the HTTP status and response time. Only a 2xx response from the local service within three seconds passes.
+
 **Watch project** checks every port in the selected profile, then waits 5 seconds between rounds. One Windows notification groups changes to port status, health or owners. Press **Ctrl+M** to see a live project summary in Compact Mode.
 
 **Watch and Timeline.** Watch checks the port immediately and every 3 seconds. A Windows notification announces changes to the verdict or owners. Timeline shows the initial reading and subsequent changes, with local time, port, protocol and any identified owners. Changing the port or protocol stops Watch. The last 100 events stay in memory until you clear them or exit FO-PID.
