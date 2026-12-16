@@ -1,0 +1,197 @@
+<Page
+    x:Class="FoPid.App.Views.ContainerDashboardPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:FoPid.App.ViewModels"
+    Loaded="Page_Loaded">
+    <Page.KeyboardAccelerators>
+        <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="Find_Invoked" />
+    </Page.KeyboardAccelerators>
+    <Page.Resources>
+        <Style x:Key="SourceCard" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="14,12" />
+        </Style>
+        <Style x:Key="Detail" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style x:Key="Name" TargetType="TextBlock">
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FlowDirection" Value="LeftToRight" />
+        </Style>
+    </Page.Resources>
+
+    <Grid Padding="24" RowSpacing="14" FlowDirection="{x:Bind ViewModel.Loc.FlowDirection}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="{x:Bind ViewModel.Title}" Style="{StaticResource TitleTextBlockStyle}" />
+            <ProgressRing Grid.Column="1" Width="20" Height="20"
+                          IsActive="{x:Bind ViewModel.RefreshCommand.IsRunning, Mode=OneWay}"
+                          AutomationProperties.Name="{x:Bind ViewModel.RefreshLabel}" />
+            <TextBlock Grid.Column="2" VerticalAlignment="Center" Style="{StaticResource Detail}"
+                       Text="{x:Bind ViewModel.UpdatedText, Mode=OneWay}" />
+            <Button Grid.Column="3" Command="{x:Bind ViewModel.RefreshCommand}"
+                    AutomationProperties.Name="{x:Bind ViewModel.RefreshLabel}" ToolTipService.ToolTip="F5">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon Glyph="&#xE72C;" FontSize="14" />
+                    <TextBlock Text="{x:Bind ViewModel.RefreshLabel}" />
+                </StackPanel>
+                <Button.KeyboardAccelerators>
+                    <KeyboardAccelerator Key="F5" />
+                </Button.KeyboardAccelerators>
+            </Button>
+        </Grid>
+
+        <Grid Grid.Row="1" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border Style="{StaticResource SourceCard}">
+                <StackPanel Spacing="6">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="Docker" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <FontIcon Glyph="&#xE7BA;" FontSize="14" Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                                  Visibility="{x:Bind ViewModel.DockerWarning, Mode=OneWay}" />
+                    </StackPanel>
+                    <TextBlock Text="{x:Bind ViewModel.DockerStatus, Mode=OneWay}"
+                               AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="1" Style="{StaticResource SourceCard}">
+                <StackPanel Spacing="6">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="WSL" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <FontIcon Glyph="&#xE7BA;" FontSize="14" Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                                  Visibility="{x:Bind ViewModel.WslWarning, Mode=OneWay}" />
+                    </StackPanel>
+                    <TextBlock Text="{x:Bind ViewModel.WslStatus, Mode=OneWay}"
+                               AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <Grid Grid.Row="2" ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="SearchBox" PlaceholderText="{x:Bind ViewModel.SearchLabel}"
+                     AutomationProperties.Name="{x:Bind ViewModel.SearchLabel}"
+                     Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            <ComboBox Grid.Column="1" MinWidth="128" SelectedIndex="{x:Bind ViewModel.SourceIndex, Mode=TwoWay}"
+                      AutomationProperties.Name="{x:Bind ViewModel.SourcesLabel}">
+                <ComboBoxItem Content="{x:Bind ViewModel.SourcesLabel}" />
+                <ComboBoxItem Content="Docker" />
+                <ComboBoxItem Content="WSL" />
+            </ComboBox>
+            <ComboBox Grid.Column="2" MinWidth="132" SelectedIndex="{x:Bind ViewModel.ProtocolIndex, Mode=TwoWay}"
+                      AutomationProperties.Name="{x:Bind ViewModel.ProtocolLabel}">
+                <ComboBoxItem Content="{x:Bind ViewModel.AllProtocolsLabel}" />
+                <ComboBoxItem Content="TCP" />
+                <ComboBoxItem Content="UDP" />
+            </ComboBox>
+        </Grid>
+
+        <Grid Grid.Row="3" Margin="12,0" ColumnSpacing="10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.15*" />
+                <ColumnDefinition Width="1.4*" />
+                <ColumnDefinition Width="1.4*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="36" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="{x:Bind ViewModel.HostLabel}" Style="{StaticResource Detail}" />
+            <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.InstanceLabel}" Style="{StaticResource Detail}" />
+            <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.ServiceLabel}" Style="{StaticResource Detail}" />
+            <TextBlock Grid.Column="3" Text="{x:Bind ViewModel.TargetLabel}" Style="{StaticResource Detail}" />
+        </Grid>
+
+        <ListView Grid.Row="4" SelectionMode="None" ItemsSource="{x:Bind ViewModel.Rows, Mode=OneWay}"
+                  AutomationProperties.Name="{x:Bind ViewModel.Title}">
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem">
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    <Setter Property="Padding" Value="0" />
+                </Style>
+            </ListView.ItemContainerStyle>
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="vm:ContainerPortRow">
+                    <Grid Padding="10,10" ColumnSpacing="10" BorderThickness="0,0,0,1"
+                          BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                          AutomationProperties.Name="{x:Bind Mapping}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.15*" />
+                            <ColumnDefinition Width="1.4*" />
+                            <ColumnDefinition Width="1.4*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="36" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="3">
+                            <HyperlinkButton Content="{x:Bind Windows}" Click="Port_Click" Padding="0" MinHeight="20"
+                                             Visibility="{x:Bind CanCheck}" FontWeight="SemiBold"
+                                             AutomationProperties.Name="{x:Bind CheckLabel}"
+                                             ToolTipService.ToolTip="{x:Bind CheckLabel}" />
+                            <TextBlock Text="—" Visibility="{x:Bind Unmapped}" />
+                            <TextBlock Text="{x:Bind Binding}" Style="{StaticResource Detail}"
+                                       FlowDirection="LeftToRight" TextAlignment="{x:Bind ValueAlignment}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="3">
+                            <TextBlock Text="{x:Bind Port.Name}" Style="{StaticResource Name}"
+                                       TextAlignment="{x:Bind ValueAlignment}" ToolTipService.ToolTip="{x:Bind Port.Name}" />
+                            <TextBlock Text="{x:Bind Detail}" Style="{StaticResource Detail}"
+                                       FlowDirection="LeftToRight" TextAlignment="{x:Bind ValueAlignment}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Spacing="3">
+                            <TextBlock Text="{x:Bind Service}" Style="{StaticResource Name}"
+                                       TextAlignment="{x:Bind ValueAlignment}" ToolTipService.ToolTip="{x:Bind Service}" />
+                            <TextBlock Text="{x:Bind ServiceDetail}" Style="{StaticResource Detail}"
+                                       FlowDirection="LeftToRight" TextAlignment="{x:Bind ValueAlignment}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="3" Spacing="3">
+                            <TextBlock Text="{x:Bind Target}" FontFamily="Consolas"
+                                       FlowDirection="LeftToRight" TextAlignment="{x:Bind ValueAlignment}" />
+                            <TextBlock Text="{x:Bind LinuxAddress}" Style="{StaticResource Detail}"
+                                       FlowDirection="LeftToRight" TextAlignment="{x:Bind ValueAlignment}" />
+                        </StackPanel>
+                        <Button Grid.Column="4" VerticalAlignment="Center" Padding="8" Click="Copy_Click"
+                                AutomationProperties.Name="{x:Bind CopyLabel}" ToolTipService.ToolTip="{x:Bind CopyLabel}">
+                            <FontIcon Glyph="&#xE8C8;" FontSize="14" />
+                        </Button>
+                    </Grid>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+        <TextBlock Grid.Row="4" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
+                   Text="{x:Bind ViewModel.EmptyText, Mode=OneWay}"
+                   Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}" />
+        <Grid Grid.Row="5" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="Hint" Text="{x:Bind ViewModel.Hint}" Style="{StaticResource Detail}"
+                       AutomationProperties.LiveSetting="Polite" />
+            <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.CountText, Mode=OneWay}" Style="{StaticResource Detail}" />
+        </Grid>
+    </Grid>
+</Page>

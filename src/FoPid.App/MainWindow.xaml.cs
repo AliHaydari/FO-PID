@@ -56,6 +56,7 @@ public sealed partial class MainWindow : Window
         AddShortcut(Windows.System.VirtualKey.Number2, () => ViewModel.SelectPage("AllPorts"));
         AddShortcut(Windows.System.VirtualKey.Number3, () => ViewModel.SelectPage("RangeScan"));
         AddShortcut(Windows.System.VirtualKey.Number4, () => ViewModel.SelectPage("PidLookup"));
+        AddShortcut(Windows.System.VirtualKey.Number5, () => ViewModel.SelectPage("Containers"));
         AddShortcut(Windows.System.VirtualKey.M, () => ViewModel.ToggleCompactCommand.Execute(null));
         AddShortcut(Windows.System.VirtualKey.K, () =>
         {
@@ -204,6 +205,7 @@ public sealed partial class MainWindow : Window
             "AllPorts" => typeof(AllPortsPage),
             "RangeScan" => typeof(RangeScanPage),
             "PidLookup" => typeof(PidLookupPage),
+            "Containers" => typeof(ContainerDashboardPage),
             _ => null,
         };
 

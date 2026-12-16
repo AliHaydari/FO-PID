@@ -105,6 +105,10 @@ public partial class PortCheckViewModel
 
     public bool HasOwnerHints => Diagnosis?.OwnerHints.Count > 0;
 
+    public bool HasContainerHints => Diagnosis?.OwnerHints.Any(h => h.Kind is OwnerKind.Docker or OwnerKind.Wsl) == true;
+
+    public string ContainerLinkLabel => _localizer["Containers.Open"];
+
     public IReadOnlyList<OwnerHintRow>? OwnerHintRows =>
         Diagnosis?.OwnerHints.Select(h =>
         {
@@ -278,6 +282,7 @@ public partial class PortCheckViewModel
     private void NotifyExtraEvidence()
     {
         OnPropertyChanged(nameof(HasOwnerHints));
+        OnPropertyChanged(nameof(HasContainerHints));
         OnPropertyChanged(nameof(OwnerHintRows));
         OnPropertyChanged(nameof(HasFirewall));
         OnPropertyChanged(nameof(FwAllowed));

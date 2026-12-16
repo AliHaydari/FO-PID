@@ -63,7 +63,6 @@ public sealed class ContainerOwnerResolver : IContainerOwnerResolver
     internal static IReadOnlyList<OwnerHint> ParseDockerPs(string output, int port, PortProtocol protocol)
     {
         var hints = new List<OwnerHint>();
-        var proto = protocol == PortProtocol.Tcp ? "tcp" : "udp";
 
         foreach (var line in output.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
         {
@@ -72,17 +71,8 @@ public sealed class ContainerOwnerResolver : IContainerOwnerResolver
 
             foreach (var mapping in f[3].Split(',', StringSplitOptions.TrimEntries))
             {
-                var arrow = mapping.IndexOf("->", StringComparison.Ordinal);
-                var slash = mapping.LastIndexOf('/');
-                if (arrow < 0 || slash < arrow || !mapping[(slash + 1)..].Equals(proto, StringComparison.OrdinalIgnoreCase))
-                    continue;
-
-                var hostSpec = mapping[(mapping.LastIndexOf(':', arrow) + 1)..arrow];
-                var dash = hostSpec.IndexOf('-');
-                var lo = hostSpec; var hi = hostSpec;
-                if (dash > 0) { lo = hostSpec[..dash]; hi = hostSpec[(dash + 1)..]; }
-
-                if (int.TryParse(lo, out var l) && int.TryParse(hi, out var h) && port >= l && port <= h)
+                if (ContainerPorts.ParseBinding(mapping) is { } binding && binding.Protocol == protocol
+                    && port >= binding.Start && port <= binding.End)
                 {
                     hints.Add(new OwnerHint(OwnerKind.Docker, f[1], $"{f[2]} ({f[0]}) {f[3]}"));
                     break;

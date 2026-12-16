@@ -30,6 +30,7 @@
   - [Port Check](#port-check)
   - [All Ports](#all-ports)
   - [Range Scan](#range-scan)
+  - [Docker & WSL](#docker--wsl)
   - [Settings](#settings)
   - [Tray, hotkey, single instance, updates](#tray-hotkey-single-instance-updates)
   - [Command line (fopid-cli)](#command-line-fopid-cli)
@@ -179,6 +180,12 @@ Choose **PID Lookup** from the **…** menu of a process in **Port Check** or **
 
 **Request close** asks the app to close its main window. **Force end** terminates that process after confirmation. FO-PID rechecks the process start time before either action and blocks protected targets.
 
+### Docker & WSL
+
+Press `Ctrl+5` to see which container publishes a Windows port. For example, a mapping from `6380` to `6379/TCP` shows the container, image and Compose project and service when available. Choose **6380** to check the Windows port, or use the copy button to capture the whole mapping.
+
+The dashboard also shows Linux listeners in running WSL distributions. A matching Windows relay is marked as a possible match. Search for a service, image, port or distro, or type `:6380` for that exact Windows port. See the [dashboard guide](docs/guide-en.md#docker--wsl).
+
 ### Settings
 
 ![Settings](docs/screenshots/settings.png)
@@ -223,11 +230,12 @@ fopid-cli --help | --version
 | Keys | Action |
 |------|--------|
 | `Ctrl+1` / `Ctrl+2` / `Ctrl+3` / `Ctrl+4` | Port Check / All Ports / Range Scan / PID Lookup |
+| `Ctrl+5` | Docker & WSL |
 | `Ctrl+,` | Settings |
 | `Ctrl+Alt+P` | Global: show app and open Port Check |
 | `Enter` | Run check / start scan / open selected row |
-| `F5` | Re-check (Port Check) / refresh (All Ports) |
-| `Ctrl+F` | Focus search (All Ports) |
+| `F5` | Re-check (Port Check) / refresh (All Ports or Docker & WSL) |
+| `Ctrl+F` | Focus search (All Ports or Docker & WSL) |
 | `Ctrl+K` | Focus Smart Search on any page |
 | `Ctrl+M` | Toggle compact mode |
 | `Ctrl+Shift+C` | Copy report as Markdown (Port Check) |
