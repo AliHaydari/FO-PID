@@ -17,7 +17,9 @@ public sealed class TimelineEntry
         Verdict = diagnosis.Verdict;
         IsInitial = initial;
 
-        (Owner, _owners) = ProcessLabel.DescribeOwners(diagnosis);
+        var owners = ProcessLabel.GetOwners(diagnosis);
+        Owner = ProcessLabel.FormatOwners(owners);
+        _owners = owners.Select(o => (o.Pid, o.Started)).ToArray();
     }
 
     public DateTimeOffset CheckedAt { get; }

@@ -10,30 +10,52 @@ internal sealed record ProcessLabel(string Host, string? Target, string? Verb)
         Verb is null ? Host : $"{Host} {Verb}";
     public string Heading(int pid) => $"{Name} (PID {pid})";
 
-    public static (string Text, (int Pid, DateTime? Started)[] Identities) DescribeOwners(PortDiagnosis diagnosis)
+    public static (int Pid, DateTime? Started, ProcessLabel? Label)[] GetOwners(PortDiagnosis diagnosis)
     {
-        var owners = PortDiagnosticEngine.GetOwnerPids(diagnosis).Select(pid =>
+        return PortDiagnosticEngine.GetOwnerPids(diagnosis).Select(pid =>
         {
             var process = diagnosis.Processes.FirstOrDefault(p => p.ProcessId == pid);
-            var name = process is null
-                ? Path.GetFileName(diagnosis.HttpSysRegistrations.FirstOrDefault(r => r.ProcessId == pid)?.ImageName)
-                : From(process).Name;
-            return (Pid: pid, Started: process?.StartTime, Name: name);
+            var name = process?.Name;
+            if (!Known(name))
+                name = Path.GetFileName(process?.ExecutablePath);
+            if (!Known(name) && diagnosis.Verdict == PortVerdict.OccupiedByHttpSys)
+                name = diagnosis.HttpSysRegistrations.Where(r => r.ProcessId == pid)
+                    .Select(r => Path.GetFileName(r.ImageName)).FirstOrDefault(Known);
+
+            var label = Known(name) ? From(name!, process?.CommandLine) : null;
+            return (pid, process?.StartTime, label);
         }).ToArray();
 
-        var text = string.Join(" · ", owners.Select(o => string.IsNullOrWhiteSpace(o.Name)
-            ? $"PID {o.Pid}" : $"{o.Name} (PID {o.Pid})"));
-        return (text, owners.Select(o => (o.Pid, o.Started)).ToArray());
+        static bool Known(string? value) => !string.IsNullOrWhiteSpace(value) && !value.StartsWith('<');
     }
 
-    public static ProcessLabel From(ProcessInfo process)
+    public static string FormatOwners(IEnumerable<(int Pid, DateTime? Started, ProcessLabel? Label)> owners) =>
+        string.Join(" · ", owners.Select(o => o.Label?.Heading(o.Pid) ?? $"PID {o.Pid}"));
+
+    private static string WithoutExe(string value) =>
+        value.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? value[..^4] : value;
+
+    public bool? Matches(string expected)
     {
-        var host = process.Name;
-        var name = (host.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? host[..^4] : host).ToLowerInvariant();
-        if (name is not ("dotnet" or "node") || string.IsNullOrWhiteSpace(process.CommandLine))
+        var host = WithoutExe(Host);
+        if (host.Equals(WithoutExe(expected), StringComparison.OrdinalIgnoreCase))
+            return true;
+        if (Target is not null)
+            return Path.GetFileName(Target).Equals(expected, StringComparison.OrdinalIgnoreCase);
+
+        // A host alone cannot identify its entry point when the command line is unavailable.
+        return host.ToLowerInvariant() is "dotnet" or "node" ? null : false;
+    }
+
+    public static ProcessLabel From(ProcessInfo process) => From(process.Name, process.CommandLine);
+
+    private static ProcessLabel From(string host, string? commandLine)
+    {
+        var name = WithoutExe(host).ToLowerInvariant();
+        if (name is not ("dotnet" or "node") || string.IsNullOrWhiteSpace(commandLine))
             return new(host, null, null);
 
-        var args = Arguments(process.CommandLine.TrimStart());
+        var args = Arguments(commandLine.TrimStart());
         string? target = null;
         string? verb = null;
         if (args.Length != 0)

@@ -19,9 +19,11 @@ public sealed class ProfilesStoreTests
             var store = new ProfilesStore(path);
             var project = Assert.Single(store.Load());
             Assert.All(project.Ports, p => Assert.Equal(PortExpectation.ReportOnly, p.Expectation));
+            Assert.All(project.Ports, p => Assert.Empty(p.ExpectedProcess));
             project.Ports[0].Expectation = PortExpectation.Free;
             project.Ports[1].Expectation = PortExpectation.Listening;
             project.Ports[1].ServiceName = "سرویس DNS";
+            project.Ports[1].ExpectedProcess = "My DNS.dll";
             store.Save([project]);
 
             var loaded = Assert.Single(new ProfilesStore(path).Load());
@@ -30,6 +32,8 @@ public sealed class ProfilesStoreTests
             Assert.Equal(PortProtocol.Udp, loaded.Ports[1].Protocol);
             Assert.Equal(PortExpectation.Listening, loaded.Ports[1].Expectation);
             Assert.Equal("سرویس DNS", loaded.Ports[1].ServiceName);
+            Assert.Empty(loaded.Ports[0].ExpectedProcess);
+            Assert.Equal("My DNS.dll", loaded.Ports[1].ExpectedProcess);
         }
         finally
         {

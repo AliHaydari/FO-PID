@@ -693,6 +693,8 @@ public partial class PortCheckViewModel : ObservableObject
         OnPropertyChanged(nameof(ClearTimelineLabel));
         if (HasTimeline)
             Timeline = [.. Timeline];
+        if (HasProfileResults)
+            ProfileResults = [.. ProfileResults];
         OnPropertyChanged(nameof(PortLabel));
         OnPropertyChanged(nameof(ProtocolLabel));
         OnPropertyChanged(nameof(TcpLabel));
