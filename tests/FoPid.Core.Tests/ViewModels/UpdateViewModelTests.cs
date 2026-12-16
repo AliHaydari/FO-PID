@@ -135,12 +135,17 @@ public sealed class UpdateViewModelTests
         var settings = new SettingsViewModel(_loc, _store, null!, null!, _updates);
         _checker.Result = UpdateInstallerTests.Release();
         await _updates.CheckAsync(true);
+        var changes = new List<string?>();
+        _updates.PropertyChanged += (_, e) => changes.Add(e.PropertyName);
         settings.AutoInstallUpdates = true;
         Assert.True(_store.Load().AutoInstallUpdates);
         Assert.True(_updates.IsReady);
         settings.AutoInstallUpdates = false;
         Assert.False(_updates.IsReady);
         Assert.False(_store.Load().AutoInstallUpdates);
+        Assert.Contains(nameof(UpdateViewModel.ShowInstallButton), changes);
+        Assert.DoesNotContain(nameof(UpdateViewModel.HasUpdate), changes);
+        Assert.DoesNotContain(string.Empty, changes);
         _updates.OnExit();
         Assert.Empty(_installer.Starts);
     }

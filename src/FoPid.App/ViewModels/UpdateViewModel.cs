@@ -57,9 +57,13 @@ public partial class UpdateViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsReady { get; private set; }
 
-    private void Refresh()
+    private void RefreshTransfer()
     {
-        OnPropertyChanged(string.Empty);
+        // Rebinding the release would reopen notes the user has collapsed.
+        OnPropertyChanged(nameof(TransferStatus));
+        OnPropertyChanged(nameof(ShowTransferStatus));
+        OnPropertyChanged(nameof(ShowInstallButton));
+        OnPropertyChanged(nameof(InstallLabel));
         CheckNowCommand.NotifyCanExecuteChanged();
         InstallCommand.NotifyCanExecuteChanged();
     }
@@ -83,7 +87,7 @@ public partial class UpdateViewModel : ObservableObject
         {
             _installer.Discard();
             IsReady = false;
-            Refresh();
+            RefreshTransfer();
         }
         return Task.CompletedTask;
     }
@@ -99,7 +103,7 @@ public partial class UpdateViewModel : ObservableObject
             IsDownloading = true;
             _errorKey = null;
             Percent = 0;
-            Refresh();
+            RefreshTransfer();
             try
             {
                 var progress = new Progress<int>(value =>
@@ -123,7 +127,7 @@ public partial class UpdateViewModel : ObservableObject
             {
                 _download = null;
                 IsDownloading = false;
-                Refresh();
+                RefreshTransfer();
             }
         }
 
@@ -155,7 +159,7 @@ public partial class UpdateViewModel : ObservableObject
             _installer.Discard();
             IsReady = false;
             _errorKey = ex is InvalidDataException ? "Update.Invalid" : "Update.StartFailed";
-            Refresh();
+            RefreshTransfer();
             return false;
         }
     }
@@ -218,7 +222,7 @@ public partial class UpdateViewModel : ObservableObject
         finally
         {
             IsChecking = false;
-            Refresh();
+            OnPropertyChanged(string.Empty);
         }
         await ApplyAutomaticUpdatesAsync();
     }
