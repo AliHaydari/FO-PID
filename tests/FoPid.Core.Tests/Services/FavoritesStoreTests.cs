@@ -53,6 +53,35 @@ public sealed class SettingsFavoritesStoreTests : IDisposable
         Assert.Contains(favorites, f => f.Port == 8081);
     }
 
+    [Theory]
+    [InlineData("""[{"Port":7890,"Label":"Keep"}""")]
+    [InlineData("null")]
+    [InlineData("[null]")]
+    public void Invalid_favorites_stay_intact_on_load_and_save(string original)
+    {
+        File.WriteAllText(_favoritesPath, original);
+        var store = new FavoritesStore(_favoritesPath);
+        var fallback = store.Load();
+
+        Assert.Equal(original, File.ReadAllText(_favoritesPath));
+        Assert.Throws<IOException>(() => store.Save(fallback));
+        Assert.Equal(original, File.ReadAllText(_favoritesPath));
+    }
+
+    [Fact]
+    public void Locked_favorites_stay_protected_until_a_successful_reload()
+    {
+        var store = new FavoritesStore(_favoritesPath);
+        store.Save([new() { Port = 1234, Label = "Keep" }]);
+        using (File.Open(_favoritesPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            store.Load();
+
+        Assert.Throws<IOException>(() => store.Save([]));
+        Assert.Equal("Keep", Assert.Single(store.Load()).Label);
+        store.Save([]);
+        Assert.Empty(store.Load());
+    }
+
     public void Dispose()
     {
         try

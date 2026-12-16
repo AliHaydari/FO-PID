@@ -7,6 +7,55 @@ namespace FoPid.Core.Tests.Services;
 public sealed class ProfilesStoreTests
 {
     [Fact]
+    public void A_locked_profile_file_stays_protected_until_it_is_read_successfully()
+    {
+        var directory = Directory.CreateTempSubdirectory("FoPidProfiles-");
+        try
+        {
+            var path = Path.Combine(directory.FullName, "profiles.json");
+            var store = new ProfilesStore(path);
+            store.Save([new() { Name = "Shop", Ports = [new() { Port = 5432 }] }]);
+            using (File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                Assert.Empty(store.Load());
+
+            Assert.Throws<IOException>(() => store.Save([new() { Name = "Other" }]));
+            var saved = Assert.Single(store.Load());
+            Assert.Equal("Shop", saved.Name);
+            Assert.Equal(5432, Assert.Single(saved.Ports).Port);
+            store.Save([saved, new() { Name = "Other" }]);
+            Assert.Equal(["Shop", "Other"], store.Load().Select(p => p.Name));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("[{")]
+    [InlineData("null")]
+    [InlineData("[null]")]
+    [InlineData("""[{"Name":"Shop","Ports":null}]""")]
+    [InlineData("""[{"Name":"Shop","Ports":[null]}]""")]
+    public void Invalid_profiles_cannot_be_overwritten_by_the_empty_fallback(string original)
+    {
+        var directory = Directory.CreateTempSubdirectory("FoPidProfiles-");
+        try
+        {
+            var path = Path.Combine(directory.FullName, "profiles.json");
+            File.WriteAllText(path, original);
+            var store = new ProfilesStore(path);
+            Assert.Empty(store.Load());
+            Assert.Throws<IOException>(() => store.Save([]));
+            Assert.Equal(original, File.ReadAllText(path));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public void Http_health_is_opt_in_and_the_path_and_scheme_survive_reloading()
     {
         var directory = Directory.CreateTempSubdirectory("FoPidProfiles-");

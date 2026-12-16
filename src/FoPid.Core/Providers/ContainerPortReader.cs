@@ -7,6 +7,7 @@ namespace FoPid.Core.Providers;
 
 public sealed class ContainerPortReader(IProcessRunner runner, ISocketTableProvider sockets, IProcessInspector processes)
 {
+    private readonly ContainerCli _cli = new(runner, TimeSpan.FromSeconds(5));
     private const string DockerFormat =
         """
         ps --format "{{.ID}}|{{.Names}}|{{.Image}}|{{.Ports}}|{{.Label \"com.docker.compose.service\"}}|{{.Label \"com.docker.compose.project\"}}"
@@ -24,23 +25,14 @@ public sealed class ContainerPortReader(IProcessRunner runner, ISocketTableProvi
 
     private async Task<ContainerSource> ReadDockerAsync(CancellationToken ct)
     {
-        var context = await RunAsync("docker.exe", "context inspect --format \"{{.Endpoints.docker.Host}}\"", ct);
-        if (context.Status != ContainerStatus.Ready)
-            return new(context.Status, [], []);
-
-        // Pin ps to this local pipe. A remote Docker context publishes on a different machine.
-        var endpoint = context.Output.Trim();
-        if (!Regex.IsMatch(endpoint, @"^npipe:/+\./pipe/[a-zA-Z0-9._-]+$", RegexOptions.IgnoreCase))
-            return new(ContainerStatus.Remote, [], []);
-
-        var result = await RunAsync("docker.exe", $"--host {endpoint} {DockerFormat}", ct);
+        var result = await _cli.LocalDockerPsAsync(DockerFormat, ct);
         return result.Status == ContainerStatus.Ready
             ? ContainerPorts.Docker(result.Output) : new(result.Status, [], []);
     }
 
     private async Task<ContainerSource> ReadWslAsync(CancellationToken ct)
     {
-        var list = await RunAsync("wsl.exe", "--list --quiet --running", ct);
+        var list = await _cli.RunAsync("wsl.exe", "--list --quiet --running", ct);
         if (list.Status != ContainerStatus.Ready)
             return new(list.Status, [], []);
 
@@ -50,7 +42,7 @@ public sealed class ContainerPortReader(IProcessRunner runner, ISocketTableProvi
             // No shell, sudo or user-supplied command. Reject names that can escape the quoted argument.
             if (name.StartsWith('-') || name.Contains('"') || name.Contains('\\') || name.Any(char.IsControl))
                 return (Name: name, Status: ContainerStatus.Unavailable, Output: "");
-            var result = await RunAsync("wsl.exe", $"--distribution \"{name}\" --exec ss -H -lntup", ct);
+            var result = await _cli.RunAsync("wsl.exe", $"--distribution \"{name}\" --exec ss -H -lntup", ct);
             return (Name: name, result.Status, result.Output);
         })).ConfigureAwait(false);
 
@@ -86,13 +78,30 @@ public sealed class ContainerPortReader(IProcessRunner runner, ISocketTableProvi
         }
         return new(status, distros, rows, failed);
     }
+}
 
-    private async Task<(ContainerStatus Status, string Output)> RunAsync(string file, string args, CancellationToken ct)
+internal sealed class ContainerCli(IProcessRunner runner, TimeSpan timeout)
+{
+    public async Task<(ContainerStatus Status, string Output)> LocalDockerPsAsync(string command, CancellationToken ct)
+    {
+        var context = await RunAsync("docker.exe", "context inspect --format \"{{.Endpoints.docker.Host}}\"", ct);
+        if (context.Status != ContainerStatus.Ready)
+            return context;
+
+        // Pin ps to this local pipe. A remote Docker context publishes on a different machine.
+        var endpoint = context.Output.Trim();
+        if (!Regex.IsMatch(endpoint, @"^npipe:/+\./pipe/[a-zA-Z0-9._-]+$", RegexOptions.IgnoreCase))
+            return (ContainerStatus.Remote, "");
+
+        return await RunAsync("docker.exe", $"--host {endpoint} {command}", ct);
+    }
+
+    public async Task<(ContainerStatus Status, string Output)> RunAsync(string file, string args, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         try
         {
-            var result = await runner.RunAsync(file, args, TimeSpan.FromSeconds(5), false, ct).ConfigureAwait(false);
+            var result = await runner.RunAsync(file, args, timeout, false, ct).ConfigureAwait(false);
             if (result.TimedOut)
                 return (ContainerStatus.TimedOut, "");
             return result.ExitCode == 0 ? (ContainerStatus.Ready, result.StandardOutput) : (ContainerStatus.Unavailable, "");

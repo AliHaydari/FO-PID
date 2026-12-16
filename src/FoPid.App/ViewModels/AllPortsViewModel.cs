@@ -218,10 +218,13 @@ public partial class AllPortsViewModel : ObservableObject
     private void OpenPortCheck(AllPortsRowViewModel row) =>
         _shell.NavigateToPortCheck(row.Port, row.Socket.Protocol);
 
-    [RelayCommand]
+    private static bool CanEndTask(AllPortsRowViewModel? row) =>
+        row is { IsGone: false, IsProtected: false, Pid: > 0 };
+
+    [RelayCommand(CanExecute = nameof(CanEndTask))]
     private async Task EndTaskAsync(AllPortsRowViewModel row)
     {
-        if (row.IsProtected)
+        if (!CanEndTask(row))
             return;
 
         var option = new RemediationOption(
@@ -344,14 +347,26 @@ public partial class AllPortsViewModel : ObservableObject
 
     private void ApplyFilterAndSort()
     {
-        var current = _allRows.Select(r => r.Key).ToHashSet();
+        var retained = InChangesView ? new HashSet<string>() : null;
         foreach (var row in _allRows)
-            row.Change = _snapshot is not null && !_snapshot.ContainsKey(row.Key) ? RowChange.New : RowChange.None;
+        {
+            row.Change = RowChange.None;
+            if (_snapshot is null)
+                continue;
+
+            var key = row.Key;
+            // A missing start time is not evidence that Windows reused the PID.
+            if (!_snapshot.TryGetValue(key, out var previous) ||
+                (previous.ProcessStartTime is { } before && row.ProcessStartTime is { } now && before != now))
+                row.Change = RowChange.New;
+            else
+                retained?.Add(key);
+        }
 
         IEnumerable<AllPortsRowViewModel> query = _allRows;
-        if (InChangesView)
+        if (retained is not null)
         {
-            var gone = _snapshot!.Where(p => !current.Contains(p.Key)).Select(p => p.Value).ToList();
+            var gone = _snapshot!.Where(p => !retained.Contains(p.Key)).Select(p => p.Value).ToList();
             gone.ForEach(r => r.Change = RowChange.Gone);
             query = _allRows.Where(r => r.IsNew).Concat(gone);
         }

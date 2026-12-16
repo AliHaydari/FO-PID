@@ -36,6 +36,22 @@ public sealed class SmartSearchQueryTests
     }
 
     [Theory]
+    [InlineData("0.0.0.0:5353->53/udp", PortProtocol.Udp)]
+    [InlineData("[::]:۵۳۵۳->۵۳/UDP", PortProtocol.Udp)]
+    [InlineData(":::5353->53/udp", PortProtocol.Udp)]
+    [InlineData("5353->53/udp", PortProtocol.Udp)]
+    [InlineData("dns  127.0.0.1:5353->53/udp, 0.0.0.0:8080->80/tcp", PortProtocol.Udp)]
+    [InlineData("0.0.0.0:5353->53/tcp, [::]:9090->80/udp", PortProtocol.Tcp)]
+    [InlineData("[::1]:5353/udp", PortProtocol.Udp)]
+    public void Published_endpoints_use_the_first_host_port_and_its_protocol(string input, PortProtocol expected)
+    {
+        var query = Assert.IsType<SmartSearchQuery.Ports>(SmartSearchQuery.Parse(input));
+        var target = Assert.Single(query.Items);
+        Assert.Equal(5353, target.Port);
+        Assert.Equal(expected, target.Protocol);
+    }
+
+    [Theory]
     [InlineData("listen udp 0.0.0.0:53: bind: access denied")]
     [InlineData("53/udp")]
     public void Explicit_udp_is_preserved(string input)

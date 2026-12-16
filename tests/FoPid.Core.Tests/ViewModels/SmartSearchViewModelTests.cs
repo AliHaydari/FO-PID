@@ -51,6 +51,17 @@ public sealed class SmartSearchViewModelTests
     }
 
     [Fact]
+    public async Task Docker_udp_mapping_checks_the_published_windows_port()
+    {
+        await Submit("0.0.0.0:5353->53/udp, [::]:5353->53/udp");
+
+        Assert.Equal("PortCheck", Assert.Single(_pages));
+        Assert.Equal(5353, _check.Diagnosis?.Port);
+        Assert.Equal(PortProtocol.Udp, _check.Diagnosis?.Protocol);
+        Assert.Equal("5353/udp", _search.Query);
+    }
+
+    [Fact]
     public async Task Pid_opens_the_existing_lookup_and_runs_it()
     {
         await Submit($"pid:{Environment.ProcessId}");

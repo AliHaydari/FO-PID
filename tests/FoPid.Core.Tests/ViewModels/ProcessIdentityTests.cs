@@ -297,6 +297,67 @@ public class ProcessIdentityTests
         Assert.Equal(_vm.Loc["PidLookup.NoOwners"], _vm.StatusText);
     }
 
+    [Theory]
+    [InlineData("python", @"python C:\One\api.py", @"python C:\Two\api.py", false)]
+    [InlineData("PYTHON.EXE", @"python -u ""C:\My App\api.py""", @"python ""C:\My App\worker.py""", false)]
+    [InlineData("py", @"py -3 C:\App\api.py", @"py C:\App\api.py", true)]
+    [InlineData("python", @"python -u ""C:\My App\api.py""", @"python ""c:/my app/API.py"" --port 5001", true)]
+    [InlineData("python3.12", @"python3.12 C:\App\api.py", @"python3.12 C:\Other\api.py", false)]
+    [InlineData("pythonw", @"pythonw C:\App\ui.pyw", @"pythonw C:\App\ui.pyw", true)]
+    [InlineData("python", "python -m http.server", "python -m another", false)]
+    [InlineData("python", "python -c example.py", "python -c example.py", false)]
+    [InlineData("python", null, null, false)]
+    public async Task Python_review_requires_matching_entry_scripts(string host, string? first, string? second, bool duplicate)
+    {
+        var app = _processes.Get(41) with { Name = host, ExecutablePath = @"C:\Python\python.exe", CommandLine = first };
+        _processes.Processes[41] = app;
+        _processes.Processes[42] = app with { ProcessId = 42, CommandLine = second };
+        _sockets.Sockets = [
+            new(PortProtocol.Tcp, "127.0.0.1", 5001, null, 0, TcpConnState.Listen, 41, false),
+            new(PortProtocol.Tcp, "127.0.0.1", 5002, null, 0, TcpConnState.Listen, 42, false)
+        ];
+
+        await _vm.ListListenersCommand.ExecuteAsync(null);
+
+        Assert.Equal(2, _vm.Hosts.Length);
+        Assert.All(_vm.Hosts, row => Assert.Equal(duplicate, row.IsDuplicate));
+        _vm.ReviewFilterIndex = 1;
+        Assert.Equal(duplicate ? 2 : 0, _vm.FilteredHosts.Length);
+        Assert.All(_vm.FilteredHosts, row => Assert.NotEqual(app.ExecutablePath, row.Target));
+    }
+
+    [Theory]
+    [InlineData(PortProtocol.Tcp)]
+    [InlineData(PortProtocol.Udp)]
+    public async Task Snapshot_marks_both_owners_when_the_same_pid_and_socket_are_reused(PortProtocol protocol)
+    {
+        var vm = new AllPortsViewModel(_sockets, _processes, null!, new InMemorySettingsStore(), null!, null!, _vm.Loc);
+        var original = _processes.Get(42) with { Name = "dotnet", CommandLine = "dotnet Old.dll", StartTime = new DateTime(2026, 1, 1) };
+        _processes.Processes[42] = original;
+        _sockets.Sockets = [new(protocol, "127.0.0.1", 5000, null, 0, TcpConnState.Listen, 42, false)];
+        await vm.LoadSocketsAsync();
+        vm.TakeSnapshotCommand.Execute(null);
+        vm.ShowChanges = true;
+        Assert.Empty(vm.FilteredRows);
+
+        _processes.Processes[42] = original with { StartTime = null };
+        await vm.LoadSocketsAsync();
+        Assert.Empty(vm.FilteredRows);
+
+        _processes.Processes[42] = original with { CommandLine = "dotnet New.dll", StartTime = original.StartTime!.Value.AddSeconds(1) };
+        await vm.LoadSocketsAsync();
+        Assert.Equal(2, vm.FilteredRows.Count);
+        var gone = vm.FilteredRows.Single(r => r.IsGone);
+        Assert.Equal("Old.dll · dotnet", gone.DisplayName);
+        var current = vm.FilteredRows.Single(r => r.IsNew);
+        Assert.Equal("New.dll · dotnet", current.DisplayName);
+        Assert.True(vm.EndTaskCommand.CanExecute(current));
+        Assert.False(vm.EndTaskCommand.CanExecute(gone));
+        await vm.EndTaskCommand.ExecuteAsync(gone);
+        vm.TakeSnapshotCommand.Execute(null);
+        Assert.Empty(vm.FilteredRows);
+    }
+
     [Fact]
     public async Task Tree_links_parent_and_direct_children_and_follows_the_selected_process()
     {

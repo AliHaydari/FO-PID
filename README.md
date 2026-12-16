@@ -123,7 +123,7 @@ Enter a port and protocol and FO-PID runs a full diagnosis (budget about 10 seco
 | Blocked by the system | Access denied (`10013`) without a clearer cause. Restart as Administrator is available for further diagnosis in a standard-user session. A matching URL ACL may also have its own removal card. |
 | Could not determine | Not enough data; check the evidence. |
 
-**Owner hints.** Under the verdict: the **Docker container** (matched via `docker ps` when Docker is on PATH), the **WSL** distributions (when the owner is a WSL helper such as `wslrelay` or `vmmem`), or the **IIS application pool** (when HTTP.SYS holds the port and the request queue is named).
+**Owner hints.** Under the verdict, FO-PID can show the **Docker container** (matched via `docker ps` on a local Windows named pipe), the **WSL** distributions (when the owner is a WSL helper such as `wslrelay` or `vmmem`), or the **IIS application pool** (when HTTP.SYS holds the port and the request queue is named).
 
 **Nearest free ports.** When the port is not free, up to five nearby free ports appear (click to copy); **Find free port** does it on demand. Ports with an active socket, in an exclusion range, registry-reserved, a portproxy listen port, or in the dynamic range are skipped; the rest are bind-probed before they are suggested.
 

@@ -42,6 +42,11 @@
                 IsClosable="False"
                 IsOpen="{x:Bind ViewModel.IsCopied, Mode=TwoWay}"
                 Message="{x:Bind ViewModel.CopiedText, Mode=OneWay}" />
+            <InfoBar
+                Severity="Warning"
+                IsClosable="False"
+                IsOpen="{x:Bind ViewModel.HasStorageWarning}"
+                Message="{x:Bind ViewModel.StorageWarning, Mode=OneWay}" />
 
             <TextBlock
                 Text="{x:Bind ViewModel.Title, Mode=OneWay}"

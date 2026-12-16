@@ -1,4 +1,3 @@
-using System.Text.Json;
 using FoPid.Core.Model;
 
 namespace FoPid.App.Services;
@@ -36,6 +35,8 @@ public sealed class ProjectProfile
 
 public interface IProfilesStore
 {
+    bool LoadFailed { get; }
+
     List<ProjectProfile> Load();
 
     void Save(IEnumerable<ProjectProfile> profiles);
@@ -43,39 +44,16 @@ public interface IProfilesStore
 
 public sealed class ProfilesStore : IProfilesStore
 {
-    private readonly string _filePath;
+    private readonly PortListFile<ProjectProfile> _file;
 
     public ProfilesStore() : this(Path.Combine(AppDataPaths.RootDirectory, "profiles.json")) { }
 
-    public ProfilesStore(string filePath) => _filePath = filePath;
+    public ProfilesStore(string filePath) => _file = new(filePath, FoPidJsonContext.Default.ListProjectProfile);
 
-    public List<ProjectProfile> Load()
-    {
-        try
-        {
-            return File.Exists(_filePath)
-                ? JsonSerializer.Deserialize(File.ReadAllText(_filePath), FoPidJsonContext.Default.ListProjectProfile) ?? []
-                : [];
-        }
-        catch
-        {
-            return [];
-        }
-    }
+    public bool LoadFailed => _file.LoadFailed;
 
-    public void Save(IEnumerable<ProjectProfile> profiles)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
-        var tempPath = _filePath + ".tmp";
-        File.WriteAllText(tempPath, JsonSerializer.Serialize(profiles.ToList(), FoPidJsonContext.Default.ListProjectProfile));
-        try
-        {
-            File.Move(tempPath, _filePath, overwrite: true);
-        }
-        catch
-        {
-            File.Delete(tempPath);
-            throw;
-        }
-    }
+    public List<ProjectProfile> Load() =>
+        _file.Load(p => p.Ports is not null && p.Ports.All(port => port is not null)) ?? [];
+
+    public void Save(IEnumerable<ProjectProfile> profiles) => _file.Save(profiles.ToList());
 }

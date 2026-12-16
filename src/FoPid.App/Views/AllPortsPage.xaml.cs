@@ -129,7 +129,8 @@ public sealed partial class AllPortsPage : Page
                 CommandParameter = row.Pid,
                 Command = ViewModel.OpenPidLookupCommand
             });
-        flyout.Items.Add(CreateMenuItem(ViewModel.MenuEndTask, () => ViewModel.EndTaskCommand.Execute(row)));
+        if (ViewModel.EndTaskCommand.CanExecute(row))
+            flyout.Items.Add(CreateMenuItem(ViewModel.MenuEndTask, () => ViewModel.EndTaskCommand.Execute(row)));
         flyout.Items.Add(CreateMenuItem(ViewModel.MenuCopyPid, () => ViewModel.CopyPidCommand.Execute(row)));
         flyout.Items.Add(CreateMenuItem(ViewModel.MenuOpenLocation, () => ViewModel.OpenLocationCommand.Execute(row)));
         return flyout;
