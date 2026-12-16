@@ -64,6 +64,47 @@ public sealed class CompactModeTests
     }
 
     [Fact]
+    public async Task Rechecking_after_navigation_keeps_recents_stable_and_reorders_in_one_update()
+    {
+        var first = new RecentCheck(8081, PortProtocol.Tcp);
+        await _check.CheckRecentCommand.ExecuteAsync(first);
+        var previous = _check.Recents;
+        var updates = 0;
+        _check.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(_check.Recents))
+                updates++;
+        };
+
+        _shell.SelectPage("AllPorts");
+        _shell.SelectPage("PortCheck");
+        await _check.CheckCommand.ExecuteAsync(null);
+        Assert.Same(previous, _check.Recents);
+        Assert.Equal(0, updates);
+
+        Toggle();
+        var udp = new RecentCheck(8081, PortProtocol.Udp);
+        await _check.CheckRecentCommand.ExecuteAsync(udp);
+        Assert.Equal([first], previous);
+        Assert.Equal([udp, first], _check.Recents);
+        Toggle();
+        await _check.CheckRecentCommand.ExecuteAsync(first);
+        Assert.Equal([first, udp], _check.Recents);
+        Assert.Equal(2, updates);
+    }
+
+    [Fact]
+    public async Task Recent_checks_keep_the_eight_newest_unique_targets()
+    {
+        for (var port = 8000; port <= 8008; port++)
+            await _check.CheckRecentCommand.ExecuteAsync(new RecentCheck(port, PortProtocol.Tcp));
+
+        await _check.CheckRecentCommand.ExecuteAsync(new RecentCheck(8002, PortProtocol.Tcp));
+
+        Assert.Equal([8002, 8008, 8007, 8006, 8005, 8004, 8003, 8001], _check.Recents.Select(r => r.Port));
+    }
+
+    [Fact]
     public async Task Details_reuse_the_checked_udp_result_and_owner_without_a_second_check()
     {
         _data.SocketTable.Sockets = [new(PortProtocol.Udp, "127.0.0.1", 5353, null, 0, TcpConnState.Unknown, 42, false)];
@@ -145,7 +186,7 @@ public sealed class CompactModeTests
         try
         {
             _check.IsWatching = true;
-            await first.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await first.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
             var baseline = Assert.Single(_check.Timeline);
             Toggle();
             Assert.True(_check.IsWatching);

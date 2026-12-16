@@ -12,7 +12,7 @@
 [![Latest release](https://img.shields.io/github/v/release/AliHaydari/FO-PID?label=release)](https://github.com/AliHaydari/FO-PID/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-<img src="docs/screenshots/port-check.png" alt="FO-PID Port Check" width="860">
+<img src="docs/screenshots/port-check.jpg" alt="FO-PID Port Check" width="860">
 
 [Full user guide](docs/guide-en.md) · [Download](https://github.com/AliHaydari/FO-PID/releases/latest)
 
@@ -27,9 +27,13 @@
 - [Install](#install)
 - [Quick start](#quick-start)
 - [Features in detail](#features-in-detail)
+  - [Compact Mode](#compact-mode)
+  - [Smart Search](#smart-search)
   - [Port Check](#port-check)
+  - [Profiles, project health, Watch and import](docs/guide-en.md#profiles-and-project-health)
   - [All Ports](#all-ports)
   - [Range Scan](#range-scan)
+  - [PID Lookup](#pid-lookup)
   - [Docker & WSL](#docker--wsl)
   - [Settings](#settings)
   - [Tray, hotkey, single instance, updates](#tray-hotkey-single-instance-updates)
@@ -60,10 +64,12 @@ FO-PID combines live sockets, all four exclusion tables (TCP/UDP x IPv4/IPv6), r
 
 - Windows 10 version 1809 or later, or Windows 11 (x64)
 - Running a release needs nothing else (self-contained, runtime included)
-- Building from source: .NET 10 SDK (Windows App SDK 1.8 is referenced by the project; Inno Setup 6.3+ only for the installer)
+- To build from source, install the .NET 10 SDK. NuGet restores Windows App SDK 2.7. Only the installer requires Inno Setup 6.3 or later.
 - Administrator rights are optional: diagnosis works without them, but some details (owning process, services, http.sys, firewall) and all fixes that change the system need elevation
 
 ## Install
+
+This README and the guides describe the code on the selected branch or tag. For a [published version](https://github.com/AliHaydari/FO-PID/releases/latest), open its tag to read the matching documentation.
 
 Download from the [Releases](https://github.com/AliHaydari/FO-PID/releases) page:
 
@@ -88,6 +94,8 @@ Prefer a terminal? `fopid-cli check 8080`.
 
 ### Compact mode
 
+![Port Check in compact mode](docs/screenshots/compact.jpg)
+
 Press `Ctrl+M` to check or watch a TCP or UDP port in a small window next to your editor. **Always on top** keeps the window visible while you work. Choose **View details** for the full diagnosis, or press `Ctrl+M` again to return to the previous page. Watch continues across mode changes.
 
 ### Smart Search
@@ -103,10 +111,11 @@ Press `Ctrl+K` from any page, type or paste a query, then press `Enter`. Use `Es
 | `8000-8100` | Run a quick range scan. Add `/udp` for UDP. |
 | `5432, 6379, 53/udp` | Check multiple ports without saving a profile. Select a row for details. |
 | `Bind for 0.0.0.0:8080 failed` | Extract a local port from a binding error. |
+| `0.0.0.0:5353->53/udp` | Check the published Windows port `5353/UDP` for this Docker mapping. |
 
 ### Port Check
 
-![Port Check](docs/screenshots/port-check.png)
+![Port Check](docs/screenshots/port-check.jpg)
 
 Enter a port and protocol and FO-PID runs a full diagnosis (budget about 10 seconds; one failing data source never aborts it).
 
@@ -141,13 +150,13 @@ After a check, changing the port or protocol hides the whole result until the in
 
 **Evidence sections.** Processes holding the port (with End task, End process tree, Open file location, Copy PID, Copy command line), Socket bindings, Bind probe results (`10048` in use / `10013` denied), matching Exclusion ranges (Administered yes/no), HTTP.SYS registrations, URL ACLs / portproxy / registry reservations, **Firewall** (status, active profiles, matching rules) and Diagnostic details.
 
-![Evidence](docs/screenshots/port-check-evidence.png)
+![Evidence](docs/screenshots/port-check-evidence.jpg)
 
 **Favorites, Recent, Profiles.**
 
 Use **Import project** under **Profiles & project health** to scan a solution folder for .NET launch settings, appsettings and Docker Compose port mappings. Review the services and choose which ports to save in a new profile. See the [import guide](docs/guide-en.md#import-a-project).
 - **Favorite** toggle saves a port/protocol with a label; chips are shown under the input (six defaults: Cosmos DB Emulator 8081, PostgreSQL 5432, SQL Server 1433, Redis 6379, ASP.NET Core 5000/7001).
-- **Recent** keeps the last 8 checks of the session.
+- **Recent** keeps up to eight distinct port and protocol pairs for this session, newest first.
 - **Profiles & project health** lets you save a project's ports and check them together. Choose **Set expectations** to label each port and specify the state you need. For example, PostgreSQL on `5432` must be listening and your API port `5000` must be free. **Check all** shows readiness, actual states and owners. Existing ports default to **Report only** and do not affect readiness. For **Must be listening**, set **Expected process** to a name like `postgres.exe` or `Orders.Api.dll` to check the owner. Service labels are for display only.
 
 **HTTP Health Check** lets you add a path like `/health` to a TCP service under **Set expectations → Must be listening**. **Check all** and **Watch project** show the HTTP status and response time. Only a 2xx response from the local service within three seconds passes.
@@ -160,15 +169,17 @@ Use **Import project** under **Profiles & project health** to scan a solution fo
 
 ### All Ports
 
-![All Ports](docs/screenshots/all-ports.png)
+![All Ports](docs/screenshots/all-ports.jpg)
 
 A live, virtualized table of every TCP/UDP socket: search by port, process or PID, filter by protocol, **Listening only**, **Auto-refresh (5 s)**, sort by any column (Port, Protocol, Address, State, Process, PID, Services). **Take snapshot** then **Show changes** marks sockets that are **New** or **Gone** since the snapshot. Double-click (or `Enter`) opens the row in Port Check; right-click or **…** offers PID Lookup, End task, Copy PID and Open file location. Use it to see what is listening right now.
 
 ### Range Scan
 
-![Range Scan](docs/screenshots/range-scan.png)
+![Range Scan](docs/screenshots/range-scan.jpg)
 
-Scans a From-To range for **In use** and **Excluded** ports and shows colored tiles plus a summary. The default is fast (socket table plus exclusion ranges) and reports the rest as **Not listed** (TIME_WAIT rows do not count as active sockets); **Deep probe (bind test)** binds every port momentarily, confirms **Free** and is capped at 2000 ports. **Show only problems** (on by default) hides the Free / Not listed tiles. Click a tile to open that port in Port Check (a run of adjacent excluded ports becomes one range tile, which opens the first port of the range); `Esc` cancels. Use it to find a free port block or spot exclusion blocks.
+A quick scan checks the socket table and exclusion ranges. It ignores TIME_WAIT and labels the remaining ports **Not listed**. **Deep probe (bind test)** scans at most the first 2,000 ports in the range. It briefly tries to bind each unlisted port and marks it **Free** only if all bind attempts succeed.
+
+Turn off **Show only problems** to see free and unlisted ports. Select a tile to open Port Check. Adjacent excluded ports share a tile that opens the first port in the block. Press `Esc` to cancel a scan.
 
 ### PID Lookup
 
@@ -188,7 +199,7 @@ The dashboard also shows Linux listeners in running WSL distributions. A matchin
 
 ### Settings
 
-![Settings](docs/screenshots/settings.png)
+![Settings](docs/screenshots/settings.jpg)
 
 - **Appearance:** language (English / فارسی, with right-to-left layout) and theme (System / Light / Dark).
 - **Behavior:** Always run as Administrator, Confirm before killing processes (default on; it governs All Ports' End task and low-risk actions, while Port Check always asks before ending a process), Close to tray, Start minimized to tray, Global hotkey Ctrl+Alt+P (default on), Check for updates on startup (default on) with a **Check now** button.
@@ -239,15 +250,15 @@ fopid-cli --help | --version
 | `Ctrl+K` | Focus Smart Search on any page |
 | `Ctrl+M` | Toggle compact mode |
 | `Ctrl+Shift+C` | Copy report as Markdown (Port Check) |
-| `Esc` | Cancel scan (Range Scan) |
+| `Esc` | Clear Smart Search when its box has focus, or cancel a running range scan |
 
 ## Screenshot gallery
 
 | | | |
 |---|---|---|
-| <img src="docs/screenshots/port-check-evidence.png" alt="Evidence" width="280"> | <img src="docs/screenshots/all-ports.png" alt="All Ports" width="280"> | <img src="docs/screenshots/range-scan.png" alt="Range Scan" width="280"> |
+| <img src="docs/screenshots/port-check-evidence.jpg" alt="Evidence" width="280"> | <img src="docs/screenshots/all-ports.jpg" alt="All Ports" width="280"> | <img src="docs/screenshots/range-scan.jpg" alt="Range Scan" width="280"> |
 | Evidence and warnings | All Ports | Range Scan |
-| <img src="docs/screenshots/settings.png" alt="Settings" width="280"> | <img src="docs/screenshots/port-check-fa-dark.png" alt="Persian dark Port Check" width="280"> | <img src="docs/screenshots/range-scan-fa-dark.png" alt="Persian dark Range Scan" width="280"> |
+| <img src="docs/screenshots/settings.jpg" alt="Settings" width="280"> | <img src="docs/screenshots/port-check-fa-dark.jpg" alt="Persian dark Port Check" width="280"> | <img src="docs/screenshots/range-scan-fa-dark.jpg" alt="Persian dark Range Scan" width="280"> |
 | Settings | Persian UI, dark theme | Persian UI, dark theme |
 
 ## FAQ and troubleshooting
@@ -310,20 +321,22 @@ netsh int ipv6 set dynamicport tcp start=49152 num=16384
 From the repository root:
 
 ```powershell
-dotnet restore FO-PID.sln
-dotnet build FO-PID.sln -c Debug
+dotnet restore FO-PID.sln -p:Platform=x64
+dotnet build FO-PID.sln -c Debug -p:Platform=x64
 
 # Unit tests (exclude live integration tests)
-dotnet test tests\FoPid.Core.Tests\FoPid.Core.Tests.csproj --filter "Category!=Integration"
+dotnet test tests\FoPid.Core.Tests\FoPid.Core.Tests.csproj -p:Platform=x64 --filter "Category!=Integration"
 
 # Integration tests against the live machine
-dotnet test tests\FoPid.Core.Tests\FoPid.Core.Tests.csproj --filter "Category=Integration"
+dotnet test tests\FoPid.Core.Tests\FoPid.Core.Tests.csproj -p:Platform=x64 --filter "Category=Integration"
 
 # Run the app
 dotnet run --project src\FoPid.App\FoPid.App.csproj -c Debug -p:Platform=x64
 
 # Release build
 dotnet build FO-PID.sln -c Release -p:Platform=x64
+# Run the full suite with the same settings as CI
+dotnet test FO-PID.sln -c Release -p:Platform=x64 --no-build -- RunConfiguration.TreatNoTestsAsError=true
 
 # Portable + installer (self-contained win-x64)
 # Requires Inno Setup 6.3 or newer (ISCC on PATH) for Setup.exe, or pass -SkipInstaller
@@ -343,7 +356,7 @@ powershell -File scripts\build-release.ps1
 | `installer` | Inno Setup script (`FoPid.iss`) |
 | `scripts` | `build-release.ps1` |
 | `tools/icons` | Icon assets and tooling |
-| `.github/workflows` | Release workflow |
+| `.github/workflows` | Pull request checks and release builds |
 | `docs` | User guides and screenshots |
 
 ## Releasing
@@ -352,18 +365,20 @@ Artifacts: `FO-PID-<version>-win-x64.zip` (portable, includes `fopid-cli.exe`) a
 
 **Local:** install [Inno Setup 6.3 or newer](https://jrsoftware.org/isinfo.php) (ISCC on PATH or in the default Program Files location), run `powershell -File scripts\build-release.ps1` (add `-SkipInstaller` for the ZIP only), and find the outputs under `artifacts\`.
 
-**GitHub Releases** (workflow `.github/workflows/release.yml`; it runs the non-integration tests, publishes the app and CLI self-contained for win-x64, zips, builds the installer and uploads):
+**GitHub Releases**
 
-1. Enable Actions on the repository, and allow workflows to create releases with `GITHUB_TOKEN` if your org restricts this.
-2. Confirm or bump `<Version>` in `Directory.Build.props`, commit and push.
-3. Tag and push:
+1. Set the next `<Version>` in [Directory.Build.props](Directory.Build.props). Update both READMEs and both guides in the same PR as the changes they describe, or include any remaining updates in the release PR.
+2. Wait for **Windows x64 tests** to pass and merge into `main`. To test the ZIP and installer before publishing, run **Actions → Release → Run workflow** with the planned version. This uploads test artifacts only.
+3. From a clean, up-to-date `main`, check the version against existing tags. Create a new tag for the tested commit and push it.
+
    ```powershell
-   git tag v1.0.0
-   git push origin v1.0.0
+   $version = ([xml](Get-Content -Raw Directory.Build.props)).Project.PropertyGroup.Version
+   $tag = "v$version"
+   git tag $tag
+   if ($LASTEXITCODE -eq 0) { git push origin $tag }
    ```
-4. Wait for the **Release** workflow; the **Releases** tab then holds the ZIP and Setup.exe.
 
-To test the pipeline without publishing: **Actions > Release > Run workflow** and enter a version (for example `1.0.0`). That run uploads workflow artifacts only.
+4. The [Release workflow](.github/workflows/release.yml) runs the non-integration tests and publishes the ZIP and installer on a `v*` tag push. Check the download links and edit the generated notes for users in English and right-to-left Persian.
 
 ## Contributing
 

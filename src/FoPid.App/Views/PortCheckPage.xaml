@@ -183,7 +183,7 @@
                     Text="{x:Bind ViewModel.RecentLabel, Mode=OneWay}"
                     Style="{StaticResource HeaderCell}"
                     Visibility="{x:Bind ViewModel.HasRecents, Mode=OneWay}" />
-                <ItemsRepeater ItemsSource="{x:Bind ViewModel.Recents}">
+                <ItemsRepeater ItemsSource="{x:Bind ViewModel.Recents, Mode=OneWay}">
                     <ItemsRepeater.Layout>
                         <controls:WrapLayout HorizontalSpacing="8" VerticalSpacing="8" />
                     </ItemsRepeater.Layout>

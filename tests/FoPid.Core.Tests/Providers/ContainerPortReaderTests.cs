@@ -26,7 +26,7 @@ public sealed class ContainerPortReaderTests
         _commands.Endpoint = endpoint;
         _commands.Docker = "abc|remote-db|postgres|0.0.0.0:5432->5432/tcp";
         var hints = await new ContainerOwnerResolver(_commands).ResolveAsync(
-            5432, PortProtocol.Tcp, ["postgres"], default);
+            5432, PortProtocol.Tcp, ["postgres"], TestContext.Current.CancellationToken);
 
         Assert.Empty(hints);
         Assert.Equal(1, _commands.ContextChecks);
@@ -38,7 +38,7 @@ public sealed class ContainerPortReaderTests
     {
         _commands.Docker = "abc|dns|bind|0.0.0.0:5353->53/udp";
         var hints = await new ContainerOwnerResolver(_commands).ResolveAsync(
-            5353, PortProtocol.Udp, ["com.docker.backend"], default);
+            5353, PortProtocol.Udp, ["com.docker.backend"], TestContext.Current.CancellationToken);
 
         Assert.Equal(new OwnerHint(OwnerKind.Docker, "dns", "bind (abc) 0.0.0.0:5353->53/udp"), Assert.Single(hints));
         Assert.Equal(1, _commands.ContextChecks);
@@ -51,7 +51,7 @@ public sealed class ContainerPortReaderTests
         _commands.Endpoint = "ssh://example.invalid";
         _commands.Distros = "Ubuntu\n";
         var hints = await new ContainerOwnerResolver(_commands).ResolveAsync(
-            5000, PortProtocol.Tcp, ["wslrelay.exe"], default);
+            5000, PortProtocol.Tcp, ["wslrelay.exe"], TestContext.Current.CancellationToken);
 
         var hint = Assert.Single(hints);
         Assert.Equal(OwnerKind.Wsl, hint.Kind);
@@ -66,7 +66,7 @@ public sealed class ContainerPortReaderTests
     {
         _commands.DockerFailure = failure;
         var hints = await new ContainerOwnerResolver(_commands).ResolveAsync(
-            5000, PortProtocol.Tcp, ["dotnet"], default);
+            5000, PortProtocol.Tcp, ["dotnet"], TestContext.Current.CancellationToken);
         Assert.Empty(hints);
         Assert.Equal(failure == ContainerStatus.Missing ? 1 : 2, _commands.Calls);
     }
@@ -79,7 +79,7 @@ public sealed class ContainerPortReaderTests
             b2|private|api:1|8080/tcp||
             c3|dns|dns:latest|127.0.0.1:5353->53/udp, 127.0.0.1:5353->53/tcp||
             """;
-        var snapshot = await Read();
+        var snapshot = await Read(TestContext.Current.CancellationToken);
 
         Assert.Equal(ContainerStatus.Ready, snapshot.Docker.Status);
         Assert.Equal(["shop-db-1", "private", "dns"], snapshot.Docker.Instances);
@@ -102,7 +102,7 @@ public sealed class ContainerPortReaderTests
             a|api|image|:::65533-65535->7001-7003/tcp, 65535->7003/tcp||
             b|bad|image|0->80/tcp, 80->65536/tcp, 82-81->1-2/tcp, 55-57->77/tcp, 8->90/sctp, ->80/tcp||
             """;
-        var docker = (await Read()).Docker;
+        var docker = (await Read(TestContext.Current.CancellationToken)).Docker;
 
         Assert.Equal(ContainerStatus.Partial, docker.Status);
         Assert.Equal([(65533, 7001), (65534, 7002), (65535, 7003)],
@@ -130,7 +130,7 @@ public sealed class ContainerPortReaderTests
         _processes.Processes[50] = _processes.Get(50) with { Name = "wslrelay.exe" };
         _processes.Processes[51] = _processes.Get(51) with { Name = "other" };
 
-        var wsl = (await Read()).Wsl;
+        var wsl = (await Read(TestContext.Current.CancellationToken)).Wsl;
         Assert.Equal(ContainerStatus.Ready, wsl.Status);
         Assert.Equal(["Dev Ubuntu"], wsl.Instances);
         Assert.Equal(["Dev Ubuntu"], _commands.DistroQueries);
@@ -151,7 +151,7 @@ public sealed class ContainerPortReaderTests
         ];
         _processes.Processes[50] = _processes.Get(50) with { Name = "wslhost" };
 
-        var rows = (await Read()).Wsl.Ports;
+        var rows = (await Read(TestContext.Current.CancellationToken)).Wsl.Ports;
         Assert.Equal(["dns", "worker"], rows.Select(p => p.Service));
         Assert.All(rows, p => Assert.Null(p.WindowsPort));
     }
@@ -163,7 +163,7 @@ public sealed class ContainerPortReaderTests
     public async Task Non_local_or_invalid_context_never_runs_ps(string endpoint)
     {
         _commands.Endpoint = endpoint;
-        var snapshot = await Read();
+        var snapshot = await Read(TestContext.Current.CancellationToken);
         Assert.Equal(ContainerStatus.Remote, snapshot.Docker.Status);
         Assert.Null(_commands.PsArgument);
         Assert.Equal(ContainerStatus.Ready, snapshot.Wsl.Status);
@@ -175,7 +175,7 @@ public sealed class ContainerPortReaderTests
         _commands.Distros = "Ubuntu\nMissingSS\nBad\"Name\n-trick\n";
         _commands.Linux["Ubuntu"] = "tcp LISTEN 0 10 0.0.0.0:5000 *:*";
         _commands.DockerFailure = ContainerStatus.Missing;
-        var snapshot = await Read();
+        var snapshot = await Read(TestContext.Current.CancellationToken);
         Assert.Equal(ContainerStatus.Missing, snapshot.Docker.Status);
         Assert.Equal(ContainerStatus.Partial, snapshot.Wsl.Status);
         Assert.NotNull(snapshot.Wsl.FailedInstances);
@@ -189,7 +189,7 @@ public sealed class ContainerPortReaderTests
     {
         _commands.DockerFailure = ContainerStatus.TimedOut;
         _commands.ListFailed = true;
-        var snapshot = await Read();
+        var snapshot = await Read(TestContext.Current.CancellationToken);
         Assert.Equal(ContainerStatus.TimedOut, snapshot.Docker.Status);
         Assert.Equal(ContainerStatus.Unavailable, snapshot.Wsl.Status);
         Assert.Empty(snapshot.Docker.Ports);

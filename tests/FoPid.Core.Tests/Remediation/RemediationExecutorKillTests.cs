@@ -77,7 +77,8 @@ public sealed class RemediationExecutorKillTests
         Assert.NotNull(worker);
         try
         {
-            var output = await worker.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            var ct = TestContext.Current.CancellationToken;
+            var output = await worker.StandardOutput.ReadLineAsync(ct).AsTask().WaitAsync(TimeSpan.FromSeconds(10), ct);
             Assert.True(int.TryParse(output, out var port), $"Expected a loopback port, got '{output}'.");
             var inspector = new ProcessInspector(new ServiceInspector());
             var sockets = new SocketTableProvider();
@@ -110,7 +111,7 @@ public sealed class RemediationExecutorKillTests
             var result = await executor.ExecuteAsync(option, diagnosis, CancellationToken.None);
 
             Assert.True(result.Succeeded, result.Message);
-            await worker.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+            await worker.WaitForExitAsync(ct).WaitAsync(TimeSpan.FromSeconds(5), ct);
         }
         finally
         {

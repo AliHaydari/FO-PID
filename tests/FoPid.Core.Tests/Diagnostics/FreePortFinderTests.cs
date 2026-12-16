@@ -24,15 +24,15 @@ public sealed class FreePortFinderTests
     {
         _sockets.Sockets = [Listener(8000) with { State = TcpConnState.TimeWait, ProcessId = 0 }];
         var finder = Create();
-        Assert.Equal([8000], await finder.FindNearestAsync(8000, PortProtocol.Tcp, 1));
+        Assert.Equal([8000], await finder.FindNearestAsync(8000, PortProtocol.Tcp, 1, ct: TestContext.Current.CancellationToken));
         _probe.FailingPorts.Add(8000);
-        Assert.Equal([7999], await finder.FindNearestAsync(8000, PortProtocol.Tcp, 1));
+        Assert.Equal([7999], await finder.FindNearestAsync(8000, PortProtocol.Tcp, 1, ct: TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task Alternates_around_start_port()
     {
-        Assert.Equal([8000, 7999, 8001], await Create().FindNearestAsync(8000, PortProtocol.Tcp, 3));
+        Assert.Equal([8000, 7999, 8001], await Create().FindNearestAsync(8000, PortProtocol.Tcp, 3, ct: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -42,21 +42,21 @@ public sealed class FreePortFinderTests
         _excluded.Ranges = [new ExcludedPortRange(PortProtocol.Tcp, false, 7999, 7999, false)];
         _reserved.Ranges = [(8001, 8001)];
         _proxies.Entries = [new PortProxyEntry("v4tov4", "0.0.0.0", 7998, "127.0.0.1", 1)];
-        Assert.Equal([8002, 7997], await Create().FindNearestAsync(8000, PortProtocol.Tcp, 2));
+        Assert.Equal([8002, 7997], await Create().FindNearestAsync(8000, PortProtocol.Tcp, 2, ct: TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task Skips_ports_that_fail_the_bind_probe()
     {
         _probe.FailingPorts.Add(8000);
-        Assert.Equal([7999, 8001], await Create().FindNearestAsync(8000, PortProtocol.Tcp, 2));
+        Assert.Equal([7999, 8001], await Create().FindNearestAsync(8000, PortProtocol.Tcp, 2, ct: TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task Udp_search_ignores_portproxy_listen_ports()
     {
         _proxies.Entries = [new PortProxyEntry("v4tov4", "0.0.0.0", 8000, "127.0.0.1", 1)];
-        Assert.Equal([8000], await Create().FindNearestAsync(8000, PortProtocol.Udp, 1));
+        Assert.Equal([8000], await Create().FindNearestAsync(8000, PortProtocol.Udp, 1, ct: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -64,14 +64,14 @@ public sealed class FreePortFinderTests
     {
         _dynamic.Ranges = [new DynamicPortRange(PortProtocol.Tcp, false, 49152, 16384)];
         var finder = Create();
-        Assert.DoesNotContain(await finder.FindNearestAsync(49152, PortProtocol.Tcp, 5), p => p >= 49152);
-        Assert.Contains(49152, await finder.FindNearestAsync(49152, PortProtocol.Tcp, 5, false));
+        Assert.DoesNotContain(await finder.FindNearestAsync(49152, PortProtocol.Tcp, 5, ct: TestContext.Current.CancellationToken), p => p >= 49152);
+        Assert.Contains(49152, await finder.FindNearestAsync(49152, PortProtocol.Tcp, 5, false, ct: TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task Clamps_at_port_range_limits()
     {
-        Assert.Equal([1, 2, 3], await Create().FindNearestAsync(1, PortProtocol.Tcp, 3));
-        Assert.Equal([65535, 65534], await Create().FindNearestAsync(65535, PortProtocol.Tcp, 2));
+        Assert.Equal([1, 2, 3], await Create().FindNearestAsync(1, PortProtocol.Tcp, 3, ct: TestContext.Current.CancellationToken));
+        Assert.Equal([65535, 65534], await Create().FindNearestAsync(65535, PortProtocol.Tcp, 2, ct: TestContext.Current.CancellationToken));
     }
 }

@@ -215,7 +215,7 @@ public sealed class ProjectHealthTests
     [Fact]
     public async Task Shared_http_port_shows_registered_owners_instead_of_the_system_listener()
     {
-        var diagnosis = await _data.CreateEngine().DiagnoseAsync(80, PortProtocol.Tcp, default);
+        var diagnosis = await _data.CreateEngine().DiagnoseAsync(80, PortProtocol.Tcp, TestContext.Current.CancellationToken);
         var http = diagnosis with
         {
             Verdict = PortVerdict.OccupiedByHttpSys,
@@ -278,7 +278,7 @@ public sealed class ProjectHealthTests
     public async Task Without_a_listener_blocked_or_inconclusive_ports_never_pass(
         PortVerdict verdict, PortExpectation expectation, PortHealth expected)
     {
-        var diagnosis = await _data.CreateEngine().DiagnoseAsync(80, PortProtocol.Tcp, default);
+        var diagnosis = await _data.CreateEngine().DiagnoseAsync(80, PortProtocol.Tcp, TestContext.Current.CancellationToken);
         var vm = Create(new PendingEngine(Task.FromResult(diagnosis with { Verdict = verdict })));
         vm.SelectedProfile = new() { Ports = [Target(80, expectation)] };
 
@@ -318,7 +318,7 @@ public sealed class ProjectHealthTests
 
         var check = vm.CheckProfileCommand.ExecuteAsync(null);
         vm.SelectedProfile = new() { Ports = [Target(5432, PortExpectation.Listening)] };
-        pending.SetResult(await _data.CreateEngine().DiagnoseAsync(8080, PortProtocol.Tcp, default));
+        pending.SetResult(await _data.CreateEngine().DiagnoseAsync(8080, PortProtocol.Tcp, TestContext.Current.CancellationToken));
         await check;
 
         Assert.Empty(vm.ProfileResults);

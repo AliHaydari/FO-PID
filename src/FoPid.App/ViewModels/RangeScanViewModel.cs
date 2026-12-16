@@ -36,7 +36,7 @@ public partial class RangeScanViewModel : ObservableObject
         Results = new ObservableCollection<RangeScanResultViewModel>();
         _localizer.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is "" or nameof(ILocalizer.Language))
+            if (e.PropertyName == nameof(ILocalizer.Language))
                 RefreshLocalizedProperties();
         };
     }
@@ -83,7 +83,7 @@ public partial class RangeScanViewModel : ObservableObject
     [ObservableProperty]
     public partial bool ShowEmptyState { get; set; }
 
-    private readonly List<RangeScanResultViewModel> _all = new();
+    private readonly List<(int Port, RangeScanStatus Status)> _all = new();
     private bool _deepScan;
     private PortProtocol _scannedProtocol;
     private int _freeCount;
@@ -182,7 +182,7 @@ public partial class RangeScanViewModel : ObservableObject
                 i = j;
             }
             else
-                Results.Add(item);
+                Results.Add(CreateResult(item.Port, item.Status));
         }
 
         ShowEmptyState = HasResults && Results.Count == 0;
@@ -252,7 +252,7 @@ public partial class RangeScanViewModel : ObservableObject
             }
 
             var total = to - from + 1;
-            var resultBag = new List<RangeScanResultViewModel>(total);
+            var resultBag = new List<(int Port, RangeScanStatus Status)>(total);
             IProgress<int> progress = new Progress<int>(done =>
             {
                 if (!IsScanning || ct.IsCancellationRequested)
@@ -267,11 +267,11 @@ public partial class RangeScanViewModel : ObservableObject
                 var step = Math.Max(1, Math.Min(256, total / 100));
                 var scanned = await Task.Run(() =>
                 {
-                    var list = new List<RangeScanResultViewModel>(total);
+                    var list = new List<(int Port, RangeScanStatus Status)>(total);
                     for (var p = from; p <= to; p++)
                     {
                         ct.ThrowIfCancellationRequested();
-                        list.Add(CreateResult(p, ClassifyPort(p, occupied, excluded)));
+                        list.Add((p, ClassifyPort(p, occupied, excluded)));
                         var done = p - from + 1;
                         if (done % step == 0 || done == total)
                             progress.Report(done);
@@ -300,7 +300,7 @@ public partial class RangeScanViewModel : ObservableObject
 
                         lock (resultBag)
                         {
-                            resultBag.Add(CreateResult(p, status));
+                            resultBag.Add((p, status));
                             progress.Report(++completed);
                         }
 
@@ -396,6 +396,9 @@ public partial class RangeScanViewModel : ObservableObject
         OnPropertyChanged(nameof(ProgressName));
 
         if (HasResults)
+        {
             UpdateSummary();
+            RefreshVisible();
+        }
     }
 }

@@ -139,7 +139,7 @@ public sealed class TimelineTests : IDisposable
     [Fact]
     public async Task Http_sys_tracks_the_registered_process_instead_of_system()
     {
-        var diagnosis = await _data.CreateEngine().DiagnoseAsync(8081, PortProtocol.Tcp, default);
+        var diagnosis = await _data.CreateEngine().DiagnoseAsync(8081, PortProtocol.Tcp, TestContext.Current.CancellationToken);
         var http = diagnosis with
         {
             Verdict = PortVerdict.OccupiedByHttpSys,
