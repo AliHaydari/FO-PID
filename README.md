@@ -210,7 +210,7 @@ The dashboard also shows Linux listeners in running WSL distributions. A matchin
 - A tray icon (single click, double-click or **Open**) shows the window and jumps straight to Port Check, All Ports or Range Scan; **Exit** quits. With **Close to tray**, closing the window hides it.
 - **Ctrl+Alt+P** shows FO-PID and opens Port Check from anywhere.
 - Only one instance runs; launching again focuses the existing window.
-- On startup FO-PID checks the latest GitHub release of `AliHaydari/FO-PID` and, if newer, shows a bar with a **Download** button. Draft and prerelease releases are ignored. Nothing is installed automatically.
+- FO-PID checks GitHub for a new stable release on startup. A card appears at the bottom right in English or bottom left in Persian. Choose **View update** to open Settings or **Later** to dismiss the card. The badge on Settings stays visible while an update is available.
 
 ### Command line (fopid-cli)
 

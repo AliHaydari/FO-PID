@@ -120,7 +120,9 @@ Press `Ctrl+K` to select the search box on any page. Submit with `Enter` or the 
 
 ### Update notice
 
-On startup (unless disabled in Settings) FO-PID asks GitHub for the latest release of `AliHaydari/FO-PID`. If a newer version exists, a bar at the top shows **Version X is available** with a **Download** button that opens the release page. Draft and prerelease releases are ignored. Nothing is downloaded or installed automatically.
+FO-PID checks GitHub for a new stable release on startup. A card appears at the bottom right in English or bottom left in Persian. Choose **View update** to open Settings or **Later** to dismiss the card. The badge on Settings stays visible while an update is available. Choose **Download** to open the release page on GitHub.
+
+![Update notification and Settings badge](screenshots/update-notice-en.jpg)
 
 ---
 

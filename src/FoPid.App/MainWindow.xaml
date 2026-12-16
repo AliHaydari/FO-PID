@@ -51,22 +51,62 @@
             </Button>
         </Grid>
 
-        <InfoBar
-            Grid.Row="1"
-            Visibility="{x:Bind ViewModel.IsFullMode, Mode=OneWay}"
-            Margin="16,0,16,0"
-            VerticalAlignment="Top"
-            Canvas.ZIndex="1"
-            FlowDirection="{x:Bind ViewModel.FlowDirection, Mode=OneWay}"
-            IsOpen="{x:Bind ViewModel.IsUpdateBarOpen, Mode=TwoWay}"
-            Message="{x:Bind ViewModel.UpdateMessage, Mode=OneWay}"
-            Severity="Informational">
-            <InfoBar.ActionButton>
-                <HyperlinkButton
-                    Content="{x:Bind ViewModel.UpdateDownloadText, Mode=OneWay}"
-                    NavigateUri="{x:Bind ViewModel.UpdateUri, Mode=OneWay}" />
-            </InfoBar.ActionButton>
-        </InfoBar>
+        <Grid Grid.Row="1" Canvas.ZIndex="1" Visibility="{x:Bind ViewModel.IsFullMode, Mode=OneWay}">
+            <Border
+                Width="340"
+                Margin="20"
+                Padding="16"
+                HorizontalAlignment="{x:Bind ViewModel.Updates.Corner, Mode=OneWay}"
+                VerticalAlignment="Bottom"
+                Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="12"
+                Translation="0,0,24"
+                Visibility="{x:Bind ViewModel.Updates.ShowNotice, Mode=OneWay}">
+                <Border.Shadow>
+                    <ThemeShadow />
+                </Border.Shadow>
+                <StackPanel FlowDirection="{x:Bind ViewModel.FlowDirection, Mode=OneWay}" Spacing="16">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Width="40" Height="40" CornerRadius="10" Background="{ThemeResource AccentFillColorDefaultBrush}">
+                            <FontIcon Glyph="&#xE896;" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                            <TextBlock
+                                AutomationProperties.LiveSetting="Polite"
+                                Style="{StaticResource BodyStrongTextBlockStyle}"
+                                Text="{x:Bind ViewModel.Updates.AvailableLabel, Mode=OneWay}"
+                                TextWrapping="Wrap" />
+                            <TextBlock
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Text="{x:Bind ViewModel.Updates.InstalledLabel, Mode=OneWay}" />
+                        </StackPanel>
+                    </Grid>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Button
+                            HorizontalAlignment="Stretch"
+                            Click="ReviewUpdate_Click"
+                            Content="{x:Bind ViewModel.Updates.ReviewLabel, Mode=OneWay}"
+                            Style="{StaticResource AccentButtonStyle}" />
+                        <Button
+                            Grid.Column="1"
+                            MinWidth="88"
+                            Command="{x:Bind ViewModel.Updates.DismissCommand}"
+                            Content="{x:Bind ViewModel.Updates.LaterLabel, Mode=OneWay}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </Grid>
 
         <NavigationView
             x:Name="NavView"
