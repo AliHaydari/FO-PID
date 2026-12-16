@@ -115,6 +115,8 @@ public sealed class DialogService(ILocalizer loc) : IDialogService
         foreach (var port in draft.Ports)
         {
             var row = new Grid { ColumnSpacing = 8 };
+            row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(88) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -137,13 +139,30 @@ public sealed class DialogService(ILocalizer loc) : IDialogService
                 MinWidth = 136
             };
             AutomationProperties.SetName(expectation, $"{port} · {loc["Health.Expectation"]}");
+            var process = new TextBox
+            {
+                Header = loc["Health.ExpectedProcess"],
+                PlaceholderText = "Orders.Api.dll",
+                Text = port.ExpectedProcess ?? string.Empty,
+                Margin = new Thickness(0, 4, 0, 0),
+                Visibility = port.Expectation == PortExpectation.Listening ? Visibility.Visible : Visibility.Collapsed
+            };
+            AutomationProperties.SetName(process, $"{port} · {loc["Health.ExpectedProcess"]}");
+            process.TextChanged += (_, _) => port.ExpectedProcess = process.Text.Trim();
             expectation.SelectionChanged += (_, _) =>
             {
                 if (expectation.SelectedIndex >= 0)
+                {
                     port.Expectation = options[expectation.SelectedIndex];
+                    process.Visibility = port.Expectation == PortExpectation.Listening ? Visibility.Visible : Visibility.Collapsed;
+                }
             };
             Grid.SetColumn(expectation, 2);
             row.Children.Add(expectation);
+            Grid.SetRow(process, 1);
+            Grid.SetColumn(process, 1);
+            Grid.SetColumnSpan(process, 2);
+            row.Children.Add(process);
             rows.Children.Add(row);
         }
 

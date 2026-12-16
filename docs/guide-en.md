@@ -158,7 +158,11 @@ The latest 100 events across watched ports stay in memory for this session, newe
 | API on `5000` | Must be free | Port Check confirms the port is free |
 | Optional cache on `6379` | Report only | Shows the diagnosis without affecting readiness |
 
-**Ready** means all configured expectations passed. A failed requirement takes priority over unknown results. If no requirement failed but some could not be verified, readiness is unknown. A profile containing only report-only ports has no readiness verdict. Service labels do not verify the listening process or test application responses.
+**Ready** means all configured expectations passed. A failed requirement takes priority over unknown results. If no requirement failed but some could not be verified, readiness is unknown. A profile containing only report-only ports has no readiness verdict. Service labels are for display only.
+
+**Expected process** is optional for **Must be listening**. Enter a process name (`postgres` or `postgres.exe`) or the exact hosted file name (`Orders.Api.dll` or `server.js`). Matching ignores case. Use the DLL name to distinguish apps running under `dotnet`. Leave the field blank to accept any listener.
+
+On a shared port, one matching owner is enough. **Wrong process** means all identified owners differ and none are unresolved. **Unknown** means no match could be confirmed with the available information. This checks ownership only. It does not send requests to the service.
 
 Profiles are stored in `profiles.json`. New and legacy ports default to **Report only**. **Edit** preserves labels and expectations for unchanged port and protocol pairs.
 

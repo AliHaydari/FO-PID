@@ -7,21 +7,57 @@ namespace FoPid.App.ViewModels;
 
 public enum PortHealth { ReportOnly, Passed, Failed, Unknown }
 
-public sealed class ProfileResultRow(ProfilePort target, PortDiagnosis? diagnosis, ILocalizer loc)
+public sealed class ProfileResultRow
 {
     private static readonly Converters.VerdictToGlyphConverter GlyphConverter = new();
-    private readonly PortVerdict _actual = diagnosis?.Verdict ?? PortVerdict.Indeterminate;
+    private readonly ILocalizer _loc;
+    private readonly PortVerdict _actual;
+    private readonly PortExpectation _expectation;
+    private readonly bool _wrongProcess;
 
-    public int Port => target.Port;
-    public PortProtocol Protocol => target.Protocol;
-    public string Label => target.ToString();
-    public string ServiceName => target.ServiceName;
-    public string ExpectedText => loc[$"Health.{target.Expectation}"];
-    public string Verdict => loc[$"Verdict.{_actual}.Short"];
+    public ProfileResultRow(ProfilePort target, PortDiagnosis? diagnosis, ILocalizer loc)
+    {
+        _loc = loc;
+        _actual = diagnosis?.Verdict ?? PortVerdict.Indeterminate;
+        _expectation = target.Expectation;
+        Port = target.Port;
+        Protocol = target.Protocol;
+        Label = target.ToString();
+        ServiceName = target.ServiceName;
+        ExpectedProcess = _expectation == PortExpectation.Listening ? target.ExpectedProcess?.Trim() ?? "" : "";
+        var owners = diagnosis is null ? [] : ProcessLabel.GetOwners(diagnosis);
+        Owner = ProcessLabel.FormatOwners(owners);
+        Health = Evaluate(target, diagnosis);
+        if (diagnosis is null || Health != PortHealth.Passed || ExpectedProcess.Length == 0)
+            return;
+
+        // A shared port passes if any listener matches. Missing evidence cannot prove a mismatch.
+        var unknown = owners.Length == 0 || (_actual == PortVerdict.OccupiedByHttpSys
+            ? diagnosis.HttpSysRegistrations.Any(r => r.ProcessId <= 0)
+            : diagnosis.SocketOwners.Any(s => s.ProcessId <= 0 && IsListener(s, target)));
+        foreach (var owner in owners)
+        {
+            var match = owner.Label?.Matches(ExpectedProcess);
+            if (match == true)
+                return;
+            unknown |= match is null;
+        }
+        _wrongProcess = !unknown;
+        Health = unknown ? PortHealth.Unknown : PortHealth.Failed;
+    }
+
+    public int Port { get; }
+    public PortProtocol Protocol { get; }
+    public string Label { get; }
+    public string ServiceName { get; }
+    public string ExpectedProcess { get; }
+    public string ExpectedText => ExpectedProcess.Length == 0 ? _loc[$"Health.{_expectation}"]
+        : $"{_loc["Health.Listening"]} · {ExpectedProcess}";
+    public string Verdict => _loc[$"Verdict.{_actual}.Short"];
     public string Glyph => (string)GlyphConverter.Convert(_actual, typeof(string), null!, string.Empty);
-    public string Owner { get; } = diagnosis is null ? string.Empty : ProcessLabel.DescribeOwners(diagnosis).Text;
-    public PortHealth Health { get; } = Evaluate(target, diagnosis);
-    public string HealthText => loc[$"Health.{Health}"];
+    public string Owner { get; }
+    public PortHealth Health { get; }
+    public string HealthText => _wrongProcess ? _loc["Health.WrongProcess"] : _loc[$"Health.{Health}"];
     public bool Passed => Health == PortHealth.Passed;
     public bool Failed => Health == PortHealth.Failed;
     public bool Unknown => Health == PortHealth.Unknown;
@@ -29,6 +65,10 @@ public sealed class ProfileResultRow(ProfilePort target, PortDiagnosis? diagnosi
     public string AccessibleName => $"{ServiceName} {Label} · {ExpectedText} · {Verdict} · {HealthText} {Owner}".Trim();
 
     public override string ToString() => $"{Label} · {Verdict} {Owner}".TrimEnd();
+
+    private static bool IsListener(SocketOwner socket, ProfilePort target) =>
+        socket.LocalPort == target.Port && socket.Protocol == target.Protocol &&
+        PortDiagnosticEngine.IsListener(socket, target.Protocol);
 
     private static PortHealth Evaluate(ProfilePort target, PortDiagnosis? diagnosis)
     {
@@ -40,8 +80,7 @@ public sealed class ProfileResultRow(ProfilePort target, PortDiagnosis? diagnosi
             return diagnosis.Verdict == PortVerdict.Free ? PortHealth.Passed : PortHealth.Failed;
 
         // A failed bind alone (10048) cannot establish that a server is listening.
-        if (diagnosis.SocketOwners.Any(s => s.LocalPort == target.Port && s.Protocol == target.Protocol
-            && PortDiagnosticEngine.IsListener(s, target.Protocol)))
+        if (diagnosis.SocketOwners.Any(s => IsListener(s, target)))
             return PortHealth.Passed;
 
         return diagnosis.Verdict is PortVerdict.OccupiedByProcess or PortVerdict.OccupiedByHttpSys

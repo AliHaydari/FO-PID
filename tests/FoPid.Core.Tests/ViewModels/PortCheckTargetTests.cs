@@ -222,6 +222,7 @@ public sealed class PortCheckTargetTests
             {
                 draft.Ports[0].Expectation = PortExpectation.Listening;
                 draft.Ports[0].ServiceName = "Redis";
+                draft.Ports[0].ExpectedProcess = "redis-server.exe";
                 return save;
             }
         };
@@ -237,6 +238,7 @@ public sealed class PortCheckTargetTests
         Assert.Same(saved, vm.SelectedProfile);
         Assert.Equal(save ? PortExpectation.Listening : PortExpectation.ReportOnly, saved.Ports[0].Expectation);
         Assert.Equal(save ? "Redis" : "", saved.Ports[0].ServiceName);
+        Assert.Equal(save ? "redis-server.exe" : "", saved.Ports[0].ExpectedProcess);
         Assert.Equal(!save, vm.HasProfileResults);
     }
 
@@ -248,7 +250,7 @@ public sealed class PortCheckTargetTests
         {
             Name = "Project",
             Ports = [
-                new() { Port = 53, Protocol = PortProtocol.Udp, Expectation = PortExpectation.Listening, ServiceName = "DNS" },
+                new() { Port = 53, Protocol = PortProtocol.Udp, Expectation = PortExpectation.Listening, ServiceName = "DNS", ExpectedProcess = "dns.exe" },
                 new() { Port = 5432, Expectation = PortExpectation.Free },
                 new() { Port = 8081, Expectation = PortExpectation.Free }
             ]
@@ -259,6 +261,8 @@ public sealed class PortCheckTargetTests
         var ports = Assert.Single(vm.Profiles).Ports;
         Assert.Equal([PortExpectation.Listening, PortExpectation.Free, PortExpectation.ReportOnly], ports.Select(p => p.Expectation));
         Assert.Equal("DNS", ports[0].ServiceName);
+        Assert.Equal("dns.exe", ports[0].ExpectedProcess);
+        Assert.Empty(ports[2].ExpectedProcess);
         Assert.Empty(ports[2].ServiceName);
     }
 

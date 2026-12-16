@@ -13,6 +13,8 @@ public sealed record ProfilePort
 
     public string ServiceName { get; set; } = string.Empty;
 
+    public string ExpectedProcess { get; set; } = string.Empty;
+
     public PortExpectation Expectation { get; set; }
 
     public override string ToString() => $"{Port}/{(Protocol == PortProtocol.Udp ? "UDP" : "TCP")}";

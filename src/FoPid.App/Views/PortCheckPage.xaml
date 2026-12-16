@@ -281,7 +281,7 @@
                                                 <FontIcon Glyph="{x:Bind Glyph}" FontSize="16" Visibility="{x:Bind ReportOnly}" />
                                                 <TextBlock Text="{x:Bind HealthText}" Visibility="{x:Bind Passed}" FontWeight="SemiBold"
                                                            Foreground="{ThemeResource SystemFillColorSuccessBrush}" />
-                                                <TextBlock Text="{x:Bind HealthText}" Visibility="{x:Bind Failed}" FontWeight="SemiBold"
+                                                <TextBlock Text="{x:Bind HealthText}" Visibility="{x:Bind Failed}" FontWeight="SemiBold" TextWrapping="Wrap"
                                                            Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
                                                 <TextBlock Text="{x:Bind HealthText}" Visibility="{x:Bind Unknown}" FontWeight="SemiBold"
                                                            Foreground="{ThemeResource SystemFillColorCautionBrush}" />
