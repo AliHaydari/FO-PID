@@ -32,16 +32,6 @@ public sealed class TimelineEntry
     public string Status => _loc[$"Verdict.{Verdict}.Short"];
     public string InitialLabel => _loc["Timeline.Initial"];
 
-    public bool SameState(TimelineEntry other)
-    {
-        if (Target != other.Target || Verdict != other.Verdict || _owners.Length != other._owners.Length)
-            return false;
-
-        // A process may exit between the socket snapshot and the process query.
-        foreach (var (a, b) in _owners.Zip(other._owners))
-            if (a.Pid != b.Pid || (a.Started.HasValue && b.Started.HasValue && a.Started != b.Started))
-                return false;
-
-        return true;
-    }
+    public bool SameState(TimelineEntry other) =>
+        Target == other.Target && Verdict == other.Verdict && ProcessLabel.SameOwners(_owners, other._owners);
 }

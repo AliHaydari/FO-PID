@@ -194,6 +194,7 @@
                 </ItemsRepeater>
 
                 <Expander
+                    x:Name="ProfilesExpander"
                     Header="{x:Bind ViewModel.ProfileSectionLabel, Mode=OneWay}"
                     HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Stretch">
@@ -241,6 +242,9 @@
                                 Content="{x:Bind ViewModel.ProfileCheckAllLabel, Mode=OneWay}"
                                 Command="{x:Bind ViewModel.CheckProfileCommand}" />
                             <Button
+                                Content="{x:Bind ViewModel.ProjectWatchLabel, Mode=OneWay}"
+                                Command="{x:Bind ViewModel.ToggleProjectWatchCommand}" />
+                            <Button
                                 Content="{x:Bind ViewModel.ConfigureHealthLabel, Mode=OneWay}"
                                 Command="{x:Bind ViewModel.ConfigureHealthCommand}" />
                             <ProgressRing
@@ -251,6 +255,10 @@
                                 Visibility="{x:Bind ViewModel.IsProfileChecking, Mode=OneWay}"
                                 AutomationProperties.Name="{x:Bind ViewModel.CheckingLabel, Mode=OneWay}" />
                         </StackPanel>
+                        <TextBlock Text="{x:Bind ViewModel.ProjectWatchStatus, Mode=OneWay}"
+                                   Visibility="{x:Bind ViewModel.IsProjectWatching, Mode=OneWay}"
+                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         <InfoBar
                             IsClosable="False"
                             AutomationProperties.LiveSetting="Polite"

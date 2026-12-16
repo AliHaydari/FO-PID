@@ -32,6 +32,19 @@ internal sealed record ProcessLabel(string Host, string? Target, string? Verb)
     public static string FormatOwners(IEnumerable<(int Pid, DateTime? Started, ProcessLabel? Label)> owners) =>
         string.Join(" · ", owners.Select(o => o.Label?.Heading(o.Pid) ?? $"PID {o.Pid}"));
 
+    public static bool SameOwners((int Pid, DateTime? Started)[] first, (int Pid, DateTime? Started)[] second)
+    {
+        if (first.Length != second.Length)
+            return false;
+
+        // A process may exit between the socket snapshot and the process query.
+        foreach (var (a, b) in first.Zip(second))
+            if (a.Pid != b.Pid || (a.Started.HasValue && b.Started.HasValue && a.Started != b.Started))
+                return false;
+
+        return true;
+    }
+
     private static string WithoutExe(string value) =>
         value.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? value[..^4] : value;
 

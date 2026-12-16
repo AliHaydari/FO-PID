@@ -15,5 +15,9 @@ public sealed partial class CompactPortCheck : UserControl
         PortInput.Register(PortBox, Check);
     }
 
-    public void FocusPort() => PortBox.Focus(FocusState.Programmatic);
+    public void FocusPort()
+    {
+        if (Check.ShowCompactPort)
+            PortBox.Focus(FocusState.Programmatic);
+    }
 }

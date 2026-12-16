@@ -2,7 +2,8 @@
     x:Class="FoPid.App.Controls.CompactPortCheck"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:conv="using:FoPid.App.Converters">
+    xmlns:conv="using:FoPid.App.Converters"
+    xmlns:vm="using:FoPid.App.ViewModels">
     <UserControl.Resources>
         <conv:VerdictToBrushConverter x:Key="VerdictToBrush" />
         <conv:VerdictToGlyphConverter x:Key="VerdictToGlyph" />
@@ -13,7 +14,7 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <Grid ColumnSpacing="8">
+        <Grid ColumnSpacing="8" Visibility="{x:Bind Check.ShowCompactPort, Mode=OneWay}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="94" />
@@ -42,7 +43,8 @@
                           IsChecked="{x:Bind Check.IsWatching, Mode=TwoWay}" />
         </Grid>
 
-        <Border Grid.Row="1" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+        <Border Grid.Row="1" Visibility="{x:Bind Check.ShowCompactPort, Mode=OneWay}"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
             <ScrollViewer VerticalContentAlignment="Center">
                 <StackPanel Padding="14,8" Spacing="4">
@@ -69,6 +71,54 @@
             </ScrollViewer>
         </Border>
 
+        <Grid Grid.RowSpan="2" RowSpacing="6" Visibility="{x:Bind Check.IsProjectWatching, Mode=OneWay}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="{x:Bind Check.SelectedProfile.Name, Mode=OneWay}" FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{x:Bind Check.CompactProjectSummary, Mode=OneWay}"
+                               Visibility="{x:Bind Check.HasProfileResults, Mode=OneWay}"
+                               AutomationProperties.LiveSetting="Polite" Style="{StaticResource CaptionTextBlockStyle}" />
+                </StackPanel>
+                <Button Grid.Column="1" Content="{x:Bind Check.ProjectWatchLabel, Mode=OneWay}"
+                        Command="{x:Bind Check.ToggleProjectWatchCommand}" />
+            </Grid>
+            <ScrollViewer Grid.Row="1">
+                <ItemsRepeater ItemsSource="{x:Bind Check.ProfileResults, Mode=OneWay}">
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ProfileResultRow">
+                            <Grid ColumnSpacing="8" Padding="0,3" ToolTipService.ToolTip="{x:Bind AccessibleName}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="3*" />
+                                    <ColumnDefinition Width="2*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{x:Bind ServiceLabel}" TextTrimming="CharacterEllipsis" />
+                                <Grid Grid.Column="1" HorizontalAlignment="Right">
+                                    <TextBlock Text="{x:Bind WatchResult}" Visibility="{x:Bind ReportOnly}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{x:Bind WatchResult}" Visibility="{x:Bind Passed}" TextWrapping="Wrap"
+                                               Foreground="{ThemeResource SystemFillColorSuccessBrush}" />
+                                    <TextBlock Text="{x:Bind WatchResult}" Visibility="{x:Bind Failed}" TextWrapping="Wrap"
+                                               Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+                                    <TextBlock Text="{x:Bind WatchResult}" Visibility="{x:Bind Unknown}" TextWrapping="Wrap"
+                                               Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+                                </Grid>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+            </ScrollViewer>
+            <TextBlock Grid.Row="2" Text="{x:Bind Check.ProjectWatchStatus, Mode=OneWay}"
+                       Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        </Grid>
         <Grid Grid.Row="2">
             <ToggleButton HorizontalAlignment="Left" IsChecked="{x:Bind Shell.IsPinned, Mode=TwoWay}"
                           AutomationProperties.Name="{x:Bind Shell.PinLabel, Mode=OneWay}">

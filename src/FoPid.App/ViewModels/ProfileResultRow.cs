@@ -14,6 +14,7 @@ public sealed class ProfileResultRow
     private readonly PortVerdict _actual;
     private readonly PortExpectation _expectation;
     private readonly bool _wrongProcess;
+    private readonly (int Pid, DateTime? Started)[] _owners;
 
     public ProfileResultRow(ProfilePort target, PortDiagnosis? diagnosis, ILocalizer loc)
     {
@@ -27,6 +28,7 @@ public sealed class ProfileResultRow
         ExpectedProcess = _expectation == PortExpectation.Listening ? target.ExpectedProcess?.Trim() ?? "" : "";
         var owners = diagnosis is null ? [] : ProcessLabel.GetOwners(diagnosis);
         Owner = ProcessLabel.FormatOwners(owners);
+        _owners = owners.Select(o => (o.Pid, o.Started)).ToArray();
         Health = Evaluate(target, diagnosis);
         if (diagnosis is null || Health != PortHealth.Passed || ExpectedProcess.Length == 0)
             return;
@@ -62,6 +64,12 @@ public sealed class ProfileResultRow
     public bool Failed => Health == PortHealth.Failed;
     public bool Unknown => Health == PortHealth.Unknown;
     public bool ReportOnly => Health == PortHealth.ReportOnly;
+    public string ServiceLabel => string.IsNullOrEmpty(ServiceName) ? Label : $"{ServiceName} · {Label}";
+    public string WatchResult => ReportOnly ? Verdict : HealthText;
+    public bool SameState(ProfileResultRow other) =>
+        Port == other.Port && Protocol == other.Protocol && _actual == other._actual &&
+        Health == other.Health && _wrongProcess == other._wrongProcess && ProcessLabel.SameOwners(_owners, other._owners);
+
     public string AccessibleName => $"{ServiceName} {Label} · {ExpectedText} · {Verdict} · {HealthText} {Owner}".Trim();
 
     public override string ToString() => $"{Label} · {Verdict} {Owner}".TrimEnd();

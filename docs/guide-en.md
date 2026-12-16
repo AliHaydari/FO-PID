@@ -166,6 +166,14 @@ On a shared port, one matching owner is enough. **Wrong process** means all iden
 
 Profiles are stored in `profiles.json`. New and legacy ports default to **Report only**. **Edit** preserves labels and expectations for unchanged port and protocol pairs.
 
+#### Watch a project
+
+Select a profile and choose **Watch project**. FO-PID checks up to four ports at a time. The first round sets a baseline without a notification. Each new round starts five seconds after the previous one finishes.
+
+If a port's verdict, health or owner changes, one Windows notification lists up to three changed ports and counts any others. **Report only** ports can trigger notifications but do not count toward readiness. Single-port Watch runs independently and keeps its own Timeline.
+
+Press **Ctrl+M** to see the project's live summary, service results and last check time. Monitoring continues in the tray. **Stop watching** keeps the last results in the full window. Switching, editing or deleting the selected profile stops monitoring and clears its results.
+
 #### Import a project
 
 1. Choose **Import project** and select a solution or project folder. FO-PID reads configuration files in its subfolders without running any project code.

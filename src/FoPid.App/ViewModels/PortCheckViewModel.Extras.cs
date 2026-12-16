@@ -34,7 +34,7 @@ public partial class PortCheckViewModel
     public ObservableCollection<ProjectProfile> Profiles { get; private set; } = new();
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasProfileResults), nameof(ProfileSummary), nameof(ProfileSeverity))]
+    [NotifyPropertyChangedFor(nameof(HasProfileResults), nameof(ProfileSummary), nameof(ProfileSeverity), nameof(CompactProjectSummary))]
     public partial ProfileResultRow[] ProfileResults { get; private set; } = [];
 
     [ObservableProperty]
@@ -65,9 +65,11 @@ public partial class PortCheckViewModel
     private void ClearTimeline() => Timeline = [];
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ToggleProjectWatchCommand), nameof(CheckProfileCommand))]
     public partial ProjectProfile? SelectedProfile { get; set; }
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ToggleProjectWatchCommand), nameof(CheckProfileCommand))]
     public partial bool IsProfileChecking { get; set; }
 
     private int CurrentPort => (int)Math.Clamp(Math.Round(PortValue), 1, 65535);
@@ -149,6 +151,7 @@ public partial class PortCheckViewModel
 
     partial void OnSelectedProfileChanged(ProjectProfile? value)
     {
+        StopProfileCheck();
         ProfileResults = [];
         OnPropertyChanged(nameof(HasSelectedProfile));
     }
@@ -503,27 +506,6 @@ public partial class PortCheckViewModel
         }
     }
 
-    [RelayCommand]
-    private async Task CheckProfileAsync()
-    {
-        var profile = SelectedProfile;
-        if (profile is null || IsProfileChecking)
-            return;
-
-        IsProfileChecking = true;
-        ProfileResults = [];
-        try
-        {
-            var results = await DiagnosePortsAsync(profile.Ports, CancellationToken.None);
-            if (SelectedProfile == profile)
-                ProfileResults = results;
-        }
-        finally
-        {
-            IsProfileChecking = false;
-        }
-    }
-
     internal async Task<ProfileResultRow[]> DiagnosePortsAsync(IReadOnlyList<ProfilePort> ports, CancellationToken ct)
     {
         using var gate = new SemaphoreSlim(4);
@@ -535,8 +517,9 @@ public partial class PortCheckViewModel
                 var d = await Task.Run(() => _engine.DiagnoseAsync(p.Port, p.Protocol, ct), ct);
                 return new ProfileResultRow(p, d, _localizer);
             }
-            catch when (!ct.IsCancellationRequested)
+            catch
             {
+                ct.ThrowIfCancellationRequested();
                 return new ProfileResultRow(p, null, _localizer);
             }
             finally
