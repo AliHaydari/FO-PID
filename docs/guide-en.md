@@ -124,6 +124,14 @@ FO-PID checks GitHub for a new stable release on startup. A card appears at the 
 
 ![Update notification and Settings badge](screenshots/update-notice-en.jpg)
 
+For an installed copy running as a standard user, choose **Update and restart FO-PID** to download, verify and install the new version. To update in the background, enable **Download updates automatically and install on exit**. Portable and administrator sessions use the GitHub download link.
+
+Automatic installation is off by default and requires startup checks. When enabled, FO-PID downloads the installer in the background. It checks the size and SHA-256 against the GitHub release before running Setup. You can cancel a download, retry a failed one or turn the option off to discard a pending update.
+
+After verification, choose **Install and restart FO-PID** or exit when convenient. Closing to the tray keeps FO-PID running. Choose **Exit** from the tray to install without reopening the app. If you quit before the download finishes, the next startup check can try again. Settings, favorites and profiles are preserved.
+
+If you have 1.0.0 or 1.1.0, close FO-PID and run the [latest installer](https://github.com/AliHaydari/FO-PID/releases/latest) once to get the new updater.
+
 ---
 
 ## 4. Port Check

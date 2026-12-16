@@ -40,6 +40,7 @@ public partial class SettingsViewModel : ObservableObject
         StartMinimizedToTray = settings.StartMinimizedToTray;
         GlobalHotkeyEnabled = settings.GlobalHotkeyEnabled;
         CheckForUpdatesOnStartup = settings.CheckForUpdatesOnStartup;
+        AutoInstallUpdates = settings.AutoInstallUpdates;
         _loading = false;
 
         _localizer.PropertyChanged += (_, e) =>
@@ -236,10 +237,18 @@ public partial class SettingsViewModel : ObservableObject
         PersistSettings();
     }
 
-    partial void OnCheckForUpdatesOnStartupChanged(bool value)
+    [ObservableProperty]
+    public partial bool AutoInstallUpdates { get; set; }
+
+    partial void OnAutoInstallUpdatesChanged(bool value) => SaveUpdatePreferences();
+
+    partial void OnCheckForUpdatesOnStartupChanged(bool value) => SaveUpdatePreferences();
+
+    private void SaveUpdatePreferences()
     {
         if (_loading) return;
         PersistSettings();
+        _ = Updates.ApplyAutomaticUpdatesAsync();
     }
 
     partial void OnGlobalHotkeyEnabledChanged(bool value)
@@ -262,6 +271,7 @@ public partial class SettingsViewModel : ObservableObject
             StartMinimizedToTray = StartMinimizedToTray,
             GlobalHotkeyEnabled = GlobalHotkeyEnabled,
             CheckForUpdatesOnStartup = CheckForUpdatesOnStartup,
+            AutoInstallUpdates = AutoInstallUpdates,
         });
     }
 }

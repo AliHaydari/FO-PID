@@ -48,31 +48,39 @@ Root: HKCU; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; Value
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Flags: nowait runasoriginaluser; Check: ShouldRelaunch
 
 [UninstallDelete]
 Type: dirifempty; Name: "{app}"
 
 [Code]
-// On upgrade, remove the previous version's files so stale DLLs never linger.
-// Only runs when the folder already holds FO-PID, and keeps the uninstaller files.
-procedure CurStepChanged(CurStep: TSetupStep);
-var Dir: string; F: TFindRec;
+// Wait only for the process that requested the update. Never close another app.
+function OpenProcess(Access: Cardinal; Inherit: Boolean; Pid: Cardinal): THandle;
+  external 'OpenProcess@kernel32.dll stdcall';
+function WaitForSingleObject(Process: THandle; Milliseconds: Cardinal): Cardinal;
+  external 'WaitForSingleObject@kernel32.dll stdcall';
+function CloseHandle(Handle: THandle): Boolean;
+  external 'CloseHandle@kernel32.dll stdcall';
+
+function PrepareToInstall(var NeedsRestart: Boolean): string;
+var Pid: Integer; Process: THandle;
 begin
-  if CurStep <> ssInstall then Exit;
-  Dir := ExpandConstant('{app}');
-  if not FileExists(Dir + '\{#MyAppExeName}') then Exit;
-  if FindFirst(Dir + '\*', F) then
+  Result := '';
+  Pid := StrToIntDef(ExpandConstant('{param:FOPIDPID|0}'), 0);
+  if Pid <= 0 then Exit;
+  Process := OpenProcess($00100000, False, Pid);
+  if Process = 0 then Exit;
   try
-    repeat
-      if (F.Name = '.') or (F.Name = '..') or (Pos('unins', Lowercase(F.Name)) = 1) then Continue;
-      if F.Attributes and FILE_ATTRIBUTE_DIRECTORY <> 0 then
-        DelTree(Dir + '\' + F.Name, True, True, True)
-      else
-        DeleteFile(Dir + '\' + F.Name);
-    until not FindNext(F);
+    if WaitForSingleObject(Process, 30000) <> 0 then
+      Result := 'FO-PID is still running. Close it and retry the update.';
   finally
-    FindClose(F);
+    CloseHandle(Process);
   end;
+end;
+
+function ShouldRelaunch: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:FOPIDRESTART|0}') = '1');
 end;
 
 function NeedsAddPath(Dir: string): Boolean;

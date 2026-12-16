@@ -24,6 +24,7 @@ public static class AppServiceRegistration
         services.AddSingleton<IThemeService, ThemeService>();
         services.AddSingleton<IDialogService, DialogService>();
         services.AddSingleton<IUpdateChecker, UpdateChecker>();
+        services.AddSingleton<IUpdateInstaller, UpdateInstaller>();
         services.AddSingleton<UpdateViewModel>();
         services.AddSingleton<ShellViewModel>();
         services.AddSingleton<SmartSearchViewModel>();
