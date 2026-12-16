@@ -17,7 +17,7 @@
         <GridLength x:Key="ColPidWidth">64</GridLength>
         <GridLength x:Key="ColMoreWidth">40</GridLength>
         <Style x:Key="MonoText" TargetType="TextBlock">
-            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas" />
+            <Setter Property="FontFamily" Value="{StaticResource TechnicalFontFamily}" />
             <Setter Property="FlowDirection" Value="LeftToRight" />
         </Style>
         <Style x:Key="HeaderButton" TargetType="Button">
@@ -45,7 +45,7 @@
         <TextBlock
             Grid.Row="0"
             Text="{x:Bind ViewModel.Title, Mode=OneWay}"
-            Style="{StaticResource TitleTextBlockStyle}" />
+            Style="{StaticResource PageTitleStyle}" />
 
         <StackPanel Grid.Row="1" Spacing="12">
             <StackPanel Orientation="Horizontal" Spacing="12">

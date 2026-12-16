@@ -64,6 +64,8 @@ FO-PID combines all of these sources into one diagnosis. For any port and protoc
 - `FO-PID-Setup-<version>.exe`: per-user installer (no admin rights needed). It has optional tasks for a desktop icon and **Add fopid-cli to PATH**.
 - `FO-PID-<version>-win-x64.zip`: portable; extract anywhere and run `FoPid.exe`.
 
+Both downloads include Vazirmatn for Persian text. When using the portable version, keep the `Assets` folder next to `FoPid.exe`.
+
 Building from source, tests and releasing are described in [`README.md`](../README.md).
 
 FO-PID stores its data under `%LocalAppData%\FO-PID`: `settings.json`, `favorites.json`, `profiles.json` and a `logs` folder (one `fopid-yyyyMMdd.log` file per day; old ones are pruned).

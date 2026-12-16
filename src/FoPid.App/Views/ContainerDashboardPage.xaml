@@ -15,7 +15,7 @@
             <Setter Property="CornerRadius" Value="8" />
             <Setter Property="Padding" Value="14,12" />
         </Style>
-        <Style x:Key="Detail" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+        <Style x:Key="Detail" TargetType="TextBlock" BasedOn="{StaticResource AppCaptionStyle}">
             <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
@@ -42,7 +42,7 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <TextBlock Text="{x:Bind ViewModel.Title}" Style="{StaticResource TitleTextBlockStyle}" />
+            <TextBlock Text="{x:Bind ViewModel.Title}" Style="{StaticResource PageTitleStyle}" />
             <ProgressRing Grid.Column="1" Width="20" Height="20"
                           IsActive="{x:Bind ViewModel.RefreshCommand.IsRunning, Mode=OneWay}"
                           AutomationProperties.Name="{x:Bind ViewModel.RefreshLabel}" />
@@ -68,7 +68,7 @@
             <Border Style="{StaticResource SourceCard}">
                 <StackPanel Spacing="6">
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <TextBlock Text="Docker" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock Text="Docker" Style="{StaticResource StrongTextStyle}" />
                         <FontIcon Glyph="&#xE7BA;" FontSize="14" Foreground="{ThemeResource SystemFillColorCautionBrush}"
                                   Visibility="{x:Bind ViewModel.DockerWarning, Mode=OneWay}" />
                     </StackPanel>
@@ -79,7 +79,7 @@
             <Border Grid.Column="1" Style="{StaticResource SourceCard}">
                 <StackPanel Spacing="6">
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <TextBlock Text="WSL" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock Text="WSL" Style="{StaticResource StrongTextStyle}" />
                         <FontIcon Glyph="&#xE7BA;" FontSize="14" Foreground="{ThemeResource SystemFillColorCautionBrush}"
                                   Visibility="{x:Bind ViewModel.WslWarning, Mode=OneWay}" />
                     </StackPanel>
@@ -168,7 +168,7 @@
                                        FlowDirection="LeftToRight" TextAlignment="{x:Bind ValueAlignment}" />
                         </StackPanel>
                         <StackPanel Grid.Column="3" Spacing="3">
-                            <TextBlock Text="{x:Bind Target}" FontFamily="Consolas"
+                            <TextBlock Text="{x:Bind Target}" FontFamily="{StaticResource TechnicalFontFamily}"
                                        FlowDirection="LeftToRight" TextAlignment="{x:Bind ValueAlignment}" />
                             <TextBlock Text="{x:Bind LinuxAddress}" Style="{StaticResource Detail}"
                                        FlowDirection="LeftToRight" TextAlignment="{x:Bind ValueAlignment}" />

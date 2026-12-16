@@ -9,7 +9,7 @@
         <conv:BoolToVisibilityConverter x:Key="BoolToVis" />
         <conv:NullOrEmptyToVisibilityConverter x:Key="NullOrEmptyToVis" />
         <Style x:Key="MonoText" TargetType="TextBlock">
-            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas" />
+            <Setter Property="FontFamily" Value="{StaticResource TechnicalFontFamily}" />
             <Setter Property="FlowDirection" Value="LeftToRight" />
         </Style>
     </Page.Resources>
@@ -21,7 +21,7 @@
             FlowDirection="{x:Bind ViewModel.FlowDirection, Mode=OneWay}">
             <TextBlock
                 Text="{x:Bind ViewModel.Title, Mode=OneWay}"
-                Style="{StaticResource TitleTextBlockStyle}" />
+                Style="{StaticResource PageTitleStyle}" />
 
             <StackPanel Orientation="Horizontal" Spacing="12">
                 <NumberBox
@@ -47,7 +47,7 @@
                 </ComboBox>
                 <Button
                     VerticalAlignment="Bottom"
-                    Style="{StaticResource AccentButtonStyle}"
+                    Style="{StaticResource PrimaryButtonStyle}"
                     Content="{x:Bind ViewModel.ScanLabel, Mode=OneWay}"
                     Command="{x:Bind ViewModel.ScanCommand}"
                     IsEnabled="{x:Bind ViewModel.CanScan, Mode=OneWay}" />
@@ -92,7 +92,7 @@
             </Grid>
 
             <TextBlock
-                Style="{StaticResource SubtitleTextBlockStyle}"
+                Style="{StaticResource PageSubtitleStyle}"
                 Text="{x:Bind ViewModel.SummaryText, Mode=OneWay}"
                 Visibility="{x:Bind ViewModel.HasResults, Mode=OneWay, Converter={StaticResource NullOrEmptyToVis}}" />
 

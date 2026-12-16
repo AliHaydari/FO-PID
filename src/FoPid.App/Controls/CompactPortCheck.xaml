@@ -32,7 +32,7 @@
                 <ComboBoxItem Content="{x:Bind Check.TcpLabel, Mode=OneWay}" />
                 <ComboBoxItem Content="{x:Bind Check.UdpLabel, Mode=OneWay}" />
             </ComboBox>
-            <Button Grid.Column="2" VerticalAlignment="Bottom" Style="{StaticResource AccentButtonStyle}"
+            <Button Grid.Column="2" VerticalAlignment="Bottom" Style="{StaticResource PrimaryButtonStyle}"
                     Content="{x:Bind Check.CheckButtonLabel, Mode=OneWay}"
                     Command="{x:Bind Check.CheckCommand}" IsEnabled="{x:Bind Check.CanCheck, Mode=OneWay}">
                 <Button.KeyboardAccelerators>
@@ -62,7 +62,7 @@
                     </Grid>
                     <TextBlock Text="{x:Bind Check.WatchStatusText, Mode=OneWay}"
                                Visibility="{x:Bind Check.IsWatching, Mode=OneWay}"
-                               Style="{StaticResource CaptionTextBlockStyle}"
+                               Style="{StaticResource AppCaptionStyle}"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <HyperlinkButton Padding="0,2" MinHeight="24"
                                      Content="{x:Bind Shell.DetailsLabel, Mode=OneWay}"
@@ -88,7 +88,7 @@
                                TextTrimming="CharacterEllipsis" />
                     <TextBlock Text="{x:Bind Check.CompactProjectSummary, Mode=OneWay}"
                                Visibility="{x:Bind Check.HasProfileResults, Mode=OneWay}"
-                               AutomationProperties.LiveSetting="Polite" Style="{StaticResource CaptionTextBlockStyle}" />
+                               AutomationProperties.LiveSetting="Polite" Style="{StaticResource AppCaptionStyle}" />
                 </StackPanel>
                 <Button Grid.Column="1" Content="{x:Bind Check.ProjectWatchLabel, Mode=OneWay}"
                         Command="{x:Bind Check.ToggleProjectWatchCommand}" />
@@ -106,7 +106,7 @@
                                     <TextBlock Text="{x:Bind ServiceLabel}" TextTrimming="CharacterEllipsis" />
                                     <TextBlock Text="{x:Bind HttpText}" TextWrapping="Wrap"
                                                Visibility="{x:Bind HttpText, Converter={StaticResource NullOrEmptyToVis}}"
-                                               Style="{StaticResource CaptionTextBlockStyle}"
+                                               Style="{StaticResource AppCaptionStyle}"
                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                 </StackPanel>
                                 <Grid Grid.Column="1" HorizontalAlignment="Right">
@@ -124,7 +124,7 @@
                 </ItemsRepeater>
             </ScrollViewer>
             <TextBlock Grid.Row="2" Text="{x:Bind Check.ProjectWatchStatus, Mode=OneWay}"
-                       Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                       Style="{StaticResource AppCaptionStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
         </Grid>
         <Grid Grid.Row="2">
             <ToggleButton HorizontalAlignment="Left" IsChecked="{x:Bind Shell.IsPinned, Mode=TwoWay}"

@@ -15,10 +15,10 @@
         <conv:BoolToVisibilityConverter x:Key="BoolToVis" />
         <conv:NullOrEmptyToVisibilityConverter x:Key="NullOrEmptyToVis" />
         <Style x:Key="MonoText" TargetType="TextBlock">
-            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas" />
+            <Setter Property="FontFamily" Value="{StaticResource TechnicalFontFamily}" />
             <Setter Property="FlowDirection" Value="LeftToRight" />
         </Style>
-        <Style x:Key="HeaderCell" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+        <Style x:Key="HeaderCell" TargetType="TextBlock" BasedOn="{StaticResource AppCaptionStyle}">
             <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
         </Style>
         <Style x:Key="Badge" TargetType="Border">
@@ -50,21 +50,23 @@
 
             <TextBlock
                 Text="{x:Bind ViewModel.Title, Mode=OneWay}"
-                Style="{StaticResource TitleTextBlockStyle}" />
+                Style="{StaticResource PageTitleStyle}" />
 
             <StackPanel Spacing="8">
-                <StackPanel Orientation="Horizontal" Spacing="12">
+                <StackPanel Orientation="Horizontal" Spacing="8">
                     <NumberBox
                         x:Name="PortBox"
-                        Width="160"
+                        Width="200"
                         Minimum="1"
                         Maximum="65535"
-                        SpinButtonPlacementMode="Compact"
-                        FontSize="20"
+                        SpinButtonPlacementMode="Inline"
+                        FontSize="18"
+                        VerticalAlignment="Bottom"
                         Header="{x:Bind ViewModel.PortLabel, Mode=OneWay}"
                         Value="{x:Bind ViewModel.PortValue, Mode=TwoWay}" />
                     <ComboBox
-                        Width="120"
+                        Width="96"
+                        VerticalAlignment="Bottom"
                         Header="{x:Bind ViewModel.ProtocolLabel, Mode=OneWay}"
                         SelectedIndex="{x:Bind ViewModel.SelectedProtocolIndex, Mode=TwoWay}">
                         <ComboBoxItem Content="{x:Bind ViewModel.TcpLabel, Mode=OneWay}" />
@@ -73,7 +75,7 @@
                     <Button
                         VerticalAlignment="Bottom"
                         Content="{x:Bind ViewModel.CheckButtonLabel, Mode=OneWay}"
-                        Style="{StaticResource AccentButtonStyle}"
+                        Style="{StaticResource PrimaryButtonStyle}"
                         Command="{x:Bind ViewModel.CheckCommand}"
                         IsEnabled="{x:Bind ViewModel.CanCheck, Mode=OneWay}">
                         <Button.KeyboardAccelerators>
@@ -106,7 +108,7 @@
 
                 <TextBlock
                     Text="{x:Bind ViewModel.WatchStatusText, Mode=OneWay}"
-                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Style="{StaticResource AppCaptionStyle}"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     Visibility="{x:Bind ViewModel.IsWatching, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
 
@@ -243,7 +245,7 @@
                                     Visibility="{x:Bind ViewModel.HasSelectedProfile, Mode=OneWay}">
                             <Button
                                 VerticalAlignment="Bottom"
-                                Style="{StaticResource AccentButtonStyle}"
+                                Style="{StaticResource PrimaryButtonStyle}"
                                 Content="{x:Bind ViewModel.ProfileCheckAllLabel, Mode=OneWay}"
                                 Command="{x:Bind ViewModel.CheckProfileCommand}" />
                             <Button
@@ -262,7 +264,7 @@
                         </StackPanel>
                         <TextBlock Text="{x:Bind ViewModel.ProjectWatchStatus, Mode=OneWay}"
                                    Visibility="{x:Bind ViewModel.IsProjectWatching, Mode=OneWay}"
-                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   Style="{StaticResource AppCaptionStyle}"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         <InfoBar
                             IsClosable="False"
@@ -335,7 +337,7 @@
                             AutomationProperties.Name="{x:Bind ViewModel.VerdictHeadline, Mode=OneWay}" />
                         <TextBlock
                             Text="{x:Bind ViewModel.VerdictHeadline, Mode=OneWay}"
-                            Style="{StaticResource SubtitleTextBlockStyle}"
+                            Style="{StaticResource PageSubtitleStyle}"
                             TextWrapping="WrapWholeWords" />
                     </StackPanel>
                     <TextBlock
@@ -398,7 +400,7 @@
                     </ItemsRepeater>
                     <TextBlock
                         Text="{x:Bind ViewModel.NearestFreeHint, Mode=OneWay}"
-                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Style="{StaticResource AppCaptionStyle}"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
             </Border>
@@ -435,7 +437,7 @@
                                             Visibility="{x:Bind IsPrimary}">
                                             <TextBlock
                                                 Text="{x:Bind RecommendedText}"
-                                                Style="{StaticResource CaptionTextBlockStyle}"
+                                                Style="{StaticResource AppCaptionStyle}"
                                                 Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
                                         </Border>
                                         <Border
@@ -444,7 +446,7 @@
                                             Visibility="{x:Bind IsLowRisk}">
                                             <TextBlock
                                                 Text="{x:Bind RiskText}"
-                                                Style="{StaticResource CaptionTextBlockStyle}"
+                                                Style="{StaticResource AppCaptionStyle}"
                                                 Foreground="{ThemeResource SystemFillColorSuccessBrush}" />
                                         </Border>
                                         <Border
@@ -453,7 +455,7 @@
                                             Visibility="{x:Bind IsMediumRisk}">
                                             <TextBlock
                                                 Text="{x:Bind RiskText}"
-                                                Style="{StaticResource CaptionTextBlockStyle}"
+                                                Style="{StaticResource AppCaptionStyle}"
                                                 Foreground="{ThemeResource SystemFillColorCautionBrush}" />
                                         </Border>
                                         <Border
@@ -462,19 +464,19 @@
                                             Visibility="{x:Bind IsHighRisk}">
                                             <TextBlock
                                                 Text="{x:Bind RiskText}"
-                                                Style="{StaticResource CaptionTextBlockStyle}"
+                                                Style="{StaticResource AppCaptionStyle}"
                                                 Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
                                         </Border>
                                         <Border Style="{StaticResource Badge}" Visibility="{x:Bind RequiresElevation}">
-                                            <TextBlock Text="{x:Bind RequiresAdminText}" Style="{StaticResource CaptionTextBlockStyle}" />
+                                            <TextBlock Text="{x:Bind RequiresAdminText}" Style="{StaticResource AppCaptionStyle}" />
                                         </Border>
                                         <Border Style="{StaticResource Badge}" Visibility="{x:Bind RequiresReboot}">
-                                            <TextBlock Text="{x:Bind RequiresRebootText}" Style="{StaticResource CaptionTextBlockStyle}" />
+                                            <TextBlock Text="{x:Bind RequiresRebootText}" Style="{StaticResource AppCaptionStyle}" />
                                         </Border>
                                     </StackPanel>
                                     <Button
                                         Content="{x:Bind ApplyLabel}"
-                                        Style="{StaticResource AccentButtonStyle}"
+                                        Style="{StaticResource PrimaryButtonStyle}"
                                         Command="{x:Bind ExecuteCommand}"
                                         Visibility="{x:Bind IsPrimary}"
                                         AutomationProperties.Name="{x:Bind Title}" />
@@ -530,7 +532,7 @@
                                         Visibility="{x:Bind HasExecutablePath}" />
                                     <TextBlock
                                         Text="{x:Bind DetailsUnavailableText, Mode=OneWay}"
-                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Style="{StaticResource AppCaptionStyle}"
                                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                         TextWrapping="WrapWholeWords"
                                         Visibility="{x:Bind IsExecutablePathMissing}" />
@@ -540,7 +542,7 @@
                                     </StackPanel>
                                     <TextBlock
                                         Text="{x:Bind ServiceBadgesText}"
-                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Style="{StaticResource AppCaptionStyle}"
                                         Visibility="{x:Bind HasServices, Mode=OneWay}" />
                                     <TextBlock
                                         Text="{x:Bind CommandLine}"
@@ -757,7 +759,7 @@
                                 Visibility="{x:Bind ViewModel.FwAllowed, Mode=OneWay}">
                                 <TextBlock
                                     Text="{x:Bind ViewModel.FirewallStatusText, Mode=OneWay}"
-                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Style="{StaticResource AppCaptionStyle}"
                                     Foreground="{ThemeResource SystemFillColorSuccessBrush}" />
                             </Border>
                             <Border
@@ -767,7 +769,7 @@
                                 Visibility="{x:Bind ViewModel.FwCritical, Mode=OneWay}">
                                 <TextBlock
                                     Text="{x:Bind ViewModel.FirewallStatusText, Mode=OneWay}"
-                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Style="{StaticResource AppCaptionStyle}"
                                     Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
                             </Border>
                             <Border
@@ -777,7 +779,7 @@
                                 Visibility="{x:Bind ViewModel.FwCaution, Mode=OneWay}">
                                 <TextBlock
                                     Text="{x:Bind ViewModel.FirewallStatusText, Mode=OneWay}"
-                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Style="{StaticResource AppCaptionStyle}"
                                     Foreground="{ThemeResource SystemFillColorCautionBrush}" />
                             </Border>
                             <Border
@@ -786,7 +788,7 @@
                                 Visibility="{x:Bind ViewModel.FwNeutral, Mode=OneWay}">
                                 <TextBlock
                                     Text="{x:Bind ViewModel.FirewallStatusText, Mode=OneWay}"
-                                    Style="{StaticResource CaptionTextBlockStyle}" />
+                                    Style="{StaticResource AppCaptionStyle}" />
                             </Border>
                         </Grid>
                         <TextBlock
@@ -831,7 +833,7 @@
                     <StackPanel Spacing="8">
                         <TextBlock
                             Text="{x:Bind ViewModel.SystemStatusHint, Mode=OneWay}"
-                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Style="{StaticResource AppCaptionStyle}"
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                             TextWrapping="WrapWholeWords" />
                         <!-- ItemsControl, not ItemsRepeater: recycling InfoBar.ActionButton throws E_FAIL on collection reset. -->
