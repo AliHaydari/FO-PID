@@ -7,6 +7,35 @@ namespace FoPid.Core.Tests.Services;
 public sealed class ProfilesStoreTests
 {
     [Fact]
+    public void Http_health_is_opt_in_and_the_path_and_scheme_survive_reloading()
+    {
+        var directory = Directory.CreateTempSubdirectory("FoPidProfiles-");
+        try
+        {
+            var path = Path.Combine(directory.FullName, "profiles.json");
+            File.WriteAllText(path, """
+                [{"Name":"App","Ports":[{"Port":5000,"Expectation":1},{"Port":5001,"Expectation":1}]}]
+                """);
+            var store = new ProfilesStore(path);
+            var project = Assert.Single(store.Load());
+            Assert.All(project.Ports, p => Assert.Empty(p.HttpHealthPath));
+            project.Ports[1].HttpHealthPath = "/health/ready";
+            project.Ports[1].HttpHealthUseHttps = true;
+            store.Save([project]);
+
+            var ports = Assert.Single(new ProfilesStore(path).Load()).Ports;
+            Assert.Empty(ports[0].HttpHealthPath);
+            Assert.False(ports[0].HttpHealthUseHttps);
+            Assert.Equal("/health/ready", ports[1].HttpHealthPath);
+            Assert.True(ports[1].HttpHealthUseHttps);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public void Legacy_profiles_remain_report_only_and_health_settings_round_trip_by_protocol()
     {
         var directory = Directory.CreateTempSubdirectory("FoPidProfiles-");

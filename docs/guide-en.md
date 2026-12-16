@@ -166,6 +166,14 @@ On a shared port, one matching owner is enough. **Wrong process** means all iden
 
 Profiles are stored in `profiles.json`. New and legacy ports default to **Report only**. **Edit** preserves labels and expectations for unchanged port and protocol pairs.
 
+#### HTTP Health Check
+
+1. In **Set expectations**, choose **Must be listening** for a TCP port. Enter a read-only health path such as `/health` or `/health/ready`. Leave it blank to disable HTTP checks. Use only a path, without a host, query string or fragment.
+2. Select **HTTPS** if the service uses TLS. The certificate must be trusted and valid for `localhost`. Save, then choose **Check all** or **Watch project**.
+3. FO-PID first verifies the listener and any expected process. If both checks pass, it sends a GET to the local service on the profile port. For example, port `5000` and path `/health` use `http://localhost:5000/health`.
+
+The result shows the status code and time to receive response headers in milliseconds. **Healthy** requires a 2xx response within three seconds. Redirects are not followed. Other codes, connection errors and timeouts make the project **Not ready**. The response body is ignored. Watch reports changes to the status code or error and ignores timing fluctuations.
+
 #### Watch a project
 
 Select a profile and choose **Watch project**. FO-PID checks up to four ports at a time. The first round sets a baseline without a notification. Each new round starts five seconds after the previous one finishes.

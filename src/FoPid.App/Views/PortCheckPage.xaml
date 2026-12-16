@@ -292,6 +292,8 @@
                                             <TextBlock Grid.Column="1" Text="{x:Bind ExpectedText}" VerticalAlignment="Center" TextWrapping="Wrap" />
                                             <StackPanel Grid.Column="2" VerticalAlignment="Center">
                                                 <TextBlock Text="{x:Bind Verdict}" TextWrapping="Wrap" />
+                                                <TextBlock Text="{x:Bind HttpText}" TextWrapping="Wrap"
+                                                           Visibility="{x:Bind HttpText, Converter={StaticResource NullOrEmptyToVis}}" />
                                                 <TextBlock Text="{x:Bind Owner}" TextWrapping="Wrap"
                                                            ToolTipService.ToolTip="{x:Bind Owner}"
                                                            Visibility="{x:Bind Owner, Converter={StaticResource NullOrEmptyToVis}}"
