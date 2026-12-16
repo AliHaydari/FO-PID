@@ -1,11 +1,10 @@
-using System.Text.Json;
 using FoPid.Core.Model;
 
 namespace FoPid.App.Services;
 
 public sealed class FavoritesStore : IFavoritesStore
 {
-    private readonly string _filePath;
+    private readonly PortListFile<FavoritePort> _file;
 
     private static readonly FavoritePort[] SeedFavorites =
     [
@@ -22,66 +21,18 @@ public sealed class FavoritesStore : IFavoritesStore
     {
     }
 
-    public FavoritesStore(string filePath) => _filePath = filePath;
+    public FavoritesStore(string filePath) => _file = new(filePath, FoPidJsonContext.Default.ListFavoritePort);
 
-    public IReadOnlyList<FavoritePort> Load()
-    {
-        try
-        {
-            if (!File.Exists(_filePath))
-            {
-                var seeded = SeedFavorites.Select(Clone).ToList();
-                Save(seeded);
-                return seeded;
-            }
+    public bool LoadFailed => _file.LoadFailed;
 
-            var json = File.ReadAllText(_filePath);
-            var favorites = JsonSerializer.Deserialize(json, FoPidJsonContext.Default.ListFavoritePort);
-            return favorites ?? SeedFavorites.Select(Clone).ToList();
-        }
-        catch
-        {
-            TryDeleteCorruptFile();
-            var seeded = SeedFavorites.Select(Clone).ToList();
-            Save(seeded);
-            return seeded;
-        }
-    }
+    // Keep defaults in memory until the user actually changes them.
+    public IReadOnlyList<FavoritePort> Load() => _file.Load() ?? DefaultSeed();
 
-    public void Save(IReadOnlyList<FavoritePort> favorites)
-    {
-        try
-        {
-            var directory = Path.GetDirectoryName(_filePath)!;
-            Directory.CreateDirectory(directory);
-
-            var tempPath = _filePath + ".tmp";
-            var json = JsonSerializer.Serialize(favorites.ToList(), FoPidJsonContext.Default.ListFavoritePort);
-            File.WriteAllText(tempPath, json);
-            File.Move(tempPath, _filePath, overwrite: true);
-        }
-        catch
-        {
-            // Never crash the app because of favorites persistence.
-        }
-    }
+    public void Save(IReadOnlyList<FavoritePort> favorites) => _file.Save(favorites.ToList());
 
     internal static IReadOnlyList<FavoritePort> DefaultSeed() =>
         SeedFavorites.Select(Clone).ToList();
 
     private static FavoritePort Clone(FavoritePort source) =>
         new() { Port = source.Port, Protocol = source.Protocol, Label = source.Label };
-
-    private void TryDeleteCorruptFile()
-    {
-        try
-        {
-            if (File.Exists(_filePath))
-                File.Delete(_filePath);
-        }
-        catch
-        {
-            // Best effort cleanup.
-        }
-    }
 }

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using FoPid.Core.Diagnostics;
 using FoPid.Core.Model;
 using FoPid.Core.Remediation;
@@ -70,7 +71,13 @@ public sealed partial class PidLookupViewModel
         var host = process.Name.ToLowerInvariant();
         if (host.EndsWith(".exe", StringComparison.Ordinal))
             host = host[..^4];
-        var path = host is "dotnet" or "node" ? label.Target : process.ExecutablePath;
+        var path = host switch
+        {
+            "dotnet" or "node" => label.Target,
+            _ when Regex.IsMatch(host, @"^py(?:thon)?w?(?:[0-9]+(?:\.[0-9]+)?)?$") =>
+                ProcessLabel.PythonScript(process.CommandLine),
+            _ => process.ExecutablePath
+        };
         if (string.IsNullOrWhiteSpace(path))
             return null;
         path = path.Replace('/', '\\');

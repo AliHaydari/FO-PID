@@ -110,6 +110,7 @@ Press `Ctrl+K` to select the search box on any page. Submit with `Enter` or the 
 - Use `8080`, `53/udp` or a list like `5432, 6379, 53/udp`. TCP is the default. Persian and Arabic digits work too. Select a result to open Port Check. Lists do not create or change profiles.
 - Use `8000-8100` or `8000-8100/udp` for a quick scan, `pid:12452` for PID Lookup, or `dotnet.exe` for live sockets in All Ports. Process searches reset the protocol, listening and snapshot filters.
 - Paste an HTTP or HTTPS URL or a binding error such as `listen tcp 0.0.0.0:8080: bind: address already in use`. The app checks the port locally. It never contacts the host in the query. When a binding error lists multiple endpoints, check that the first one is the port you intended.
+- Paste a Docker binding such as `0.0.0.0:5353->53/udp` to check the published Windows port `5353/UDP`.
 
 ### Update notice
 
@@ -138,6 +139,8 @@ After a check, changing the port or protocol hides the whole result (evidence, f
 
 - **Favorites** appear as chips under the input row. Click one to load that port and protocol and run a check. A fresh install starts with six: Cosmos DB Emulator (8081), PostgreSQL (5432), SQL Server (1433), Redis (6379), ASP.NET Core http (5000) and https (7001). Favorites are saved in `favorites.json`.
 - **Recent** shows the last 8 checks of the current session as `port/protocol` chips. Click one to re-run it. This list is not saved between launches.
+
+If FO-PID cannot read `favorites.json` or `profiles.json`, it shows a warning and disables saving for the affected list. The original file stays untouched. Favorites may show temporary defaults. Check file access and JSON, then restart FO-PID to reload your lists.
 
 ### Watch and Timeline
 
@@ -219,7 +222,7 @@ The card may show **Before: … → After: …**. It appears after a fix, and al
 
 Under the verdict card, FO-PID may add a hint about who really owns the port:
 
-- **Docker container: name (image)**: when the port is held by a process and `docker` is on your PATH, FO-PID matches the port against `docker ps`.
+- **Docker container**. FO-PID checks the active Docker context and runs `docker ps` only against a local Windows named pipe. It skips containers on remote hosts.
 - **WSL: distro names**: when the owner is a WSL helper (`wslrelay`, `wslhost`, `vmmem`, `vmmemWSL`), the running distributions are listed.
 - **IIS app pool: name (URLs)**: when the port is held by HTTP.SYS and the request queue has a name, that name (the IIS application pool) is shown with the matching URLs.
 
@@ -308,6 +311,8 @@ Click a column header to sort: **Port**, **Protocol**, **Address**, **State**, *
 
 Use **All Ports** for "what is listening right now?", then open the suspicious row in **Port Check** for the full diagnosis. Snapshots help catch what a program opens or leaves behind.
 
+If Windows reuses a PID on the same socket, **Show changes** marks the earlier process **Gone** and the replacement **New** when both start times are available. **End task** is unavailable on historical rows.
+
 ---
 
 ### Identifying dotnet processes
@@ -317,6 +322,7 @@ In **PID Lookup** (`Ctrl+4`), choose **Show dotnet processes** to include backgr
 Filter by project, path, parent, PID or port. The counters show how many processes in the snapshot match each filter. One process can appear in both filters.
 
 - **Possible duplicates** groups independent launches by project, DLL, script or executable path. The newest instance appears first. Matching relative paths may refer to different folders. Check the parent and ports before deciding whether you need both instances.
+  - For Python, the duplicate check compares script paths. It skips launches without an identifiable script, including `python -m` and `python -c`.
 - **Possible leftovers** shows identifiable apps with a known start time whose original parent exited, even if Windows has since reused the parent PID. An older start time or unavailable parent details alone do not trigger this flag.
 
 Both situations can be intentional. FO-PID never ends a process automatically.
@@ -469,7 +475,7 @@ Create a **Profile** with the ports your project needs and use **Check all**.
 | Portproxy | Port forwarding rules | Yes |
 | Registry `ReservedPorts` | Persistent reservations | Yes |
 | Windows Firewall | Inbound allow/block state | Best with elevation |
-| `docker ps`, `wsl.exe -l -q --running` | Docker/WSL owner hints | Depends on those tools |
+| `docker context inspect`, `docker --host … ps`, `wsl.exe --list --quiet --running` | Docker/WSL owner hints | Depends on those tools |
 
 - **Reading** generally works without elevation; some details (owning process, services, http.sys, firewall) are fuller when elevated.
 - **Mutating** actions need **Administrator** rights and show confirmation dialogs.

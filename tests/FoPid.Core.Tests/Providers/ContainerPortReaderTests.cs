@@ -16,6 +16,61 @@ public sealed class ContainerPortReaderTests
     private Task<ContainerSnapshot> Read(CancellationToken ct = default) =>
         new ContainerPortReader(_commands, _sockets, _processes).ReadAsync(ct);
 
+    [Theory]
+    [InlineData("ssh://example.invalid")]
+    [InlineData("tcp://example.invalid:2376")]
+    [InlineData("npipe:////other-host/pipe/docker_engine")]
+    [InlineData("")]
+    public async Task Port_check_never_queries_containers_outside_a_local_pipe(string endpoint)
+    {
+        _commands.Endpoint = endpoint;
+        _commands.Docker = "abc|remote-db|postgres|0.0.0.0:5432->5432/tcp";
+        var hints = await new ContainerOwnerResolver(_commands).ResolveAsync(
+            5432, PortProtocol.Tcp, ["postgres"], default);
+
+        Assert.Empty(hints);
+        Assert.Equal(1, _commands.ContextChecks);
+        Assert.Null(_commands.PsArgument);
+    }
+
+    [Fact]
+    public async Task Port_check_pins_the_local_pipe_and_preserves_the_matching_owner()
+    {
+        _commands.Docker = "abc|dns|bind|0.0.0.0:5353->53/udp";
+        var hints = await new ContainerOwnerResolver(_commands).ResolveAsync(
+            5353, PortProtocol.Udp, ["com.docker.backend"], default);
+
+        Assert.Equal(new OwnerHint(OwnerKind.Docker, "dns", "bind (abc) 0.0.0.0:5353->53/udp"), Assert.Single(hints));
+        Assert.Equal(1, _commands.ContextChecks);
+        Assert.StartsWith($"--host {_commands.Endpoint} ps --format ", _commands.PsArgument);
+    }
+
+    [Fact]
+    public async Task A_remote_docker_context_does_not_hide_wsl_hints()
+    {
+        _commands.Endpoint = "ssh://example.invalid";
+        _commands.Distros = "Ubuntu\n";
+        var hints = await new ContainerOwnerResolver(_commands).ResolveAsync(
+            5000, PortProtocol.Tcp, ["wslrelay.exe"], default);
+
+        var hint = Assert.Single(hints);
+        Assert.Equal(OwnerKind.Wsl, hint.Kind);
+        Assert.Equal("Ubuntu", hint.Name);
+        Assert.Null(_commands.PsArgument);
+    }
+
+    [Theory]
+    [InlineData(ContainerStatus.Missing)]
+    [InlineData(ContainerStatus.TimedOut)]
+    public async Task Unavailable_docker_never_reports_an_owner_from_partial_output(ContainerStatus failure)
+    {
+        _commands.DockerFailure = failure;
+        var hints = await new ContainerOwnerResolver(_commands).ResolveAsync(
+            5000, PortProtocol.Tcp, ["dotnet"], default);
+        Assert.Empty(hints);
+        Assert.Equal(failure == ContainerStatus.Missing ? 1 : 2, _commands.Calls);
+    }
+
     [Fact]
     public async Task Docker_published_ports_preserve_compose_metadata_and_merge_dual_stack_bindings()
     {
@@ -176,6 +231,7 @@ internal sealed class ContainerCommands : IProcessRunner
     public ContainerStatus? DockerFailure { get; set; }
     public bool ListFailed { get; set; }
     public string? PsArgument { get; private set; }
+    public int ContextChecks { get; private set; }
     public List<string> DistroQueries { get; } = [];
     public int Calls { get; private set; }
 
@@ -189,9 +245,12 @@ internal sealed class ContainerCommands : IProcessRunner
             if (DockerFailure == ContainerStatus.Missing)
                 throw new Win32Exception(2);
             if (args.StartsWith("context inspect ", StringComparison.Ordinal))
+            {
+                ContextChecks++;
                 return Ok(Endpoint);
-            Assert.StartsWith($"--host {Endpoint} ps --format ", args);
+            }
             PsArgument = args;
+            Assert.StartsWith($"--host {Endpoint} ps --format ", args);
             return DockerFailure == ContainerStatus.TimedOut
                 ? Task.FromResult(new CommandResult(-1, "a|api|img|5000->80/tcp||", "", true)) : Ok(Docker);
         }

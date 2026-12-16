@@ -84,7 +84,15 @@ public abstract partial record SmartSearchQuery
     [GeneratedRegex(@"^(?:[\p{L}_][\w.-]*|\w[\w .-]*\.(?:exe|dll))$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ProcessPattern();
 
-    [GeneratedRegex("""(?:(?:\b(?<transport>tcp|udp)\s+)?(?:\blocalhost|\b(?:[0-9]{1,3}\.){3}[0-9]{1,3}|\[[0-9a-f:]+\]|\*):|\bport\s*[:=]?\s*['"]?)(?<port>[0-9]+)\b""",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex("""
+        (?:
+            (?:\b(?<transport>tcp|udp)\s+)?
+            (?:\blocalhost|\b(?:[0-9]{1,3}\.){3}[0-9]{1,3}|\[[0-9a-f:]+\]|\*):
+          | \bport\s*[:=]?\s*['"]?
+          | (?<![\w.-])(?=[0-9]+\s*->\s*[0-9]+/(?:tcp|udp)\b)
+        )
+        (?<port>[0-9]+)\b
+        (?:(?:\s*->\s*[0-9]+)?/(?<transport>tcp|udp)\b)?
+        """, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.IgnorePatternWhitespace)]
     private static partial Regex EndpointPattern();
 }

@@ -3,55 +3,34 @@ using FoPid.Core.Platform;
 
 namespace FoPid.Core.Providers;
 
-public sealed class ContainerOwnerResolver : IContainerOwnerResolver
+public sealed class ContainerOwnerResolver(IProcessRunner runner) : IContainerOwnerResolver
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(3);
+    private readonly ContainerCli _cli = new(runner, TimeSpan.FromSeconds(3));
     private static readonly string[] WslOwners = ["wslrelay", "wslhost", "vmmem", "vmmemWSL"];
-
-    private readonly IProcessRunner _runner;
-
-    public ContainerOwnerResolver(IProcessRunner runner) => _runner = runner;
 
     public async Task<IReadOnlyList<OwnerHint>> ResolveAsync(
         int port, PortProtocol protocol, IReadOnlyList<string> ownerProcessNames, CancellationToken ct)
     {
         var hints = new List<OwnerHint>();
 
-        if (IsOnPath("docker.exe"))
-        {
-            try
-            {
-                var r = await _runner.RunAsync(
-                    "docker", "ps --format \"{{.ID}}|{{.Names}}|{{.Image}}|{{.Ports}}\"", Timeout, false, ct);
-                if (r.ExitCode == 0 && !r.TimedOut)
-                    hints.AddRange(ParseDockerPs(r.StandardOutput, port, protocol));
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException) { }
-        }
+        var docker = await _cli.LocalDockerPsAsync("ps --format \"{{.ID}}|{{.Names}}|{{.Image}}|{{.Ports}}\"", ct);
+        if (docker.Status == ContainerStatus.Ready)
+            hints.AddRange(ParseDockerPs(docker.Output, port, protocol));
 
         if (ownerProcessNames.Any(n => WslOwners.Contains(
                 Path.GetFileNameWithoutExtension(n), StringComparer.OrdinalIgnoreCase)))
         {
-            try
+            var wsl = await _cli.RunAsync("wsl.exe", "--list --quiet --running", ct);
+            if (wsl.Status == ContainerStatus.Ready)
             {
-                var r = await _runner.RunAsync("wsl.exe", "-l -q --running", Timeout, false, ct);
-                if (r.ExitCode == 0 && !r.TimedOut)
-                {
-                    var distros = ParseWslList(r.StandardOutput);
-                    hints.AddRange(distros.Select(d => new OwnerHint(OwnerKind.Wsl, d,
-                        distros.Count == 1 ? "Only running WSL distro" : "Running WSL distro (port mapping unknown)")));
-                }
+                var distros = ParseWslList(wsl.Output);
+                hints.AddRange(distros.Select(d => new OwnerHint(OwnerKind.Wsl, d,
+                    distros.Count == 1 ? "Only running WSL distro" : "Running WSL distro (port mapping unknown)")));
             }
-            catch (Exception ex) when (ex is not OperationCanceledException) { }
         }
 
         return hints;
     }
-
-    private static bool IsOnPath(string file) =>
-        (Environment.GetEnvironmentVariable("PATH") ?? "")
-            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
-            .Any(d => { try { return File.Exists(Path.Combine(d.Trim('"'), file)); } catch { return false; } });
 
     // wsl.exe writes UTF-16LE; read as UTF-8 it arrives with interleaved NULs (and maybe a BOM), so strip those.
     internal static IReadOnlyList<string> ParseWslList(string raw) =>

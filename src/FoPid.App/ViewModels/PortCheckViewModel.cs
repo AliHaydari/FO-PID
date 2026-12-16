@@ -58,6 +58,7 @@ public partial class PortCheckViewModel : ObservableObject
         _localizer = localizer;
 
         Favorites = new ObservableCollection<FavoritePort>(_favoritesStore.Load());
+        UpdateFavoriteState();
         ProcessRows = new ObservableCollection<ProcessRowViewModel>();
         HealthWarnings = new ObservableCollection<HealthWarningViewModel>();
         SystemWarnings = new ObservableCollection<HealthWarningViewModel>();
@@ -76,6 +77,15 @@ public partial class PortCheckViewModel : ObservableObject
     public FlowDirection FlowDirection => _localizer.FlowDirection;
 
     public ObservableCollection<FavoritePort> Favorites { get; }
+
+    private bool CanEditFavorites => !_favoritesStore.LoadFailed;
+    private bool CanEditProfiles => !_profilesStore.LoadFailed;
+    public bool HasStorageWarning => !CanEditProfiles || !CanEditFavorites;
+    public string StorageWarning => HasStorageWarning
+        ? _localizer.Format("PortCheck.ListLoadFailed", string.Join(", ", new[]
+            { CanEditProfiles ? null : "profiles.json", CanEditFavorites ? null : "favorites.json" }
+            .OfType<string>()))
+        : "";
 
     public ObservableCollection<ProcessRowViewModel> ProcessRows { get; }
 
@@ -364,34 +374,47 @@ public partial class PortCheckViewModel : ObservableObject
             IsCopied = false;
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanEditFavorites))]
     private async Task ToggleFavoriteAsync()
     {
         var port = (int)Math.Clamp(Math.Round(PortValue), 1, 65535);
         var protocol = SelectedProtocol;
         var existing = Favorites.FirstOrDefault(f => f.Port == port && f.Protocol == protocol);
 
+        var updated = Favorites.ToList();
         if (existing is not null)
+            updated.Remove(existing);
+        else
         {
-            Favorites.Remove(existing);
-            _favoritesStore.Save(Favorites.ToList());
-            UpdateFavoriteState();
-            return;
+            var label = await _dialogService.PromptTextAsync(
+                _localizer["PortCheck.FavoriteToggle"],
+                _localizer["PortCheck.FavoriteLabelPrompt"],
+                $"Port {port}",
+                _localizer["Dialog.Confirm"],
+                _localizer["Dialog.Cancel"]);
+            if (string.IsNullOrWhiteSpace(label))
+            {
+                OnPropertyChanged(nameof(IsFavorite));
+                return;
+            }
+            updated.Add(new FavoritePort { Port = port, Protocol = protocol, Label = label });
         }
 
-        var defaultLabel = $"Port {port}";
-        var label = await _dialogService.PromptTextAsync(
-            _localizer["PortCheck.FavoriteToggle"],
-            _localizer["PortCheck.FavoriteLabelPrompt"],
-            defaultLabel,
-            _localizer["Dialog.Confirm"],
-            _localizer["Dialog.Cancel"]);
-
-        if (string.IsNullOrWhiteSpace(label))
+        try
+        {
+            _favoritesStore.Save(updated);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            OnPropertyChanged(nameof(IsFavorite));
+            await _dialogService.ShowMessageAsync(
+                _localizer["Dialog.Error"], _localizer["Favorite.SaveFailed"], _localizer["Dialog.Close"]);
             return;
-
-        Favorites.Add(new FavoritePort { Port = port, Protocol = protocol, Label = label });
-        _favoritesStore.Save(Favorites.ToList());
+        }
+        if (existing is not null)
+            Favorites.Remove(existing);
+        else
+            Favorites.Add(updated[^1]);
         UpdateFavoriteState();
     }
 
@@ -701,6 +724,7 @@ public partial class PortCheckViewModel : ObservableObject
         OnPropertyChanged(nameof(UdpLabel));
         OnPropertyChanged(nameof(CheckButtonLabel));
         OnPropertyChanged(nameof(FavoriteLabel));
+        OnPropertyChanged(nameof(StorageWarning));
         OnPropertyChanged(nameof(CopyReportLabel));
         OnPropertyChanged(nameof(EvidenceProcesses));
         OnPropertyChanged(nameof(EvidenceSockets));

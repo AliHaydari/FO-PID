@@ -124,6 +124,19 @@ internal sealed record ProcessLabel(string Host, string? Target, string? Verb)
     private static string? FileArg(string arg, params string[] extensions) =>
         extensions.Contains(Path.GetExtension(arg), StringComparer.OrdinalIgnoreCase) ? arg : null;
 
+    public static string? PythonScript(string? commandLine)
+    {
+        if (string.IsNullOrWhiteSpace(commandLine))
+            return null;
+
+        // Only skip flags without values. In particular, -c and -m do not launch a script path.
+        var script = Arguments(commandLine.TrimStart())
+            .SkipWhile(a => a is "-u" or "-O" or "-OO" or "-B" or "-E" or "-I" or "-s" or "-S" or "-q" or "-v" or "-3")
+            .FirstOrDefault();
+        return script is not null && !script.StartsWith('-') && !script.Contains('=') && !script.Contains("://")
+            ? FileArg(script, ".py", ".pyw", ".pyz", ".pyc") : null;
+    }
+
     // Use Windows quoting rules, including quoted paths and --project="a b".
     private static string[] Arguments(string commandLine)
     {

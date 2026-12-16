@@ -365,7 +365,7 @@ public partial class PortCheckViewModel
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanEditProfiles))]
     private async Task NewProfileAsync()
     {
         var profile = await PromptProfileAsync(null);
@@ -373,7 +373,7 @@ public partial class PortCheckViewModel
             await AddProfileAsync(profile);
     }
 
-    [RelayCommand(IncludeCancelCommand = true)]
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanEditProfiles))]
     private async Task ImportProjectAsync(CancellationToken ct)
     {
         ProjectProfile draft;

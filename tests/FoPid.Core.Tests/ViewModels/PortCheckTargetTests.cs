@@ -474,6 +474,68 @@ public sealed class PortCheckTargetTests
         }
     }
 
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void Unreadable_files_disable_only_the_affected_commands(bool profilesFailed, bool favoritesFailed)
+    {
+        var directory = Directory.CreateTempSubdirectory("FoPidLists-");
+        try
+        {
+            var profiles = Path.Combine(directory.FullName, "profiles.json");
+            var favorites = Path.Combine(directory.FullName, "favorites.json");
+            if (profilesFailed) File.WriteAllText(profiles, "[{");
+            if (favoritesFailed) File.WriteAllText(favorites, "[{");
+            var vm = Create(Diagnose(8081, PortProtocol.Tcp), profiles: new ProfilesStore(profiles),
+                favorites: new FavoritesStore(favorites));
+
+            Assert.True(vm.HasStorageWarning);
+            Assert.Equal(profilesFailed, vm.StorageWarning.Contains("profiles.json", StringComparison.Ordinal));
+            Assert.Equal(favoritesFailed, vm.StorageWarning.Contains("favorites.json", StringComparison.Ordinal));
+            Assert.Equal(!profilesFailed, vm.NewProfileCommand.CanExecute(null));
+            Assert.Equal(!profilesFailed, vm.ImportProjectCommand.CanExecute(null));
+            Assert.Equal(!favoritesFailed, vm.ToggleFavoriteCommand.CanExecute(null));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Failed_favorite_writes_keep_the_ui_and_file_in_sync(bool wasFavorite)
+    {
+        var directory = Directory.CreateTempSubdirectory("FoPidFavorites-");
+        try
+        {
+            var path = Path.Combine(directory.FullName, "favorites.json");
+            var store = new FavoritesStore(path);
+            store.Save(wasFavorite ? [new() { Port = 8081, Label = "Original" }] : []);
+            var dialogs = new ProfileDialogs("Retry", null);
+            var vm = Create(Diagnose(8081, PortProtocol.Tcp), dialogs: dialogs, favorites: store);
+            Assert.False(vm.HasStorageWarning);
+            using (File.OpenRead(path))
+                await vm.ToggleFavoriteCommand.ExecuteAsync(null);
+
+            Assert.Equal(vm.Loc["Favorite.SaveFailed"], dialogs.Message);
+            Assert.Equal(wasFavorite, vm.IsFavorite);
+            Assert.Equal(wasFavorite ? "Original" : null, vm.Favorites.SingleOrDefault()?.Label);
+            Assert.Equal(wasFavorite ? "Original" : null, store.Load().SingleOrDefault()?.Label);
+            Assert.False(File.Exists(path + ".tmp"));
+
+            await vm.ToggleFavoriteCommand.ExecuteAsync(null);
+            Assert.Equal(!wasFavorite, vm.IsFavorite);
+            Assert.Equal(!wasFavorite, store.Load().Any(f => f.Port == 8081));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     private sealed class Toast : IToastService
     {
         public int Count { get; private set; }
@@ -521,13 +583,13 @@ public sealed class PortCheckTargetTests
 
     private static PortCheckViewModel Create(Task<PortDiagnosis> diagnosis, Task<IReadOnlyList<int>>? suggestions = null,
         IDialogService? dialogs = null, IToastService? toast = null, ShellViewModel? shell = null,
-        IProfilesStore? profiles = null)
+        IProfilesStore? profiles = null, IFavoritesStore? favorites = null)
     {
         var settings = new InMemorySettingsStore();
         var lists = new EmptyPortLists();
         var loc = new Localizer(settings);
         shell ??= new ShellViewModel(loc, null!, null!, new(), settings, null!, null!, new(null!, null!, null!, loc));
-        return new PortCheckViewModel(new PendingDiagnosis(diagnosis), null!, lists, settings, dialogs!,
+        return new PortCheckViewModel(new PendingDiagnosis(diagnosis), null!, favorites ?? lists, settings, dialogs!,
             loc, new PendingSuggestions(suggestions ?? Task.FromResult<IReadOnlyList<int>>([8083])),
             profiles ?? lists, toast!, shell) { PortValue = 8081 };
     }
@@ -547,6 +609,7 @@ public sealed class PortCheckTargetTests
 
 internal sealed class EmptyPortLists : IFavoritesStore, IProfilesStore
 {
+    public bool LoadFailed => false;
     IReadOnlyList<FavoritePort> IFavoritesStore.Load() => [];
     List<ProjectProfile> IProfilesStore.Load() => [];
     public void Save(IReadOnlyList<FavoritePort> favorites) => throw new NotSupportedException();
