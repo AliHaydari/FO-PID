@@ -19,4 +19,6 @@ public sealed class AppSettings
     public bool GlobalHotkeyEnabled { get; set; } = true;
 
     public bool CheckForUpdatesOnStartup { get; set; } = true;
+
+    public bool AutoInstallUpdates { get; set; }
 }

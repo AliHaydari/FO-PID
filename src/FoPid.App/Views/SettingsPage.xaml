@@ -58,6 +58,29 @@
                             Command="{x:Bind ViewModel.Updates.CheckNowCommand}"
                             Content="{x:Bind ViewModel.CheckNowLabel, Mode=OneWay}" />
                     </Grid>
+                    <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.Updates.ShowTransferStatus, Mode=OneWay}">
+                        <TextBlock
+                            AutomationProperties.LiveSetting="Polite"
+                            Text="{x:Bind ViewModel.Updates.TransferStatus, Mode=OneWay}"
+                            TextWrapping="Wrap" />
+                        <ProgressBar
+                            AutomationProperties.Name="{x:Bind ViewModel.Updates.Title, Mode=OneWay}"
+                            Value="{x:Bind ViewModel.Updates.Percent, Mode=OneWay}"
+                            Visibility="{x:Bind ViewModel.Updates.IsDownloading, Mode=OneWay}" />
+                    </StackPanel>
+                    <Button
+                        Command="{x:Bind ViewModel.Updates.InstallCommand}"
+                        Content="{x:Bind ViewModel.Updates.InstallLabel, Mode=OneWay}"
+                        Style="{StaticResource AccentButtonStyle}"
+                        Visibility="{x:Bind ViewModel.Updates.ShowInstallButton, Mode=OneWay}" />
+                    <Button
+                        Command="{x:Bind ViewModel.Updates.CancelCommand}"
+                        Content="{x:Bind ViewModel.Updates.CancelLabel, Mode=OneWay}"
+                        Visibility="{x:Bind ViewModel.Updates.IsDownloading, Mode=OneWay}" />
+                    <HyperlinkButton
+                        Content="{x:Bind ViewModel.Updates.ManualLabel, Mode=OneWay}"
+                        NavigateUri="{x:Bind ViewModel.Updates.ReleaseUri, Mode=OneWay}"
+                        Visibility="{x:Bind ViewModel.Updates.ShowManualLink, Mode=OneWay}" />
                     <Expander
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Stretch"
@@ -91,6 +114,23 @@
                             MinWidth="0"
                             AutomationProperties.Name="{x:Bind ViewModel.CheckUpdatesLabel, Mode=OneWay}"
                             IsOn="{x:Bind ViewModel.CheckForUpdatesOnStartup, Mode=TwoWay}"
+                            OffContent=""
+                            OnContent="" />
+                    </Grid>
+                    <Grid
+                        ColumnSpacing="12"
+                        Visibility="{x:Bind ViewModel.Updates.CanInstall}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{x:Bind ViewModel.Updates.AutoLabel, Mode=OneWay}" />
+                        <ToggleSwitch
+                            Grid.Column="1"
+                            MinWidth="0"
+                            AutomationProperties.Name="{x:Bind ViewModel.Updates.AutoLabel, Mode=OneWay}"
+                            IsEnabled="{x:Bind ViewModel.CheckForUpdatesOnStartup, Mode=OneWay}"
+                            IsOn="{x:Bind ViewModel.AutoInstallUpdates, Mode=TwoWay}"
                             OffContent=""
                             OnContent="" />
                     </Grid>

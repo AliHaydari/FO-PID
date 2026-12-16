@@ -211,6 +211,7 @@ The dashboard also shows Linux listeners in running WSL distributions. A matchin
 - **Ctrl+Alt+P** shows FO-PID and opens Port Check from anywhere.
 - Only one instance runs; launching again focuses the existing window.
 - FO-PID checks GitHub for a new stable release on startup. A card appears at the bottom right in English or bottom left in Persian. Choose **View update** to open Settings or **Later** to dismiss the card. The badge on Settings stays visible while an update is available. Open **What’s new** in Settings to read the latest release notes or follow **View on GitHub**.
+- For an installed copy running as a standard user, choose **Update and restart FO-PID** to download, verify and install the new version. To update in the background, enable **Download updates automatically and install on exit**. Portable and administrator sessions use the GitHub download link.
 
 ### Command line (fopid-cli)
 

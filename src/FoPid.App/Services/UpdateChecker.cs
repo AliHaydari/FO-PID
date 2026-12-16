@@ -41,7 +41,9 @@ public sealed class UpdateChecker : IUpdateChecker
         var body = root.TryGetProperty("body", out var notes) && notes.ValueKind == JsonValueKind.String
             ? notes.GetString() : null;
         var url = $"https://github.com/{AppInfo.UpdateRepository}/releases/tag/{Uri.EscapeDataString(tag!)}";
-        return new(true, IsNewer(tag!, currentVersion), tag!.TrimStart('v', 'V'), url, body);
+        var newer = IsNewer(tag!, currentVersion);
+        return new(true, newer, tag!.TrimStart('v', 'V'), url, body,
+            newer ? UpdateAsset.FromRelease(root, tag) : null);
     }
 
     public static bool IsNewer(string latestTag, string current) =>
