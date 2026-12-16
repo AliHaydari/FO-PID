@@ -105,6 +105,68 @@ public sealed class DialogService(ILocalizer loc) : IDialogService
         return result == ContentDialogResult.Primary ? textBox.Text.Trim() : null;
     }
 
+    public async Task<string?> PickProjectFolderAsync()
+    {
+        var picker = new Microsoft.Windows.Storage.Pickers.FolderPicker(App.MainWindow!.AppWindow.Id);
+        return (await picker.PickSingleFolderAsync())?.Path;
+    }
+
+    public async Task<bool> PreviewImportAsync(ProjectProfile draft, int skipped, IReadOnlySet<string> existingNames)
+    {
+        var dialog = CreateDialog(loc["Import.Title"], loc["Import.Save"], loc["Dialog.Cancel"]);
+        dialog.FlowDirection = loc.FlowDirection;
+        var name = new TextBox { Header = loc["Profile.NamePrompt"], Text = draft.Name };
+        var duplicate = new TextBlock { Text = loc["Import.Duplicate"], TextWrapping = TextWrapping.Wrap };
+        var list = new StackPanel();
+        var choices = new List<CheckBox>();
+        var summary = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        void Refresh()
+        {
+            var count = choices.Count(c => c.IsChecked == true);
+            var taken = existingNames.Contains(name.Text.Trim());
+            duplicate.Visibility = taken ? Visibility.Visible : Visibility.Collapsed;
+            dialog.IsPrimaryButtonEnabled = count > 0 && !taken && !string.IsNullOrWhiteSpace(name.Text);
+            summary.Text = loc.Format("Import.Summary", count, choices.Count);
+        }
+
+        foreach (var port in draft.Ports)
+        {
+            var label = $"{port} · {port.ServiceName}";
+            var choice = new CheckBox
+            {
+                Content = new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap },
+                IsChecked = true,
+                HorizontalAlignment = HorizontalAlignment.Stretch
+            };
+            AutomationProperties.SetName(choice, label);
+            choice.Click += (_, _) => Refresh();
+            list.Children.Add(choice);
+            choices.Add(choice);
+        }
+
+        name.TextChanged += (_, _) => Refresh();
+        Refresh();
+        var panel = new StackPanel
+        {
+            Spacing = 8,
+            Children =
+            {
+                name, duplicate, summary,
+                new ScrollViewer { Content = list, MaxHeight = 280 },
+                new TextBlock { Text = loc["Import.Hint"], TextWrapping = TextWrapping.Wrap }
+            }
+        };
+        if (skipped > 0)
+            panel.Children.Add(new TextBlock { Text = loc.Format("Import.Skipped", skipped), TextWrapping = TextWrapping.Wrap });
+        dialog.Content = panel;
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+            return false;
+
+        draft.Name = name.Text.Trim();
+        draft.Ports = draft.Ports.Where((_, i) => choices[i].IsChecked == true).ToList();
+        return true;
+    }
+
     public async Task<bool> ConfigureProjectHealthAsync(ProjectProfile draft)
     {
         var dialog = CreateDialog(draft.Name, loc["Health.Save"], loc["Dialog.Cancel"]);

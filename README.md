@@ -143,6 +143,8 @@ After a check, changing the port or protocol hides the whole result until the in
 ![Evidence](docs/screenshots/port-check-evidence.png)
 
 **Favorites, Recent, Profiles.**
+
+Use **Import project** under **Profiles & project health** to scan a solution folder for .NET launch settings, appsettings and Docker Compose port mappings. Review the services and choose which ports to save in a new profile. See the [import guide](docs/guide-en.md#import-a-project).
 - **Favorite** toggle saves a port/protocol with a label; chips are shown under the input (six defaults: Cosmos DB Emulator 8081, PostgreSQL 5432, SQL Server 1433, Redis 6379, ASP.NET Core 5000/7001).
 - **Recent** keeps the last 8 checks of the session.
 - **Profiles & project health** lets you save a project's ports and check them together. Choose **Set expectations** to label each port and specify the state you need. For example, PostgreSQL on `5432` must be listening and your API port `5000` must be free. **Check all** shows readiness, actual states and owners. Existing ports default to **Report only** and do not affect readiness. For **Must be listening**, set **Expected process** to a name like `postgres.exe` or `Orders.Api.dll` to check the owner. Service labels are for display only.

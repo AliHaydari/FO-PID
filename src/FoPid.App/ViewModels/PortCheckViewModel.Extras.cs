@@ -361,7 +361,52 @@ public partial class PortCheckViewModel
     private async Task NewProfileAsync()
     {
         var profile = await PromptProfileAsync(null);
-        if (profile is null || !await TrySaveProfilesAsync(Profiles.Append(profile)))
+        if (profile is not null)
+            await AddProfileAsync(profile);
+    }
+
+    [RelayCommand(IncludeCancelCommand = true)]
+    private async Task ImportProjectAsync(CancellationToken ct)
+    {
+        ProjectProfile draft;
+        int skipped;
+        try
+        {
+            var folder = await _dialogService.PickProjectFolderAsync();
+            if (string.IsNullOrWhiteSpace(folder))
+                return;
+            (draft, skipped) = await Task.Run(() => ProjectImporter.Scan(folder, ct), ct);
+            ct.ThrowIfCancellationRequested();
+        }
+        catch (OperationCanceledException) { return; }
+        catch (Exception)
+        {
+            await _dialogService.ShowMessageAsync(_localizer["Dialog.Error"], _localizer["Import.Failed"], _localizer["Dialog.Close"]);
+            return;
+        }
+
+        if (draft.Ports.Count == 0)
+        {
+            var message = _localizer["Import.Empty"];
+            if (skipped > 0)
+                message += Environment.NewLine + _localizer.Format("Import.Skipped", skipped);
+            await _dialogService.ShowMessageAsync(_localizer["Import.Title"], message, _localizer["Dialog.Close"]);
+            return;
+        }
+
+        var existing = Profiles.Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var name = draft.Name;
+        for (var i = 2; existing.Contains(draft.Name); i++)
+            draft.Name = $"{name} ({i})";
+
+        if (await _dialogService.PreviewImportAsync(draft, skipped, existing) && !ct.IsCancellationRequested
+            && draft.Ports.Count > 0 && !string.IsNullOrWhiteSpace(draft.Name) && !existing.Contains(draft.Name))
+            await AddProfileAsync(draft);
+    }
+
+    private async Task AddProfileAsync(ProjectProfile profile)
+    {
+        if (!await TrySaveProfilesAsync(Profiles.Append(profile)))
             return;
 
         Profiles.Add(profile);
@@ -528,6 +573,10 @@ public partial class PortCheckViewModel
     public string ProfileSelectLabel => _localizer["Profile.Select"];
 
     public string ProfileNewLabel => _localizer["Profile.New"];
+
+    public string ImportProjectLabel => _localizer["Import.Title"];
+
+    public string ImportCancelLabel => _localizer["Dialog.Cancel"];
 
     public string ProfileEditLabel => _localizer["Profile.Edit"];
 

@@ -351,6 +351,114 @@ public sealed class PortCheckTargetTests
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Import_previews_a_unique_name_and_saves_only_confirmed_ports(bool confirm)
+    {
+        var folder = Directory.CreateTempSubdirectory("FoPidImport-");
+        try
+        {
+            File.WriteAllText(Path.Combine(folder.FullName, "appsettings.json"),
+                """{"Urls":"http://localhost:5000;https://localhost:7000"}""");
+            File.WriteAllText(Path.Combine(folder.FullName, "compose.yaml"), "[");
+            var store = new ProfilesStore(Path.Combine(folder.FullName, "profiles.json"));
+            store.Save([new ProjectProfile { Name = folder.Name.ToLowerInvariant(), Ports = [
+                new() { Port = 5000, Expectation = PortExpectation.Listening, ExpectedProcess = "Api.dll" }
+            ] }]);
+            var dialogs = new ProfileDialogs("", null)
+            {
+                Folder = folder.FullName,
+                Preview = (draft, skipped, existing) =>
+                {
+                    Assert.True(existing.Contains(folder.Name));
+                    Assert.Equal($"{folder.Name} (2)", draft.Name);
+                    Assert.Equal(1, skipped);
+                    Assert.Equal("5000, 7000", draft.PortsText);
+                    Assert.Single(store.Load());
+                    draft.Name = "Selected API";
+                    draft.Ports.RemoveAt(0);
+                    return confirm;
+                }
+            };
+            var vm = Create(Diagnose(5000, PortProtocol.Tcp), dialogs: dialogs, profiles: store);
+            var original = Assert.Single(vm.Profiles);
+            vm.SelectedProfile = original;
+            await vm.CheckProfileCommand.ExecuteAsync(null);
+
+            await vm.ImportProjectCommand.ExecuteAsync(null);
+
+            Assert.True(dialogs.Previewed);
+            Assert.Null(dialogs.Message);
+            Assert.Equal(!confirm, vm.HasProfileResults);
+            var saved = store.Load();
+            Assert.Equal(confirm ? 2 : 1, saved.Count);
+            Assert.Equal(saved.Count, vm.Profiles.Count);
+            Assert.Equal("Api.dll", Assert.Single(saved[0].Ports).ExpectedProcess);
+            if (confirm)
+            {
+                Assert.Same(vm.Profiles[1], vm.SelectedProfile);
+                Assert.Equal("Selected API", saved[1].Name);
+                Assert.Equal("7000", saved[1].PortsText);
+                Assert.Equal(folder.Name, saved[1].Ports[0].ServiceName);
+            }
+            else
+                Assert.Same(original, vm.SelectedProfile);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("cancel")]
+    [InlineData("picker-error")]
+    [InlineData("empty")]
+    [InlineData("invalid")]
+    [InlineData("write-failure")]
+    public async Task Import_handles_cancellation_empty_folders_and_failed_saves_without_creating_a_profile(string scenario)
+    {
+        var folder = Directory.CreateTempSubdirectory("FoPidImport-");
+        try
+        {
+            var path = Path.Combine(folder.FullName, "profiles.json");
+            if (scenario == "write-failure")
+            {
+                Directory.CreateDirectory(path + ".tmp");
+                File.WriteAllText(Path.Combine(folder.FullName, "appsettings.json"), """{"Urls":"http://localhost:8080"}""");
+            }
+            if (scenario == "invalid")
+                File.WriteAllText(Path.Combine(folder.FullName, "appsettings.json"), "{");
+            var dialogs = new ProfileDialogs("", null)
+            {
+                Folder = scenario == "cancel" ? null : folder.FullName,
+                PickerError = scenario == "picker-error",
+                Preview = (_, _, _) => true
+            };
+            var vm = Create(Diagnose(5000, PortProtocol.Tcp), dialogs: dialogs, profiles: new ProfilesStore(path));
+            vm.Loc.Language = AppLanguage.Persian;
+            await vm.ImportProjectCommand.ExecuteAsync(null);
+
+            Assert.Empty(vm.Profiles);
+            Assert.Null(vm.SelectedProfile);
+            Assert.False(File.Exists(path));
+            Assert.Equal(scenario == "write-failure", dialogs.Previewed);
+            Assert.Equal(scenario switch
+            {
+                "cancel" => null,
+                "picker-error" => vm.Loc["Import.Failed"],
+                "write-failure" => vm.Loc["Profile.SaveFailed"],
+                "invalid" => vm.Loc["Import.Empty"] + Environment.NewLine + vm.Loc.Format("Import.Skipped", 1),
+                _ => vm.Loc["Import.Empty"]
+            }, dialogs.Message);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
     private sealed class Toast : IToastService
     {
         public int Count { get; private set; }
@@ -361,6 +469,18 @@ public sealed class PortCheckTargetTests
     {
         private readonly Queue<string?> _answers = new(["Project", input, correction]);
         public Func<ProjectProfile, bool>? Configure { get; init; }
+        public string? Folder { get; init; }
+        public bool PickerError { get; init; }
+        public bool Previewed { get; private set; }
+        public Func<ProjectProfile, int, IReadOnlySet<string>, bool>? Preview { get; init; }
+        public Task<string?> PickProjectFolderAsync() => PickerError
+            ? Task.FromException<string?>(new UnauthorizedAccessException())
+            : Task.FromResult(Folder);
+        public Task<bool> PreviewImportAsync(ProjectProfile draft, int skipped, IReadOnlySet<string> existingNames)
+        {
+            Previewed = true;
+            return Task.FromResult(Preview?.Invoke(draft, skipped, existingNames) ?? throw new NotSupportedException());
+        }
         public Task<bool> ConfigureProjectHealthAsync(ProjectProfile draft) =>
             Task.FromResult(Configure?.Invoke(draft) ?? throw new NotSupportedException());
         public string? RetryText { get; private set; }
