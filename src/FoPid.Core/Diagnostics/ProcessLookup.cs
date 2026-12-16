@@ -8,6 +8,7 @@ namespace FoPid.Core.Diagnostics;
 public sealed record ProcessLookupResult(ProcessInfo Process, IReadOnlyList<SocketOwner> Sockets)
 {
     public ProcessLookupResult? Parent { get; init; }
+    public bool ParentExited { get; init; }
     public ProcessLookupResult[] Children { get; init; } = [];
 }
 
@@ -37,9 +38,39 @@ public sealed class ProcessLookup(IProcessInspector processes, ISocketTableProvi
     public ProcessLookupResult[] FindDotnet()
     {
         var hosts = processes.GetDotnetProcesses();
-        var byPid = sockets.GetAll().ToLookup(s => s.ProcessId);
-        return hosts.Where(p => p.Name.Equals("dotnet", StringComparison.OrdinalIgnoreCase))
-            .OrderBy(p => p.ProcessId).Select(p => WithSockets(p, byPid)).ToArray();
+        return WithParents(hosts.Where(p => p.Name.Equals("dotnet", StringComparison.OrdinalIgnoreCase)),
+            sockets.GetAll().ToLookup(s => s.ProcessId));
+    }
+
+    public ProcessLookupResult[] FindListeners()
+    {
+        var byPid = sockets.GetAll().Where(s => s.ProcessId > 0 && PortDiagnosticEngine.IsListener(s, s.Protocol))
+            .ToLookup(s => s.ProcessId);
+        var owners = processes.GetMany(byPid.Select(group => group.Key));
+        return WithParents(owners.Where(p => p.Name != ProcessInspector.ExitedName), byPid);
+    }
+
+    private ProcessLookupResult[] WithParents(IEnumerable<ProcessInfo> processesToReview, ILookup<int, SocketOwner> byPid)
+    {
+        var hosts = processesToReview.ToDictionary(p => p.ProcessId);
+        var parentIds = hosts.Values.Select(p => p.ParentProcessId.GetValueOrDefault())
+            .Where(id => id > 0 && !hosts.ContainsKey(id)).Distinct().ToArray();
+        var parents = processes.GetMany(parentIds).ToDictionary(p => p.ProcessId);
+
+        return hosts.Values.OrderBy(p => p.ProcessId).Select(process =>
+        {
+            var row = WithSockets(process, byPid);
+            if (process.ParentProcessId is not int id || id <= 0 || id == process.ProcessId)
+                return row;
+
+            var parent = hosts.GetValueOrDefault(id) ?? parents.GetValueOrDefault(id);
+            // A missing or unreadable record alone is not evidence that the parent exited.
+            if (parent is null)
+                return row;
+            if (parent.Name == ProcessInspector.ExitedName || !IsParent(parent, process))
+                return row with { ParentExited = true };
+            return parent.Name == "<unknown>" ? row : row with { Parent = WithSockets(parent, byPid) };
+        }).ToArray();
     }
 
     // A recorded parent PID can be reused after the original parent exits.
