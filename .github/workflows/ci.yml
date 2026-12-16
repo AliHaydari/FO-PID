@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Windows x64 tests
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Build solution
+        run: dotnet build FO-PID.sln --configuration Release -p:Platform=x64
+
+      - name: Run unit and integration tests
+        run: dotnet test FO-PID.sln --configuration Release -p:Platform=x64 --no-build -- RunConfiguration.TreatNoTestsAsError=true

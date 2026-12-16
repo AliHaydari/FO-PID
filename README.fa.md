@@ -389,6 +389,8 @@ git push origin v1.0.0
 
 ## مشارکت
 
+با باز شدن یا بازگشایی هر PR و با هر بار ارسال کامیت جدید، [CI](.github/workflows/ci.yml) راهکار را در حالت Release روی ویندوز x64 می‌سازد و همهٔ تست‌های واحد و یکپارچه را اجرا می‌کند. نتیجه را در بخش **Checks** همان PR با نام **Windows x64 tests** ببینید.
+
 issue و pull request در [github.com/AliHaydari/FO-PID](https://github.com/AliHaydari/FO-PID) پذیرفته می‌شود. پیش از ارسال PR تست‌های واحد (`--filter "Category!=Integration"`) را اجرا کنید، متن‌های رابط را در هر دو زبان نگه دارید (`src/FoPid.App/Localization/Strings.cs`) و نسخه ویندوزی که روی آن آزمایش کرده‌اید را ذکر کنید.
 
 ## مستندات

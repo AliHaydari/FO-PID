@@ -367,6 +367,8 @@ To test the pipeline without publishing: **Actions > Release > Run workflow** an
 
 ## Contributing
 
+[CI](.github/workflows/ci.yml) builds the solution in Release mode on Windows x64 and runs the full unit and integration test suite whenever a pull request opens, reopens or receives new commits. See **Windows x64 tests** under **Checks** on the PR.
+
 Issues and pull requests are welcome at [github.com/AliHaydari/FO-PID](https://github.com/AliHaydari/FO-PID). Please run the unit tests (`--filter "Category!=Integration"`) before opening a PR, keep UI strings in both languages (`src/FoPid.App/Localization/Strings.cs`), and describe the Windows version you tested on.
 
 ## Documentation
