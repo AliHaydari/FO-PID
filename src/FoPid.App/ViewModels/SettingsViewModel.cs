@@ -14,7 +14,7 @@ public partial class SettingsViewModel : ObservableObject
     private readonly ISettingsStore _settingsStore;
     private readonly IElevationContext _elevation;
     private readonly IThemeService _themeService;
-    private readonly IUpdateChecker _updateChecker;
+    public UpdateViewModel Updates { get; }
     private bool _loading;
 
     public SettingsViewModel(
@@ -22,9 +22,9 @@ public partial class SettingsViewModel : ObservableObject
         ISettingsStore settingsStore,
         IElevationContext elevation,
         IThemeService themeService,
-        IUpdateChecker updateChecker)
+        UpdateViewModel updates)
     {
-        _updateChecker = updateChecker;
+        Updates = updates;
         _localizer = localizer;
         _settingsStore = settingsStore;
         _elevation = elevation;
@@ -108,17 +108,11 @@ public partial class SettingsViewModel : ObservableObject
 
     public string CheckUpdatesLabel => _localizer["Settings.CheckUpdates"];
 
-    public string CheckUpdatesDescription => _localizer["Settings.CheckUpdates.Desc"];
-
     public string CheckNowLabel => _localizer["Settings.CheckNow"];
 
     public string DownloadLabel => _localizer["Update.Download"];
 
     public Visibility UpdatesVisibility => AppInfo.UpdatesEnabled ? Visibility.Visible : Visibility.Collapsed;
-
-    public Visibility UpdateLinkVisibility => UpdateUrl is null ? Visibility.Collapsed : Visibility.Visible;
-
-    public Uri? UpdateUri => Uri.TryCreate(UpdateUrl, UriKind.Absolute, out var uri) ? uri : null;
 
     public string CopyLabel => _localizer["Settings.Copy"];
 
@@ -256,30 +250,6 @@ public partial class SettingsViewModel : ObservableObject
 
         PersistSettings();
         App.MainWindow?.SetHotkeyEnabled(value);
-    }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(UpdateLinkVisibility), nameof(UpdateUri))]
-    public partial string? UpdateUrl { get; set; }
-
-    [ObservableProperty]
-    public partial string UpdateStatus { get; set; } = string.Empty;
-
-    [CommunityToolkit.Mvvm.Input.RelayCommand]
-    private async Task CheckNowAsync()
-    {
-        UpdateUrl = null;
-        UpdateStatus = _localizer["Update.Checking"];
-        var result = await _updateChecker.CheckAsync(AppVersion);
-        if (!result.Succeeded)
-            UpdateStatus = _localizer["Update.Failed"];
-        else if (result.IsNewer)
-        {
-            UpdateStatus = string.Format(_localizer["Update.Available"], result.Version);
-            UpdateUrl = result.Url;
-        }
-        else
-            UpdateStatus = _localizer["Update.UpToDate"];
     }
 
     private void PersistSettings()

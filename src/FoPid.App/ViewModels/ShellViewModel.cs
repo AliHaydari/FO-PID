@@ -18,7 +18,7 @@ public partial class ShellViewModel : ObservableObject
     private readonly PortCheckNavigationState _portCheckNav;
     private readonly ILocalizer _localizer;
     private readonly ISettingsStore _settingsStore;
-    private readonly IUpdateChecker _updateChecker;
+    public UpdateViewModel Updates { get; }
     private readonly IToastService _toast;
     private readonly PidLookupViewModel _pidLookup;
     private Type? _currentPageType;
@@ -59,32 +59,16 @@ public partial class ShellViewModel : ObservableObject
     [RelayCommand]
     private void ShowPortDetails() => SelectPage("PortCheck");
 
-    [ObservableProperty]
-    public partial bool IsUpdateBarOpen { get; set; }
-
-    [ObservableProperty]
-    public partial string UpdateMessage { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial Uri? UpdateUri { get; set; }
-
-    public string UpdateDownloadText => Loc["Update.Download"];
-
     public async Task CheckForUpdatesOnStartupAsync()
     {
         if (!AppInfo.UpdatesEnabled || !_settingsStore.Load().CheckForUpdatesOnStartup)
             return;
 
-        var result = await _updateChecker.CheckAsync(FoPid.Core.Versioning.AppVersionFormatter.FromAssembly(typeof(App).Assembly));
-        if (!result.Succeeded || !result.IsNewer)
-            return;
-
-        UpdateMessage = string.Format(Loc["Update.Available"], result.Version);
-        UpdateUri = Uri.TryCreate(result.Url, UriKind.Absolute, out var uri) ? uri : null;
-        IsUpdateBarOpen = true;
-        // The InfoBar is invisible while the window is hidden in the tray.
-        if (_settingsStore.Load().StartMinimizedToTray)
-            _toast.Show("FO-PID", UpdateMessage);
+        await Updates.CheckAsync(true);
+        if (_currentPageType == typeof(SettingsPage))
+            Updates.Dismiss();
+        if (Updates.HasUpdate && _settingsStore.Load().StartMinimizedToTray)
+            _toast.Show("FO-PID", Updates.AvailableLabel);
     }
 
     public ShellViewModel(
@@ -93,7 +77,7 @@ public partial class ShellViewModel : ObservableObject
         IDialogService dialogService,
         PortCheckNavigationState portCheckNav,
         ISettingsStore settingsStore,
-        IUpdateChecker updateChecker,
+        UpdateViewModel updates,
         IToastService toast,
         PidLookupViewModel pidLookup)
     {
@@ -105,7 +89,7 @@ public partial class ShellViewModel : ObservableObject
         };
         _toast = toast;
         _settingsStore = settingsStore;
-        _updateChecker = updateChecker;
+        Updates = updates;
         Loc = loc;
         _elevation = elevation;
         _dialogService = dialogService;

@@ -34,6 +34,11 @@ public sealed partial class MainWindow : Window
         ViewModel.RequestFrameNavigation += OnRequestFrameNavigation;
         ViewModel.RequestNavSelection += OnRequestNavSelection;
         ViewModel.PropertyChanged += OnViewModelPropertyChanged;
+        ViewModel.Updates.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == string.Empty)
+                ApplySettingsNavLabel();
+        };
         NavView.Loaded += (_, _) => ApplySettingsNavLabel(); // SettingsItem exists only after load
 
         App.GetService<IDialogService>().SetXamlRoot(Content.XamlRoot);
@@ -127,7 +132,10 @@ public sealed partial class MainWindow : Window
         if (NavView.SettingsItem is NavigationViewItem settingsItem)
         {
             settingsItem.Content = ViewModel.NavSettingsText;
-            AutomationProperties.SetName(settingsItem, ViewModel.NavSettingsText);
+            settingsItem.InfoBadge = ViewModel.Updates.HasUpdate ? new InfoBadge() : null;
+            AutomationProperties.SetName(settingsItem, ViewModel.Updates.HasUpdate
+                ? $"{ViewModel.NavSettingsText}, {ViewModel.Updates.AvailableLabel}"
+                : ViewModel.NavSettingsText);
             ToolTipService.SetToolTip(settingsItem, ViewModel.NavSettingsTip);
         }
     }
@@ -187,10 +195,14 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void ReviewUpdate_Click(object sender, RoutedEventArgs e) =>
+        NavView.SelectedItem = NavView.SettingsItem;
+
     private void NavView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
         if (args.IsSettingsSelected)
         {
+            ViewModel.Updates.Dismiss();
             NavigateTo(typeof(SettingsPage));
             return;
         }
