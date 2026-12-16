@@ -310,7 +310,14 @@ Use **All Ports** for "what is listening right now?", then open the suspicious r
 
 ### Identifying dotnet processes
 
-In **PID Lookup** (`Ctrl+4`), choose **Show dotnet processes**. Hosts with a TCP listener or bound UDP port appear first. The list also includes workers without sockets. Filter by project, path, PID or port. Choose the button again for a fresh snapshot.
+In **PID Lookup** (`Ctrl+4`), choose **Show dotnet processes** to include background workers without ports. Groups with a TCP listener or a bound UDP port appear first. Choose **Show port owners** to check all apps with those ports, including Node.js and native apps. The list and uptime reflect the time of the scan. Choose the same button again to refresh.
+
+Filter by project, path, parent, PID or port. The counters show how many processes in the snapshot match each filter. One process can appear in both filters.
+
+- **Possible duplicates** groups independent launches by project, DLL, script or executable path. The newest instance appears first. Matching relative paths may refer to different folders. Check the parent and ports before deciding whether you need both instances.
+- **Possible leftovers** shows identifiable apps with a known start time whose original parent exited, even if Windows has since reused the parent PID. An older start time or unavailable parent details alone do not trigger this flag.
+
+Both situations can be intentional. FO-PID never ends a process automatically.
 
 FO-PID uses the launch command to recognize entries such as `Shop.Api.dll`, `dotnet run --project Shop.csproj`, and `dotnet dnx Example.Tool`. If Windows hides the command or the target is ambiguous, use the PID, start time, ports and parent to tell instances apart. **Smart Search** and **All Ports** also match recognized file names for processes with sockets.
 

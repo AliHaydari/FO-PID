@@ -8,6 +8,48 @@ namespace FoPid.Core.Tests.Diagnostics;
 public sealed class ProcessLookupTests
 {
     [Fact]
+    public void Dotnet_snapshot_distinguishes_exited_and_reused_parents_from_unavailable_metadata()
+    {
+        var processes = new FakeProcessInspector();
+        var start = new DateTime(2025, 1, 1);
+        foreach (var pid in new[] { 10, 11, 12, 13, 14 })
+            processes.Processes[pid] = processes.Get(pid) with { Name = "dotnet", StartTime = start, ParentProcessId = pid + 10 };
+        processes.Processes[20] = processes.Get(20) with { Name = "devenv", StartTime = start.AddMinutes(-1) };
+        processes.Processes[21] = processes.Get(21) with { Name = "<exited>" };
+        processes.Processes[22] = processes.Get(22) with { Name = "new-process", StartTime = start.AddMinutes(1) };
+        processes.Processes[14] = processes.Get(14) with { ParentProcessId = 10 };
+
+        var rows = new ProcessLookup(processes, new FakeSocketTableProvider()).FindDotnet();
+
+        Assert.Equal([10, 11, 12, 13, 14], rows.Select(row => row.Process.ProcessId));
+        Assert.Equal([false, true, true, false, false], rows.Select(row => row.ParentExited));
+        Assert.Equal([20, null, null, null, 10], rows.Select(row => row.Parent?.Process.ProcessId));
+    }
+
+    [Fact]
+    public void Listeners_snapshot_combines_bound_ports_by_pid_and_skips_clients_and_exited_owners()
+    {
+        var processes = new FakeProcessInspector();
+        processes.Processes[10] = processes.Get(10) with { Name = "app", ParentProcessId = 11 };
+        processes.Processes[11] = processes.Get(11) with { Name = "shell" };
+        processes.Processes[12] = processes.Get(12) with { Name = "<exited>" };
+        var listener = new SocketOwner(PortProtocol.Tcp, "127.0.0.1", 5000, null, 0, TcpConnState.Listen, 10, false);
+        var udp = listener with { Protocol = PortProtocol.Udp, State = TcpConnState.Unknown };
+        var client = listener with { State = TcpConnState.Established };
+        var sockets = new FakeSocketTableProvider
+        {
+            Sockets = [listener, client, udp, client with { ProcessId = 11 }, listener with { ProcessId = 12 },
+                listener with { ProcessId = 0 }]
+        };
+
+        var row = Assert.Single(new ProcessLookup(processes, sockets).FindListeners());
+
+        Assert.Equal(10, row.Process.ProcessId);
+        Assert.Equal(11, row.Parent?.Process.ProcessId);
+        Assert.Equal([listener, udp], row.Sockets);
+    }
+
+    [Fact]
     public void Tree_excludes_reused_parent_and_child_pids_and_exited_processes()
     {
         var processes = new FakeProcessInspector();
