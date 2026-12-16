@@ -166,6 +166,20 @@ On a shared port, one matching owner is enough. **Wrong process** means all iden
 
 Profiles are stored in `profiles.json`. New and legacy ports default to **Report only**. **Edit** preserves labels and expectations for unchanged port and protocol pairs.
 
+#### Import a project
+
+1. Choose **Import project** and select a solution or project folder. FO-PID reads configuration files in its subfolders without running any project code.
+2. Review the suggested name and ports. Uncheck any entries you do not need, such as ports from another environment. Duplicate port and protocol pairs share one row with their service names.
+3. Choose **Create profile** to save the selection. Existing profiles are preserved. **Cancel** discards the preview. Use **Set expectations** to configure checks for the new profile.
+
+| File | Port sources |
+|---|---|
+| `launchSettings.json` | Application URLs, URL and HTTP/HTTPS port settings in launch environments, IIS Express and explicit container host ports |
+| `appsettings.json` and `appsettings.*.json` | Server URLs, HTTP/HTTPS ports and Kestrel endpoint URLs |
+| `compose*.yml` and `docker-compose*.yml` (also `.yaml`) | Published host ports in short or long syntax. For `5353:53/udp` the local result is `5353/UDP`. |
+
+This is a one-time scan of explicit ports across configurations. It skips variable substitutions, port ranges, container-only ports, linked folders, common build folders and files larger than 1 MiB. Only the profile name, port settings and service labels are saved.
+
 ### Verdict card
 
 After a check, a colored card shows a headline. FO-PID assigns one of eight verdicts:

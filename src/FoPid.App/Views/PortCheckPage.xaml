@@ -212,6 +212,10 @@
                                 Command="{x:Bind ViewModel.NewProfileCommand}" />
                             <Button
                                 VerticalAlignment="Bottom"
+                                Content="{x:Bind ViewModel.ImportProjectLabel, Mode=OneWay}"
+                                Command="{x:Bind ViewModel.ImportProjectCommand}" />
+                            <Button
+                                VerticalAlignment="Bottom"
                                 Content="{x:Bind ViewModel.ProfileEditLabel, Mode=OneWay}"
                                 Command="{x:Bind ViewModel.EditProfileCommand}"
                                 IsEnabled="{x:Bind ViewModel.HasSelectedProfile, Mode=OneWay}" />
@@ -220,6 +224,14 @@
                                 Content="{x:Bind ViewModel.ProfileDeleteLabel, Mode=OneWay}"
                                 Command="{x:Bind ViewModel.DeleteProfileCommand}"
                                 IsEnabled="{x:Bind ViewModel.HasSelectedProfile, Mode=OneWay}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8"
+                                    Visibility="{x:Bind ViewModel.ImportProjectCommand.IsRunning, Mode=OneWay}">
+                            <ProgressRing Width="20" Height="20"
+                                          IsActive="{x:Bind ViewModel.ImportProjectCommand.IsRunning, Mode=OneWay}"
+                                          AutomationProperties.Name="{x:Bind ViewModel.ImportProjectLabel, Mode=OneWay}" />
+                            <Button Content="{x:Bind ViewModel.ImportCancelLabel, Mode=OneWay}"
+                                    Command="{x:Bind ViewModel.ImportProjectCancelCommand}" />
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="8"
                                     Visibility="{x:Bind ViewModel.HasSelectedProfile, Mode=OneWay}">

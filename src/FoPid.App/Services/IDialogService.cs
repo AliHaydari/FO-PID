@@ -12,6 +12,10 @@ public interface IDialogService
 
     Task<bool> ConfigureProjectHealthAsync(ProjectProfile draft);
 
+    Task<string?> PickProjectFolderAsync();
+
+    Task<bool> PreviewImportAsync(ProjectProfile draft, int skipped, IReadOnlySet<string> existingNames);
+
     Task ShowMessageAsync(string title, string body, string closeLabel);
 
     Task ShowExceptionAsync(string title, string message, string copyLabel, string closeLabel);
