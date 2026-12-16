@@ -58,10 +58,28 @@
                             Command="{x:Bind ViewModel.Updates.CheckNowCommand}"
                             Content="{x:Bind ViewModel.CheckNowLabel, Mode=OneWay}" />
                     </Grid>
-                    <HyperlinkButton
-                        Content="{x:Bind ViewModel.DownloadLabel, Mode=OneWay}"
-                        NavigateUri="{x:Bind ViewModel.Updates.ReleaseUri, Mode=OneWay}"
-                        Visibility="{x:Bind ViewModel.Updates.HasUpdate, Mode=OneWay}" />
+                    <Expander
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Stretch"
+                        Header="{x:Bind ViewModel.Updates.NotesTitle, Mode=OneWay}"
+                        IsExpanded="{x:Bind ViewModel.Updates.HasUpdate, Mode=OneWay}"
+                        Visibility="{x:Bind ViewModel.Updates.HasRelease, Mode=OneWay}">
+                        <StackPanel Spacing="8">
+                            <ScrollViewer
+                                MaxHeight="240"
+                                HorizontalContentAlignment="Stretch"
+                                HorizontalScrollBarVisibility="Disabled">
+                                <TextBlock
+                                    Margin="0,0,12,0"
+                                    IsTextSelectionEnabled="True"
+                                    Text="{x:Bind ViewModel.Updates.Notes, Mode=OneWay}"
+                                    TextWrapping="Wrap" />
+                            </ScrollViewer>
+                            <HyperlinkButton
+                                Content="{x:Bind ViewModel.Updates.GitHubLabel, Mode=OneWay}"
+                                NavigateUri="{x:Bind ViewModel.Updates.ReleaseUri, Mode=OneWay}" />
+                        </StackPanel>
+                    </Expander>
                     <Grid ColumnSpacing="12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />

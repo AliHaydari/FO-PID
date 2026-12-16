@@ -20,23 +20,28 @@ public sealed class UpdateChecker : IUpdateChecker
 
             await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
             using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
-            var root = doc.RootElement;
-            if (IsTrue(root, "draft") || IsTrue(root, "prerelease"))
-                return new UpdateCheckResult(true, false, null, null);
-
-            var tag = root.GetProperty("tag_name").GetString();
-            var url = root.GetProperty("html_url").GetString();
-
-            if (!TryParse(tag, out _) || !TryParse(currentVersion, out _))
-                return new UpdateCheckResult(false, false, null, null);
-
-            return new UpdateCheckResult(true, IsNewer(tag!, currentVersion), tag!.TrimStart('v', 'V'), url);
+            return ParseRelease(doc.RootElement, currentVersion);
         }
         catch (Exception ex)
         {
             FileLogger.LogException("UpdateChecker", ex);
             return new UpdateCheckResult(false, false, null, null);
         }
+    }
+
+    public static UpdateCheckResult ParseRelease(JsonElement root, string currentVersion)
+    {
+        if (IsTrue(root, "draft") || IsTrue(root, "prerelease"))
+            return new(true, false, null, null);
+
+        var tag = root.GetProperty("tag_name").GetString();
+        if (!TryParse(tag, out _) || !TryParse(currentVersion, out _))
+            return new(false, false, null, null);
+
+        var body = root.TryGetProperty("body", out var notes) && notes.ValueKind == JsonValueKind.String
+            ? notes.GetString() : null;
+        var url = $"https://github.com/{AppInfo.UpdateRepository}/releases/tag/{Uri.EscapeDataString(tag!)}";
+        return new(true, IsNewer(tag!, currentVersion), tag!.TrimStart('v', 'V'), url, body);
     }
 
     public static bool IsNewer(string latestTag, string current) =>
@@ -56,7 +61,7 @@ public sealed class UpdateChecker : IUpdateChecker
 
     private static HttpClient CreateClient()
     {
-        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(25) };
         client.DefaultRequestHeaders.UserAgent.ParseAdd("FO-PID");
         client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         return client;

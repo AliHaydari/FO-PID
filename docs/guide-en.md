@@ -120,7 +120,7 @@ Press `Ctrl+K` to select the search box on any page. Submit with `Enter` or the 
 
 ### Update notice
 
-FO-PID checks GitHub for a new stable release on startup. A card appears at the bottom right in English or bottom left in Persian. Choose **View update** to open Settings or **Later** to dismiss the card. The badge on Settings stays visible while an update is available. Choose **Download** to open the release page on GitHub.
+FO-PID checks GitHub for a new stable release on startup. A card appears at the bottom right in English or bottom left in Persian. Choose **View update** to open Settings or **Later** to dismiss the card. The badge on Settings stays visible while an update is available. Open **What’s new** in Settings to read the latest release notes or follow **View on GitHub**. If startup checks are off, choose **Check now** to fetch the notes. When a translation is available, changing the display language switches the text immediately.
 
 ![Update notification and Settings badge](screenshots/update-notice-en.jpg)
 

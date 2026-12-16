@@ -110,8 +110,6 @@ public partial class SettingsViewModel : ObservableObject
 
     public string CheckNowLabel => _localizer["Settings.CheckNow"];
 
-    public string DownloadLabel => _localizer["Update.Download"];
-
     public Visibility UpdatesVisibility => AppInfo.UpdatesEnabled ? Visibility.Visible : Visibility.Collapsed;
 
     public string CopyLabel => _localizer["Settings.Copy"];

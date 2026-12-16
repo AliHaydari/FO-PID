@@ -53,6 +53,19 @@ public sealed class UpdateViewModelTests
     }
 
     [Fact]
+    public async Task SettingsShowsCurrentReleaseNotesInTheSelectedLanguageWithoutAnUpdate()
+    {
+        _checker.Result = _checker.Result with { IsNewer = false, Notes = "News\n<div dir=\"rtl\">اخبار</div>" };
+        await _updates.CheckAsync(false);
+        Assert.True(_updates.HasRelease);
+        Assert.False(_updates.HasUpdate);
+        Assert.Equal("News", _updates.Notes);
+        _loc.Language = AppLanguage.Persian;
+        Assert.Equal("اخبار", _updates.Notes);
+        Assert.Equal(1, _checker.Count);
+    }
+
+    [Fact]
     public async Task TrayStartupKeepsSystemNotification()
     {
         _store.Load().StartMinimizedToTray = true;

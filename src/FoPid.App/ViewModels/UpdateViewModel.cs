@@ -34,6 +34,18 @@ public partial class UpdateViewModel : ObservableObject
     public string AvailableLabel => _loc.Format("Update.Available", _latest?.Version ?? "");
     public bool HasUpdate => _latest?.IsNewer == true;
     public Uri? ReleaseUri => Uri.TryCreate(_latest?.Url, UriKind.Absolute, out var uri) ? uri : null;
+    public bool HasRelease => ReleaseUri != null;
+    public string NotesTitle => _loc.Format("Update.NotesTitle", _latest?.Version ?? "");
+    public string GitHubLabel => _loc["Update.GitHub"];
+    public string Notes
+    {
+        get
+        {
+            var text = ReleaseNotes.Format(_latest?.Notes, _loc.Language);
+            return text.Length == 0 ? _loc["Update.NoNotes"] : text;
+        }
+    }
+
     public string Status => IsChecking ? _loc["Update.Checking"] : _latest switch
     {
         null => InstalledLabel,
