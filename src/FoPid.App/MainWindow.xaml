@@ -28,7 +28,7 @@
                 Grid.Column="0"
                 Margin="0,0,16,0"
                 VerticalAlignment="Center"
-                Style="{StaticResource CaptionTextBlockStyle}"
+                Style="{StaticResource AppCaptionStyle}"
                 Text="{x:Bind ViewModel.AppTitleText, Mode=OneWay}" />
             <Button
                 x:Name="ElevationBadge"
@@ -79,12 +79,12 @@
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                             <TextBlock
                                 AutomationProperties.LiveSetting="Polite"
-                                Style="{StaticResource BodyStrongTextBlockStyle}"
+                                Style="{StaticResource StrongTextStyle}"
                                 Text="{x:Bind ViewModel.Updates.AvailableLabel, Mode=OneWay}"
                                 TextWrapping="Wrap" />
                             <TextBlock
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Style="{StaticResource AppCaptionStyle}"
                                 Text="{x:Bind ViewModel.Updates.InstalledLabel, Mode=OneWay}" />
                         </StackPanel>
                     </Grid>
@@ -97,7 +97,7 @@
                             HorizontalAlignment="Stretch"
                             Click="ReviewUpdate_Click"
                             Content="{x:Bind ViewModel.Updates.ReviewLabel, Mode=OneWay}"
-                            Style="{StaticResource AccentButtonStyle}" />
+                            Style="{StaticResource PrimaryButtonStyle}" />
                         <Button
                             Grid.Column="1"
                             MinWidth="88"
@@ -232,7 +232,7 @@
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="{x:Bind Label}" FlowDirection="LeftToRight" FontFamily="Consolas" />
+                                <TextBlock Text="{x:Bind Label}" FlowDirection="LeftToRight" FontFamily="{StaticResource TechnicalFontFamily}" />
                                 <FontIcon Grid.Column="1" Glyph="{x:Bind Glyph}" FontSize="16" />
                                 <TextBlock Grid.Column="2" Text="{x:Bind Verdict}" />
                                 <TextBlock Grid.Column="3" Text="{x:Bind Owner}" TextWrapping="Wrap"

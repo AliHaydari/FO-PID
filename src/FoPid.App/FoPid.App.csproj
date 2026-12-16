@@ -35,6 +35,7 @@
   <ItemGroup>
     <!-- Loaded from disk at runtime for the window and tray icon. -->
     <Content Include="Assets\appicon.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Assets\Fonts\Vazirmatn-NL.ttf;Assets\Fonts\OFL.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\FoPid.Core\FoPid.Core.csproj" />

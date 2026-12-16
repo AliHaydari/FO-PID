@@ -24,8 +24,8 @@
                     <TextBlock Text="{x:Bind Finding}" TextWrapping="Wrap" FontWeight="SemiBold"
                                Foreground="{ThemeResource SystemFillColorCautionBrush}"
                                Visibility="{x:Bind Finding, Converter={StaticResource TextToVis}}" />
-                    <TextBlock Text="{x:Bind Summary}" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" />
-                    <TextBlock Text="{x:Bind Context}" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
+                    <TextBlock Text="{x:Bind Summary}" TextWrapping="Wrap" Style="{StaticResource AppCaptionStyle}" />
+                    <TextBlock Text="{x:Bind Context}" TextWrapping="Wrap" Style="{StaticResource AppCaptionStyle}"
                                Visibility="{x:Bind Context, Converter={StaticResource TextToVis}}" />
                     <TextBlock
                         Text="{x:Bind Target}"
@@ -46,7 +46,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="{x:Bind ViewModel.Title}" />
+        <TextBlock Style="{StaticResource PageTitleStyle}" Text="{x:Bind ViewModel.Title}" />
         <Grid Grid.Row="1" ColumnSpacing="8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" MaxWidth="180" />
@@ -56,6 +56,8 @@
             </Grid.ColumnDefinitions>
             <TextBox
                 x:Name="PidBox"
+                FontFamily="{StaticResource TechnicalFontFamily}"
+                HeaderTemplate="{StaticResource NumericHeaderTemplate}"
                 Header="{x:Bind ViewModel.PidLabel}"
                 AutomationProperties.Name="{x:Bind ViewModel.PidLabel}"
                 FlowDirection="LeftToRight"
@@ -66,7 +68,7 @@
             <Button
                 Grid.Column="1"
                 VerticalAlignment="Bottom"
-                Style="{StaticResource AccentButtonStyle}"
+                Style="{StaticResource PrimaryButtonStyle}"
                 Content="{x:Bind ViewModel.SearchLabel}"
                 Command="{x:Bind ViewModel.LookupCommand}"
                 IsEnabled="{x:Bind ViewModel.CanLookup, Mode=OneWay}" />
@@ -94,7 +96,7 @@
                     <RadioButton Content="{x:Bind ViewModel.LeftoversLabel, Mode=OneWay}" />
                 </RadioButtons>
                 <TextBlock Text="{x:Bind ViewModel.ReviewHint}" TextWrapping="Wrap"
-                           Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                           Style="{StaticResource AppCaptionStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             </StackPanel>
             <TextBlock Text="{x:Bind ViewModel.FilterNotice, Mode=OneWay}"
                        Visibility="{x:Bind ViewModel.FilterNotice, Mode=OneWay, Converter={StaticResource TextToVis}}" />
@@ -124,7 +126,7 @@
             <ListView.Header>
                 <StackPanel Spacing="12">
                     <TextBlock
-                        Style="{StaticResource SubtitleTextBlockStyle}"
+                        Style="{StaticResource PageSubtitleStyle}"
                         Text="{x:Bind ViewModel.Heading, Mode=OneWay}"
                         TextWrapping="Wrap"
                         IsTextSelectionEnabled="True" />
@@ -160,12 +162,12 @@
                         Text="{x:Bind ViewModel.ActionNotice, Mode=OneWay}"
                         TextWrapping="Wrap"
                         Visibility="{x:Bind ViewModel.ActionNotice, Mode=OneWay, Converter={StaticResource TextToVis}}" />
-                    <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="{x:Bind ViewModel.TreeLabel}" />
+                    <TextBlock Style="{StaticResource PageSubtitleStyle}" Text="{x:Bind ViewModel.TreeLabel}" />
                     <ItemsControl ItemsSource="{x:Bind ViewModel.Tree, Mode=OneWay}"
                                   ItemTemplate="{StaticResource ProcessLinkTemplate}" />
                     <TextBlock
                         Margin="0,8,0,0"
-                        Style="{StaticResource SubtitleTextBlockStyle}"
+                        Style="{StaticResource PageSubtitleStyle}"
                         Text="{x:Bind ViewModel.SocketsLabel}" />
                     <TextBlock
                         Text="{x:Bind ViewModel.SocketNotice, Mode=OneWay}"
@@ -183,7 +185,7 @@
                         <TextBlock
                             FlowDirection="LeftToRight"
                             VerticalAlignment="Center"
-                            FontFamily="Cascadia Mono, Consolas"
+                            FontFamily="{StaticResource TechnicalFontFamily}"
                             Text="{x:Bind Text}"
                             TextWrapping="Wrap"
                             IsTextSelectionEnabled="True" />

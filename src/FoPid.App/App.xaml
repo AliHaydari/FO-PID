@@ -7,6 +7,46 @@
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
+            <!-- The Non-Latin face leaves English and ASCII digits to Segoe. -->
+            <FontFamily x:Key="ContentControlThemeFontFamily">ms-appx:///Assets/Fonts/Vazirmatn-NL.ttf#Vazirmatn NL, Segoe UI Variable Text, Segoe UI</FontFamily>
+            <FontFamily x:Key="TechnicalFontFamily">Cascadia Mono, Consolas, ms-appx:///Assets/Fonts/Vazirmatn-NL.ttf#Vazirmatn NL</FontFamily>
+            <DataTemplate x:Key="NumericHeaderTemplate">
+                <TextBlock Text="{Binding}" FontSize="14" FontFamily="{StaticResource ContentControlThemeFontFamily}" />
+            </DataTemplate>
+            <Style TargetType="NumberBox">
+                <Setter Property="HeaderTemplate" Value="{StaticResource NumericHeaderTemplate}" />
+                <Setter Property="FontFamily" Value="{StaticResource TechnicalFontFamily}" />
+            </Style>
+            <Style x:Key="PageSubtitleStyle" TargetType="TextBlock" BasedOn="{StaticResource SubtitleTextBlockStyle}">
+                <Setter Property="FontFamily" Value="{StaticResource ContentControlThemeFontFamily}" />
+            </Style>
+            <Style x:Key="StrongTextStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+                <Setter Property="FontFamily" Value="{StaticResource ContentControlThemeFontFamily}" />
+            </Style>
+            <Style x:Key="AppCaptionStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="FontFamily" Value="{StaticResource ContentControlThemeFontFamily}" />
+                <Setter Property="FontSize" Value="13" />
+            </Style>
+            <Style TargetType="TextBlock">
+                <Setter Property="FontFamily" Value="{StaticResource ContentControlThemeFontFamily}" />
+            </Style>
+            <Style x:Key="PageTitleStyle" TargetType="TextBlock" BasedOn="{StaticResource TitleTextBlockStyle}">
+                <Setter Property="FontFamily" Value="{StaticResource ContentControlThemeFontFamily}" />
+                <Setter Property="FontWeight" Value="Bold" />
+            </Style>
+            <Style TargetType="NavigationViewItem">
+                <Setter Property="FontFamily" Value="{StaticResource ContentControlThemeFontFamily}" />
+                <Setter Property="FontWeight" Value="Medium" />
+            </Style>
+            <Style TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="FontWeight" Value="Medium" />
+            </Style>
+            <Style TargetType="ToggleButton" BasedOn="{StaticResource DefaultToggleButtonStyle}">
+                <Setter Property="FontWeight" Value="Medium" />
+            </Style>
+            <Style x:Key="PrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
+                <Setter Property="FontWeight" Value="Medium" />
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

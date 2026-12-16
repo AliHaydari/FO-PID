@@ -64,6 +64,7 @@ FO-PID combines live sockets, all four exclusion tables (TCP/UDP x IPv4/IPv6), r
 
 - Windows 10 version 1809 or later, or Windows 11 (x64)
 - Running a release needs nothing else (self-contained, runtime included)
+- The app bundles [Vazirmatn NL v33.003](https://github.com/rastikerdar/vazirmatn/releases/tag/v33.003) for Persian text under the [SIL Open Font License](src/FoPid.App/Assets/Fonts/OFL.txt). No font installation is required.
 - To build from source, install the .NET 10 SDK. NuGet restores Windows App SDK 2.7. Only the installer requires Inno Setup 6.3 or later.
 - Administrator rights are optional: diagnosis works without them, but some details (owning process, services, http.sys, firewall) and all fixes that change the system need elevation
 

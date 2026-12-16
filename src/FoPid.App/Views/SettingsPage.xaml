@@ -13,7 +13,7 @@
         </Style>
         <Style
             x:Key="SettingsDescriptionStyle"
-            BasedOn="{StaticResource CaptionTextBlockStyle}"
+            BasedOn="{StaticResource AppCaptionStyle}"
             TargetType="TextBlock">
             <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
             <Setter Property="TextWrapping" Value="Wrap" />
@@ -33,7 +33,7 @@
             Spacing="8">
             <TextBlock
                 Margin="0,0,0,8"
-                Style="{StaticResource TitleTextBlockStyle}"
+                Style="{StaticResource PageTitleStyle}"
                 Text="{x:Bind ViewModel.Title, Mode=OneWay}" />
 
             <Border Style="{StaticResource SettingsCardStyle}" Visibility="{x:Bind ViewModel.UpdatesVisibility}">
@@ -46,7 +46,7 @@
                         </Grid.ColumnDefinitions>
                         <FontIcon Glyph="&#xE895;" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind ViewModel.Updates.Title, Mode=OneWay}" />
+                            <TextBlock Style="{StaticResource StrongTextStyle}" Text="{x:Bind ViewModel.Updates.Title, Mode=OneWay}" />
                             <TextBlock
                                 AutomationProperties.LiveSetting="Polite"
                                 Style="{StaticResource SettingsDescriptionStyle}"
@@ -71,7 +71,7 @@
                     <Button
                         Command="{x:Bind ViewModel.Updates.InstallCommand}"
                         Content="{x:Bind ViewModel.Updates.InstallLabel, Mode=OneWay}"
-                        Style="{StaticResource AccentButtonStyle}"
+                        Style="{StaticResource PrimaryButtonStyle}"
                         Visibility="{x:Bind ViewModel.Updates.ShowInstallButton, Mode=OneWay}" />
                     <Button
                         Command="{x:Bind ViewModel.Updates.CancelCommand}"
@@ -139,7 +139,7 @@
 
             <TextBlock
                 Margin="0,8,0,0"
-                Style="{StaticResource SubtitleTextBlockStyle}"
+                Style="{StaticResource PageSubtitleStyle}"
                 Text="{x:Bind ViewModel.AppearanceSectionLabel, Mode=OneWay}" />
 
             <Border Style="{StaticResource SettingsCardStyle}">
@@ -201,7 +201,7 @@
 
             <TextBlock
                 Margin="0,16,0,0"
-                Style="{StaticResource SubtitleTextBlockStyle}"
+                Style="{StaticResource PageSubtitleStyle}"
                 Text="{x:Bind ViewModel.BehaviorSectionLabel, Mode=OneWay}" />
 
             <Border Style="{StaticResource SettingsCardStyle}">
@@ -321,7 +321,7 @@
 
             <TextBlock
                 Margin="0,16,0,0"
-                Style="{StaticResource SubtitleTextBlockStyle}"
+                Style="{StaticResource PageSubtitleStyle}"
                 Text="{x:Bind ViewModel.ShortcutsSectionLabel, Mode=OneWay}" />
 
             <Border Style="{StaticResource SettingsCardStyle}">
@@ -349,7 +349,7 @@
                                         CornerRadius="4"
                                         FlowDirection="LeftToRight">
                                         <TextBlock
-                                            FontFamily="Consolas"
+                                            FontFamily="{StaticResource TechnicalFontFamily}"
                                             Text="{x:Bind Keys}" />
                                     </Border>
                                 </Grid>
@@ -361,7 +361,7 @@
 
             <TextBlock
                 Margin="0,16,0,0"
-                Style="{StaticResource SubtitleTextBlockStyle}"
+                Style="{StaticResource PageSubtitleStyle}"
                 Text="{x:Bind ViewModel.AboutLabel, Mode=OneWay}" />
 
             <Border Style="{StaticResource SettingsCardStyle}">
