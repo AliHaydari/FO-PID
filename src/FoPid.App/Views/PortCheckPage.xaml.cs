@@ -29,6 +29,8 @@ public sealed partial class PortCheckPage : Page
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         App.GetService<IDialogService>().SetXamlRoot(XamlRoot);
+        if (ViewModel.IsProjectWatching)
+            ProfilesExpander.IsExpanded = true;
         PortBox.Focus(FocusState.Programmatic);
         ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
         ViewModel.PropertyChanged += OnViewModelPropertyChanged;

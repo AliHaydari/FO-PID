@@ -80,7 +80,11 @@ public sealed partial class MainWindow : Window
             e.Cancel = true;
             appWindow.Hide();
         };
-        Closed += (_, _) => _tray.Dispose();
+        Closed += (_, _) =>
+        {
+            App.GetService<PortCheckViewModel>().StopProfileCheck();
+            _tray.Dispose();
+        };
 
         _ = ViewModel.CheckForUpdatesOnStartupAsync();
     }
@@ -102,6 +106,7 @@ public sealed partial class MainWindow : Window
     public void ExitApplication()
     {
         _isExiting = true;
+        App.GetService<PortCheckViewModel>().StopProfileCheck();
         _tray.Dispose();
         Application.Current.Exit();
     }
