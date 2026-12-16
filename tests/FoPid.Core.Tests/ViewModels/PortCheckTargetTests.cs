@@ -67,6 +67,26 @@ public sealed class PortCheckTargetTests
     }
 
     [Fact]
+    public async Task Changing_language_refreshes_existing_port_and_system_warnings()
+    {
+        var data = new DiagnosticTestHarness();
+        data.DynamicRanges.Ranges = [new(PortProtocol.Tcp, false, 8000, 1000)];
+        var vm = Create(data.CreateEngine().DiagnoseAsync(8081, PortProtocol.Tcp, TestContext.Current.CancellationToken));
+        await vm.CheckCommand.ExecuteAsync(null);
+        var diagnosis = vm.Diagnosis;
+        Assert.Equal("Port inside dynamic range", Assert.Single(vm.HealthWarnings).Title);
+
+        vm.Loc.Language = AppLanguage.Persian;
+
+        Assert.Same(diagnosis, vm.Diagnosis);
+        var warning = Assert.Single(vm.HealthWarnings);
+        Assert.Equal("پورت داخل بازه پویا", warning.Title);
+        Assert.Contains("پورت 8081", warning.Detail);
+        Assert.Equal("رزرو دائم پورت", warning.ActionTitle);
+        Assert.Equal("بازه پویا TCP غیرعادی", Assert.Single(vm.SystemWarnings).Title);
+    }
+
+    [Fact]
     public async Task Changing_the_target_disables_the_report_commands()
     {
         var vm = Create(Task.FromResult(await Diagnose(8081, PortProtocol.Tcp)));
@@ -173,7 +193,7 @@ public sealed class PortCheckTargetTests
                     tick.TrySetResult();
             };
             vm.IsWatching = true;
-            await tick.Task.WaitAsync(TimeSpan.FromSeconds(15));
+            await tick.Task.WaitAsync(TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken);
             Assert.Same(current, vm.Diagnosis);
             Assert.True(vm.FwCritical);
             Assert.Equal(notifications, toast.Count);

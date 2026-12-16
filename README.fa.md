@@ -14,7 +14,7 @@
 [![Latest release](https://img.shields.io/github/v/release/AliHaydari/FO-PID?label=release)](https://github.com/AliHaydari/FO-PID/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-<img src="docs/screenshots/port-check-fa-dark.png" alt="FO-PID بررسی پورت" width="860">
+<img src="docs/screenshots/port-check-fa-dark.jpg" alt="FO-PID بررسی پورت" width="860">
 
 [راهنمای کامل](docs/guide-fa.md) · [دریافت](https://github.com/AliHaydari/FO-PID/releases/latest)
 
@@ -29,9 +29,13 @@
 - [نصب](#نصب)
 - [شروع سریع](#شروع-سریع)
 - [امکانات به‌تفصیل](#امکانات-بهتفصیل)
+  - [حالت فشرده](#حالت-فشرده)
+  - [جست‌وجوی هوشمند](#جستوجوی-هوشمند)
   - [بررسی پورت](#بررسی-پورت)
+  - [پروفایل‌ها، سلامت پروژه، پایش و وارد کردن پروژه](docs/guide-fa.md#پروفایلها-و-بررسی-سلامت-پروژه)
   - [همه پورت‌ها](#همه-پورتها)
   - [اسکن بازه](#اسکن-بازه)
+  - [جست‌وجو با PID](#جستوجو-با-pid)
   - [داکر و WSL](#داکر-و-wsl)
   - [تنظیمات](#تنظیمات)
   - [سینی سیستم، کلید میان‌بر، تک‌نمونه، به‌روزرسانی](#سینی-سیستم-کلید-میانبر-تکنمونه-بهروزرسانی)
@@ -64,10 +68,12 @@ FO-PID سوکت‌های زنده، هر چهار جدول استثنا (TCP/UDP
 
 - Windows 10 نسخه 1809 یا بالاتر، یا Windows 11 (x64)
 - برای اجرای نسخه منتشرشده چیز دیگری لازم نیست (self-contained است و runtime همراه دارد)
-- ساخت از سورس: .NET 10 SDK (پروژه به Windows App SDK 1.8 ارجاع دارد؛ Inno Setup 6.3+ فقط برای نصب‌کننده)
+- برای ساخت از سورس، ‎.NET 10 SDK‎ را نصب کنید. NuGet بسته‌های Windows App SDK 2.7 را دریافت می‌کند. فقط برای ساخت نصب‌کننده به Inno Setup 6.3 یا بالاتر نیاز دارید.
 - دسترسی مدیر اختیاری است: تشخیص بدون آن کار می‌کند، اما برخی جزئیات (فرآیند مالک، سرویس‌ها، http.sys، فایروال) و همه اصلاح‌های تغییردهنده سیستم به ارتقا نیاز دارند
 
 ## نصب
+
+این README و راهنماها مربوط به کد همان شاخه یا تگی هستند که می‌بینید. برای خواندن راهنمای [نسخهٔ منتشرشده](https://github.com/AliHaydari/FO-PID/releases/latest)، تگ همان نسخه را باز کنید.
 
 از صفحه [Releases](https://github.com/AliHaydari/FO-PID/releases) دریافت کنید:
 
@@ -92,6 +98,8 @@ FO-PID سوکت‌های زنده، هر چهار جدول استثنا (TCP/UDP
 
 ### حالت فشرده
 
+![نتیجهٔ بررسی پورت در حالت فشرده](docs/screenshots/compact-fa-dark.jpg)
+
 با `Ctrl+M` در پنجره‌ای کوچک کنار ویرایشگر کد، یک پورت TCP یا UDP را بررسی یا پایش کنید. با **همیشه روی صفحه** پنجره بالای پنجره‌های دیگر می‌ماند. برای دیدن نتیجهٔ کامل **مشاهدهٔ جزئیات** را بزنید یا با `Ctrl+M` به صفحهٔ قبلی برگردید. تغییر حالت، پایش را متوقف نمی‌کند.
 
 ### جست‌وجوی هوشمند
@@ -107,10 +115,11 @@ FO-PID سوکت‌های زنده، هر چهار جدول استثنا (TCP/UDP
 | `8000-8100` | اسکن سریع بازه، با امکان افزودن پسوند `/udp` |
 | `5432, 6379, 53/udp` | بررسی چند پورت بدون ذخیرهٔ پروفایل، با امکان انتخاب هر ردیف برای دیدن جزئیات |
 | `Bind for 0.0.0.0:8080 failed` | استخراج پورت محلی از متن خطا |
+| `0.0.0.0:5353->53/udp` | بررسی پورت منتشرشدهٔ داکر روی ویندوز، یعنی `5353/UDP` |
 
 ### بررسی پورت
 
-![بررسی پورت](docs/screenshots/port-check-fa-dark.png)
+![بررسی پورت](docs/screenshots/port-check-fa-dark.jpg)
 
 پورت و پروتکل را وارد کنید تا FO-PID تشخیص کامل انجام دهد (بودجه حدود ۱۰ ثانیه؛ شکست یک منبع داده هرگز کل تشخیص را متوقف نمی‌کند).
 
@@ -145,13 +154,13 @@ FO-PID سوکت‌های زنده، هر چهار جدول استثنا (TCP/UDP
 
 **بخش‌های شواهد.** فرآیندهای دارای پورت (با پایان کار، پایان درخت فرآیند، باز کردن محل فایل، کپی PID، کپی خط فرمان)، اتصالات سوکت، نتایج آزمایش bind (`10048` در حال استفاده / `10013` رد شد)، بازه‌های مستثنی منطبق (مدیریت‌شده بله/خیر)، ثبت‌های HTTP.SYS، URL ACL / portproxy / رزرو رجیستری، **فایروال** (وضعیت، پروفایل‌های فعال، قوانین منطبق) و جزئیات تشخیصی.
 
-![شواهد](docs/screenshots/port-check-evidence.png)
+![شواهد](docs/screenshots/port-check-evidence.jpg)
 
 **علاقه‌مندی‌ها، اخیر، پروفایل‌ها.**
 
 در **پروفایل‌ها و بررسی سلامت پروژه**، **وارد کردن پروژه** را بزنید و پوشهٔ Solution را انتخاب کنید. برنامه پورت‌ها را از تنظیمات اجرای دات‌نت، appsettings و Docker Compose پیدا می‌کند. در پیش‌نمایش، پورت‌های دلخواه را برای ذخیره در یک پروفایل جدید انتخاب کنید. [راهنمای وارد کردن پروژه](docs/guide-fa.md#وارد-کردن-پروژه)
 - کلید **علاقه‌مندی** پورت/پروتکل را با برچسب ذخیره می‌کند؛ دکمه‌ها زیر ورودی نمایش داده می‌شوند (شش پیش‌فرض: Cosmos DB Emulator ‏8081، PostgreSQL ‏5432، SQL Server ‏1433، Redis ‏6379، ASP.NET Core ‏5000/7001).
-- **اخیر** آخرین ۸ بررسی همان نشست را نگه می‌دارد.
+- **اخیر** حداکثر هشت ترکیب متفاوت پورت و پروتکل را در همین نشست نگه می‌دارد. جدیدترین مورد اول است.
 - در **پروفایل‌ها و بررسی سلامت پروژه** پورت‌های پروژه را ذخیره کنید و با **تنظیم وضعیت مورد انتظار** به هر پورت نام و شرط بدهید. مثلاً پورت `5432` برای PostgreSQL باید فعال و پورت `5000` برای API باید آزاد باشد. **بررسی همه** آمادگی پروژه، وضعیت واقعی و مالک پورت‌ها را نشان می‌دهد. پورت‌های قبلی به‌طور پیش‌فرض «فقط گزارش» هستند و در نتیجهٔ آمادگی اثری ندارند. در حالت **باید فعال باشد**، می‌توانید در **پردازش مورد انتظار** نامی مثل `postgres.exe` یا `Orders.Api.dll` بنویسید تا مالک پورت بررسی شود. نام سرویس فقط برای نمایش است.
 
 **بررسی سلامت HTTP** را می‌توانید در **تنظیم وضعیت مورد انتظار** برای سرویس TCP با شرط **باید فعال باشد** و مسیری مثل `/health` فعال کنید. **بررسی همه** و **پایش پروژه** کد HTTP و زمان پاسخ را نشان می‌دهند. سرویس محلی باید ظرف سه ثانیه پاسخی از خانوادهٔ `2xx` بدهد تا سالم محسوب شود.
@@ -164,15 +173,17 @@ FO-PID سوکت‌های زنده، هر چهار جدول استثنا (TCP/UDP
 
 ### همه پورت‌ها
 
-![همه پورت‌ها](docs/screenshots/all-ports.png)
+![همه پورت‌ها](docs/screenshots/all-ports.jpg)
 
 جدول زنده و مجازی‌سازی‌شده همه سوکت‌های TCP/UDP: جستجو بر اساس پورت، فرآیند یا PID، فیلتر پروتکل، **فقط در حال گوش دادن**، **بازخوانی خودکار (۵ ثانیه)** و مرتب‌سازی با هر ستون (پورت، پروتکل، آدرس، وضعیت، فرآیند، PID، سرویس‌ها). **گرفتن اسنپ‌شات** و سپس **نمایش تغییرات**، سوکت‌هایی را که از زمان اسنپ‌شات **جدید** یا **حذف‌شده** هستند علامت می‌زند. دوبار کلیک (یا `Enter`) ردیف را در بررسی پورت باز می‌کند؛ راست‌کلیک یا **…** جست‌وجو با PID، پایان کار، کپی PID و باز کردن محل فایل را می‌دهد. از آن برای دیدن اینکه همین الان چه چیزی در حال گوش دادن است استفاده کنید.
 
 ### اسکن بازه
 
-![اسکن بازه](docs/screenshots/range-scan-fa-dark.png)
+![اسکن بازه](docs/screenshots/range-scan-fa-dark.jpg)
 
-بازه «از–تا» را برای پورت‌های **در حال استفاده** و **مستثنی** اسکن می‌کند و کاشی‌های رنگی و خلاصه نشان می‌دهد. حالت پیش‌فرض سریع است (جدول سوکت + بازه‌های مستثنی) و بقیه را **در جدول نیست** گزارش می‌کند (سوکت‌های TIME_WAIT فعال محسوب نمی‌شوند)؛ **آزمایش عمیق (bind)** هر پورت را لحظه‌ای bind می‌کند، **آزاد** بودن را تأیید می‌کند و حداکثر 2000 پورت است. **فقط مشکلات را نشان بده** (پیش‌فرض روشن) کاشی‌های آزاد / در جدول نیست را پنهان می‌کند. با کلیک روی کاشی، آن پورت در بررسی پورت باز می‌شود (چند پورت مستثنیِ پشت‌سرهم یک کاشی بازه‌ای می‌شوند و کلیک روی آن، اولین پورت بازه را باز می‌کند)؛ `Esc` لغو می‌کند. از آن برای یافتن یک بلوک پورت آزاد یا تشخیص بلوک‌های مستثنی استفاده کنید.
+اسکن سریع جدول سوکت و بازه‌های مستثنی را بررسی می‌کند. سوکت‌های TIME_WAIT را نادیده می‌گیرد و برای بقیهٔ پورت‌ها وضعیت **در جدول نیست** را نشان می‌دهد. **آزمایش عمیق (bind)** حداکثر ۲۰۰۰ پورت اول بازه را بررسی می‌کند. برنامه فقط برای پورت‌های باقی‌مانده عمل bind را به‌طور موقت امتحان می‌کند. اگر همهٔ تلاش‌ها موفق باشند، وضعیت پورت **آزاد** می‌شود.
+
+برای دیدن پورت‌های آزاد و پورت‌هایی که در جدول نیستند، **فقط مشکلات را نشان بده** را خاموش کنید. با انتخاب هر کاشی، پورت در صفحهٔ بررسی پورت باز می‌شود. پورت‌های مستثنیِ پشت سر هم یک کاشی مشترک دارند که اولین پورت بازه را باز می‌کند. برای لغو اسکن `Esc` را بزنید.
 
 ### جست‌وجو با PID
 
@@ -192,7 +203,7 @@ FO-PID سوکت‌های زنده، هر چهار جدول استثنا (TCP/UDP
 
 ### تنظیمات
 
-![تنظیمات](docs/screenshots/settings.png)
+![تنظیمات](docs/screenshots/settings.jpg)
 
 - **ظاهر:** زبان (English / فارسی، با چیدمان راست‌به‌چپ) و پوسته (سیستم / روشن / تیره).
 - **رفتار:** همیشه با دسترسی مدیر اجرا شود، قبل از خاتمه فرآیند تأیید شود (پیش‌فرض روشن؛ تأیید پایان کار در همه پورت‌ها و اقدام‌های کم‌ریسک را کنترل می‌کند، ولی بررسی پورت همیشه پیش از پایان دادن به فرآیند تأیید می‌گیرد)، بستن به سینی سیستم، شروع به‌صورت کوچک‌شده در سینی، کلید میان‌بر سراسری Ctrl+Alt+P (پیش‌فرض روشن)، بررسی به‌روزرسانی هنگام شروع (پیش‌فرض روشن) با دکمه **بررسی اکنون**.
@@ -247,15 +258,15 @@ fopid-cli --help | --version
 | `Ctrl+K` | رفتن به جست‌وجوی هوشمند در هر صفحه |
 | `Ctrl+M` | جابه‌جایی بین حالت فشرده و کامل |
 | `Ctrl+Shift+C` | کپی گزارش به‌صورت Markdown (بررسی پورت) |
-| `Esc` | لغو اسکن (اسکن بازه) |
+| `Esc` | پاک کردن جست‌وجوی هوشمند وقتی نشانگر در کادر آن است، یا لغو اسکن بازه |
 
 ## گالری تصاویر
 
 | | | |
 |---|---|---|
-| <img src="docs/screenshots/port-check-evidence.png" alt="Evidence" width="280"> | <img src="docs/screenshots/all-ports.png" alt="All Ports" width="280"> | <img src="docs/screenshots/range-scan.png" alt="Range Scan" width="280"> |
+| <img src="docs/screenshots/port-check-evidence.jpg" alt="Evidence" width="280"> | <img src="docs/screenshots/all-ports.jpg" alt="All Ports" width="280"> | <img src="docs/screenshots/range-scan.jpg" alt="Range Scan" width="280"> |
 | شواهد و هشدارها | همه پورت‌ها | اسکن بازه |
-| <img src="docs/screenshots/settings.png" alt="Settings" width="280"> | <img src="docs/screenshots/port-check-fa-dark.png" alt="Persian dark Port Check" width="280"> | <img src="docs/screenshots/range-scan-fa-dark.png" alt="Persian dark Range Scan" width="280"> |
+| <img src="docs/screenshots/settings.jpg" alt="Settings" width="280"> | <img src="docs/screenshots/port-check-fa-dark.jpg" alt="Persian dark Port Check" width="280"> | <img src="docs/screenshots/range-scan-fa-dark.jpg" alt="Persian dark Range Scan" width="280"> |
 | تنظیمات | رابط فارسی، تم تیره | رابط فارسی، تم تیره |
 
 ## پرسش‌های متداول و رفع اشکال
@@ -324,20 +335,22 @@ netsh int ipv6 set dynamicport tcp start=49152 num=16384
 <div dir="ltr">
 
 ```powershell
-dotnet restore FO-PID.sln
-dotnet build FO-PID.sln -c Debug
+dotnet restore FO-PID.sln -p:Platform=x64
+dotnet build FO-PID.sln -c Debug -p:Platform=x64
 
 # Unit tests (exclude live integration tests)
-dotnet test tests\FoPid.Core.Tests\FoPid.Core.Tests.csproj --filter "Category!=Integration"
+dotnet test tests\FoPid.Core.Tests\FoPid.Core.Tests.csproj -p:Platform=x64 --filter "Category!=Integration"
 
 # Integration tests against the live machine
-dotnet test tests\FoPid.Core.Tests\FoPid.Core.Tests.csproj --filter "Category=Integration"
+dotnet test tests\FoPid.Core.Tests\FoPid.Core.Tests.csproj -p:Platform=x64 --filter "Category=Integration"
 
 # Run the app
 dotnet run --project src\FoPid.App\FoPid.App.csproj -c Debug -p:Platform=x64
 
 # Release build
 dotnet build FO-PID.sln -c Release -p:Platform=x64
+# Run the full suite with the same settings as CI
+dotnet test FO-PID.sln -c Release -p:Platform=x64 --no-build -- RunConfiguration.TreatNoTestsAsError=true
 
 # Portable + installer (self-contained win-x64)
 # Requires Inno Setup 6.3 or newer (ISCC on PATH) for Setup.exe, or pass -SkipInstaller
@@ -359,7 +372,7 @@ powershell -File scripts\build-release.ps1
 | `installer` | اسکریپت Inno Setup (`FoPid.iss`) |
 | `scripts` | `build-release.ps1` |
 | `tools/icons` | آیکون‌ها و ابزار مرتبط |
-| `.github/workflows` | workflow انتشار |
+| `.github/workflows` | بررسی خودکار PRها و ساخت نسخهٔ انتشار |
 | `docs` | راهنماهای کاربر و تصاویر |
 
 ## انتشار
@@ -368,24 +381,24 @@ powershell -File scripts\build-release.ps1
 
 **محلی:** [Inno Setup 6.3 یا جدیدتر](https://jrsoftware.org/isinfo.php) را نصب کنید (ISCC در PATH یا در مسیر پیش‌فرض Program Files)، `powershell -File scripts\build-release.ps1` را اجرا کنید (برای فقط ZIP، `-SkipInstaller` را اضافه کنید) و خروجی‌ها را در `artifacts\` ببینید.
 
-**GitHub Releases** (workflow ‏`.github/workflows/release.yml`؛ تست‌های غیریکپارچه را اجرا می‌کند، برنامه و CLI را self-contained برای win-x64 منتشر می‌کند، ZIP و نصب‌کننده می‌سازد و بارگذاری می‌کند):
+**انتشار در گیت‌هاب**
 
-1. Actions را در مخزن فعال کنید و در صورت محدودیت سازمان، اجازه ساخت release با `GITHUB_TOKEN` را بدهید.
-2. `<Version>` را در `Directory.Build.props` تأیید یا افزایش دهید، commit و push کنید.
-3. تگ بزنید و push کنید:
+1. شمارهٔ نسخهٔ بعدی را در `<Version>` فایل [Directory.Build.props](Directory.Build.props) وارد کنید. هر دو README و راهنماهای فارسی و انگلیسی را همراه تغییرات در همان PR به‌روز کنید. اگر موردی باقی ماند، آن را در PR آماده‌سازی نسخه تکمیل کنید.
+2. بعد از موفقیت **Windows x64 tests**، تغییرات را در `main` مرج کنید. برای آزمایش ZIP و نصب‌کننده قبل از انتشار، از **Actions → Release → Run workflow** شمارهٔ نسخه را وارد کنید. این اجرا فقط فایل‌های آزمایشی را در بخش Artifacts ذخیره می‌کند.
+3. مطمئن شوید روی آخرین کامیت آزموده‌شدهٔ `main` هستید، تغییر محلی ندارید و تگ نسخه قبلاً استفاده نشده است. سپس تگ را بسازید و ارسال کنید.
 
 <div dir="ltr">
 
 ```powershell
-git tag v1.0.0
-git push origin v1.0.0
+$version = ([xml](Get-Content -Raw Directory.Build.props)).Project.PropertyGroup.Version
+$tag = "v$version"
+git tag $tag
+if ($LASTEXITCODE -eq 0) { git push origin $tag }
 ```
 
 </div>
 
-4. منتظر پایان workflow با نام **Release** بمانید؛ سپس تب **Releases** شامل ZIP و Setup.exe است.
-
-برای آزمایش خط لوله بدون انتشار: **Actions > Release > Run workflow** و یک نسخه (مثلاً `1.0.0`) وارد کنید. این اجرا فقط artifactهای workflow را بارگذاری می‌کند.
+4. با ارسال تگی که با `v` شروع می‌شود، [گردش‌کار انتشار](.github/workflows/release.yml) تست‌های غیریکپارچه را اجرا و ZIP و نصب‌کننده را منتشر می‌کند. لینک‌های دانلود را بررسی کنید و متن خودکار انتشار را برای کاربران به انگلیسی و فارسی راست‌به‌چپ ویرایش کنید.
 
 ## مشارکت
 

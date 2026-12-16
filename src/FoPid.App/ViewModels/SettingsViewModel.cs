@@ -1,3 +1,4 @@
+using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
 using FoPid.App.Localization;
 using FoPid.App.Services;
@@ -148,7 +149,9 @@ public partial class SettingsViewModel : ObservableObject
 
     public string DotNetVersion => Environment.Version.ToString();
 
-    public string WindowsSdkVersion => "1.8.260710003";
+    public string WindowsSdkVersion { get; } = typeof(SettingsViewModel).Assembly
+        .GetCustomAttributes<AssemblyMetadataAttribute>()
+        .FirstOrDefault(a => a.Key == "WindowsAppSdkVersion")?.Value ?? "—";
 
     public string EnglishLanguageLabel => _localizer["Settings.Language.English"];
 

@@ -130,7 +130,7 @@ public sealed class HttpHealthCheckTests : IDisposable
     [Fact]
     public async Task A_silent_listener_times_out_and_fails_readiness()
     {
-        await _vm.CheckProfileCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(8));
+        await _vm.CheckProfileCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(8), TestContext.Current.CancellationToken);
         var row = Assert.Single(_vm.ProfileResults);
         Assert.True(_server.Pending());
         Assert.True(row.Failed);
@@ -142,12 +142,13 @@ public sealed class HttpHealthCheckTests : IDisposable
     public async Task Switching_profile_during_http_request_cancels_the_check_without_publishing_a_timeout()
     {
         var check = _vm.CheckProfileCommand.ExecuteAsync(null);
-        using var client = await _server.AcceptTcpClientAsync().WaitAsync(TimeSpan.FromSeconds(8));
+        var ct = TestContext.Current.CancellationToken;
+        using var client = await _server.AcceptTcpClientAsync(ct).AsTask().WaitAsync(TimeSpan.FromSeconds(8), ct);
         using var reader = new StreamReader(client.GetStream());
-        Assert.Equal("GET /health/ready HTTP/1.1", await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal("GET /health/ready HTTP/1.1", await reader.ReadLineAsync(ct).AsTask().WaitAsync(TimeSpan.FromSeconds(5), ct));
 
         _vm.SelectedProfile = null;
-        await check.WaitAsync(TimeSpan.FromSeconds(5));
+        await check.WaitAsync(TimeSpan.FromSeconds(5), ct);
         Assert.Empty(_vm.ProfileResults);
         Assert.False(_vm.IsProfileChecking);
     }
@@ -159,12 +160,13 @@ public sealed class HttpHealthCheckTests : IDisposable
     {
         _target.HttpHealthUseHttps = https;
         var check = _vm.CheckProfileCommand.ExecuteAsync(null);
-        using var client = await _server.AcceptTcpClientAsync().WaitAsync(TimeSpan.FromSeconds(8));
+        var ct = TestContext.Current.CancellationToken;
+        using var client = await _server.AcceptTcpClientAsync(ct).AsTask().WaitAsync(TimeSpan.FromSeconds(8), ct);
         var stream = client.GetStream();
         var buffer = new byte[4096];
-        Assert.True(await stream.ReadAsync(buffer).AsTask().WaitAsync(TimeSpan.FromSeconds(5)) > 0);
-        await stream.WriteAsync("Invalid response\r\n\r\n"u8.ToArray());
-        await check.WaitAsync(TimeSpan.FromSeconds(8));
+        Assert.True(await stream.ReadAsync(buffer, ct).AsTask().WaitAsync(TimeSpan.FromSeconds(5), ct) > 0);
+        await stream.WriteAsync("Invalid response\r\n\r\n"u8.ToArray(), ct);
+        await check.WaitAsync(TimeSpan.FromSeconds(8), ct);
 
         var row = Assert.Single(_vm.ProfileResults);
         Assert.True(row.Failed);

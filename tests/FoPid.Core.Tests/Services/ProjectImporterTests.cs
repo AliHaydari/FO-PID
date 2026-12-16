@@ -36,7 +36,7 @@ public sealed class ProjectImporterTests : IDisposable
             """);
         Write("src/Worker/appsettings.json", """{"Urls":"http://127.0.0.1:6100","HTTP_PORTS":"6200;6201"}""");
 
-        var (profile, skipped) = ProjectImporter.Scan(_root.FullName);
+        var (profile, skipped) = ProjectImporter.Scan(_root.FullName, TestContext.Current.CancellationToken);
 
         Assert.Equal(0, skipped);
         Assert.Equal(_root.Name, profile.Name);
@@ -80,7 +80,7 @@ public sealed class ProjectImporterTests : IDisposable
                 ports: ["15432:5432"]
             """);
 
-        var (profile, skipped) = ProjectImporter.Scan(_root.FullName);
+        var (profile, skipped) = ProjectImporter.Scan(_root.FullName, TestContext.Current.CancellationToken);
 
         Assert.Equal(0, skipped);
         Assert.Equal("5353, 5353/udp, 5354/udp, 8080, 15432", profile.PortsText);
@@ -96,7 +96,7 @@ public sealed class ProjectImporterTests : IDisposable
               api:
                 ports: ["8080:80", "8080:53/udp"]
             """);
-        var ports = ProjectImporter.Scan(_root.FullName).Profile.Ports;
+        var ports = ProjectImporter.Scan(_root.FullName, TestContext.Current.CancellationToken).Profile.Ports;
         Assert.Equal(["api, Web", "api"], ports.Select(p => p.ServiceName));
         Assert.Equal([PortProtocol.Tcp, PortProtocol.Udp], ports.Select(p => p.Protocol));
     }
@@ -112,7 +112,7 @@ public sealed class ProjectImporterTests : IDisposable
             }}
             """);
 
-        Assert.Equal("7010, 7011, 8081, 8443", ProjectImporter.Scan(_root.FullName).Profile.PortsText);
+        Assert.Equal("7010, 7011, 8081, 8443", ProjectImporter.Scan(_root.FullName, TestContext.Current.CancellationToken).Profile.PortsText);
     }
 
     [Fact]
@@ -127,7 +127,7 @@ public sealed class ProjectImporterTests : IDisposable
         Write("Good/appsettings.json", """
             {"Urls":"http://localhost:0;http://localhost:65536;http://localhost:65535;invalid;http://localhost:1"}
             """);
-        var (profile, skipped) = ProjectImporter.Scan(_root.FullName);
+        var (profile, skipped) = ProjectImporter.Scan(_root.FullName, TestContext.Current.CancellationToken);
         Assert.Equal(4, skipped);
         Assert.Equal("1, 65535", profile.PortsText);
     }

@@ -165,7 +165,7 @@ public sealed class ProjectWatchTests : IDisposable
         var vm = Create(pending);
         vm.SelectedProfile = Project(new ProfilePort { Port = 80 });
         vm.ToggleProjectWatchCommand.Execute(null);
-        var token = await pending.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var token = await pending.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.True(vm.IsProfileChecking);
         Assert.True(vm.ToggleProjectWatchCommand.CanExecute(null));
         Assert.Equal(vm.Loc["Watch.Starting"], vm.ProjectWatchStatus);
@@ -181,7 +181,7 @@ public sealed class ProjectWatchTests : IDisposable
         Assert.False(vm.IsProjectWatching);
         Assert.False(vm.IsProfileChecking);
         Assert.Empty(vm.ProfileResults);
-        pending.Result.SetResult(await _data.CreateEngine().DiagnoseAsync(80, PortProtocol.Tcp, default));
+        pending.Result.SetResult(await _data.CreateEngine().DiagnoseAsync(80, PortProtocol.Tcp, TestContext.Current.CancellationToken));
         Assert.Empty(_toast.Messages);
     }
 
@@ -194,7 +194,7 @@ public sealed class ProjectWatchTests : IDisposable
         var port = new ProfilePort { Port = 53, Protocol = PortProtocol.Udp };
         var first = _data.ProcessInspector.Get(42) with { Name = "dns", StartTime = new DateTime(2026, 1, 1) };
         _data.ProcessInspector.Processes[42] = first;
-        var diagnosis = await _data.CreateEngine().DiagnoseAsync(53, PortProtocol.Udp, default);
+        var diagnosis = await _data.CreateEngine().DiagnoseAsync(53, PortProtocol.Udp, TestContext.Current.CancellationToken);
         var row = new ProfileResultRow(port, diagnosis, _vm.Loc);
         ProfileResultRow Row(SocketOwner[] sockets, DateTime? started) => new(port,
             diagnosis with { SocketOwners = sockets, Processes = [first with { StartTime = started }] }, _vm.Loc);

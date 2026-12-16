@@ -102,6 +102,22 @@ public sealed class RangeScanViewModelTests
     }
 
     [Fact]
+    public async Task Changing_language_refreshes_existing_tiles_and_hidden_results_without_rescanning()
+    {
+        var vm = await ScanAsync(8080, 8083, 8081, 8082, onlyProblems: true, 8083);
+        vm.DeepProbe = true;
+        vm.Loc.Language = AppLanguage.Persian;
+
+        Assert.Equal(["مستثنی · 2 پورت", "در حال استفاده"], vm.Results.Select(r => r.StatusText));
+        vm.ShowOnlyProblems = false;
+        Assert.Equal("در جدول نیست", vm.Results[0].StatusText);
+        Assert.Equal("پورت 8080، در جدول نیست", vm.Results[0].AutomationName);
+
+        vm.Loc.Language = AppLanguage.English;
+        Assert.Equal(["Not listed", "Excluded · 2 ports", "In use"], vm.Results.Select(r => r.StatusText));
+    }
+
+    [Fact]
     public async Task Excluded_run_is_one_range_tile_while_counts_stay_per_port()
     {
         var vm = await ScanAsync(8080, 8095, 8081, 8090, onlyProblems: true, 8093);

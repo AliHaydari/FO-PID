@@ -63,11 +63,10 @@ public partial class PortCheckViewModel : ObservableObject
         HealthWarnings = new ObservableCollection<HealthWarningViewModel>();
         SystemWarnings = new ObservableCollection<HealthWarningViewModel>();
         RemediationActions = new ObservableCollection<RemediationOptionViewModel>();
-        Recents = new ObservableCollection<RecentCheck>();
 
         _localizer.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is "" or nameof(ILocalizer.Language))
+            if (e.PropertyName == nameof(ILocalizer.Language))
                 RefreshLocalizedProperties();
         };
     }
@@ -101,9 +100,11 @@ public partial class PortCheckViewModel : ObservableObject
 
     public ObservableCollection<RemediationOptionViewModel> RemediationActions { get; }
 
-    public ObservableCollection<RecentCheck> Recents { get; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRecents))]
+    public partial RecentCheck[] Recents { get; private set; } = [];
 
-    public bool HasRecents => Recents.Count > 0;
+    public bool HasRecents => Recents.Length > 0;
 
     [ObservableProperty]
     public partial bool IsCopied { get; set; }
@@ -354,15 +355,11 @@ public partial class PortCheckViewModel : ObservableObject
 
     private void AddRecent(RecentCheck recent)
     {
-        var existing = Recents.IndexOf(recent);
-        if (existing >= 0)
-            Recents.RemoveAt(existing);
+        if (Recents.FirstOrDefault() == recent)
+            return;
 
-        Recents.Insert(0, recent);
-        while (Recents.Count > MaxRecents)
-            Recents.RemoveAt(Recents.Count - 1);
-
-        OnPropertyChanged(nameof(HasRecents));
+        // A detached ItemsRepeater can fail on a remove/insert pair after page navigation.
+        Recents = [recent, .. Recents.Where(r => r != recent).Take(MaxRecents - 1)];
     }
 
     public async void ShowCopied()
@@ -569,6 +566,27 @@ public partial class PortCheckViewModel : ObservableObject
                 canKill: RemediationPlanner.IsKillTarget(diagnosis, proc.ProcessId)));
         }
 
+        RebuildWarnings(diagnosis);
+        RebuildRemediations();
+        NotifyEvidenceProperties();
+        if (!fromWatch || previous is null || changed)
+            RefreshSuggestions(diagnosis);
+        NotifyExtraEvidence();
+
+        if (entry is not null)
+        {
+            _lastWatch = entry;
+            if (entry.IsInitial || changed)
+                Timeline = [entry, .. Timeline.Take(TimelineLimit - 1)];
+            if (changed)
+                NotifyWatchChange(entry);
+            OnPropertyChanged(nameof(WatchStatusText));
+        }
+        return true;
+    }
+
+    private void RebuildWarnings(PortDiagnosis diagnosis)
+    {
         HealthWarnings.Clear();
         SystemWarnings.Clear();
         foreach (var original in diagnosis.Warnings)
@@ -587,23 +605,6 @@ public partial class PortCheckViewModel : ObservableObject
 
         OnPropertyChanged(nameof(HasSystemWarnings));
         OnPropertyChanged(nameof(SystemStatusHeader));
-
-        RebuildRemediations();
-        NotifyEvidenceProperties();
-        if (!fromWatch || previous is null || changed)
-            RefreshSuggestions(diagnosis);
-        NotifyExtraEvidence();
-
-        if (entry is not null)
-        {
-            _lastWatch = entry;
-            if (entry.IsInitial || changed)
-                Timeline = [entry, .. Timeline.Take(TimelineLimit - 1)];
-            if (changed)
-                NotifyWatchChange(entry);
-            OnPropertyChanged(nameof(WatchStatusText));
-        }
-        return true;
     }
 
     private void RebuildRemediations()
@@ -761,6 +762,7 @@ public partial class PortCheckViewModel : ObservableObject
 
         if (Diagnosis is not null)
         {
+            RebuildWarnings(Diagnosis);
             VerdictHeadline = BuildHeadline(Diagnosis);
             VerdictSubtitle = Diagnosis.Verdict == PortVerdict.BlockedByExclusion
                 ? _localizer["Verdict.BlockedByExclusion.Subtitle"]

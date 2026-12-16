@@ -11,8 +11,12 @@ FO-PID helps you find out **why a port is blocked or in use** on Windows. This g
 1. [What is FO-PID?](#1-what-is-fo-pid)
 2. [Requirements and installation](#2-requirements-and-installation)
 3. [The shell: navigation, elevation, tray](#3-the-shell-navigation-elevation-tray)
+   - [Compact Mode](#compact-mode) · [Smart Search](#smart-search)
 4. [Port Check](#4-port-check)
+   - [Watch and Timeline](#watch-and-timeline) · [Profiles and project health](#profiles-and-project-health)
+   - [HTTP health check](#http-health-check) · [Watch a project](#watch-a-project) · [Import a project](#import-a-project)
 5. [All Ports](#5-all-ports)
+   - [PID Lookup and dotnet processes](#identifying-dotnet-processes) · [Docker & WSL](#docker--wsl)
 6. [Range Scan](#6-range-scan)
 7. [Settings](#7-settings)
 8. [Keyboard shortcuts](#8-keyboard-shortcuts)
@@ -43,7 +47,7 @@ FO-PID combines all of these sources into one diagnosis. For any port and protoc
 4. **Nearest free ports** when the port is not free
 5. An **exportable report** (text, Markdown or JSON)
 
-![Port Check](screenshots/port-check.png)
+![Port Check](screenshots/port-check.jpg)
 
 ---
 
@@ -51,8 +55,8 @@ FO-PID combines all of these sources into one diagnosis. For any port and protoc
 
 | Requirement | Details |
 |-------------|---------|
-| Operating system | Windows 10 version 1809 or later, or Windows 11 |
-| To build from source | .NET 10 SDK; the project references Windows App SDK 1.8 |
+| Operating system | Windows 10 version 1809 or later, or Windows 11 (x64 releases) |
+| To build from source | .NET 10 SDK. NuGet restores Windows App SDK 2.7. |
 | To run a release | Nothing extra: releases are self-contained (runtime included) |
 
 **Install:** download from the GitHub Releases page of `AliHaydari/FO-PID`:
@@ -99,6 +103,8 @@ You can also turn on **Always run as Administrator** in **Settings**.
 
 ### Compact mode
 
+![Port Check in compact mode](screenshots/compact.jpg)
+
 Choose **Compact mode** beside Smart Search or press `Ctrl+M`. Enter a port, select TCP or UDP and press `Enter` or **Check**. Enable **Watch** to keep the result current. **Always on top** pins the compact window until you unpin it or return to full mode.
 
 **View details** opens the current result in Port Check. **Full mode** or `Ctrl+M` restores the previous page and window bounds. The port, protocol and watch session are shared across modes. `Ctrl+K` returns to full mode and focuses Smart Search.
@@ -138,7 +144,7 @@ After a check, changing the port or protocol hides the whole result (evidence, f
 ### Favorites and Recent
 
 - **Favorites** appear as chips under the input row. Click one to load that port and protocol and run a check. A fresh install starts with six: Cosmos DB Emulator (8081), PostgreSQL (5432), SQL Server (1433), Redis (6379), ASP.NET Core http (5000) and https (7001). Favorites are saved in `favorites.json`.
-- **Recent** shows the last 8 checks of the current session as `port/protocol` chips. Click one to re-run it. This list is not saved between launches.
+- **Recent** shows up to eight distinct `port/protocol` pairs. Select a chip to check it again and move it to the front. `53/TCP` and `53/UDP` count separately. The list resets when FO-PID exits.
 
 If FO-PID cannot read `favorites.json` or `profiles.json`, it shows a warning and disables saving for the affected list. The original file stays untouched. Favorites may show temporary defaults. Check file access and JSON, then restart FO-PID to reload your lists.
 
@@ -197,7 +203,7 @@ Press **Ctrl+M** to see the project's live summary, service results and last che
 |---|---|
 | `launchSettings.json` | Application URLs, URL and HTTP/HTTPS port settings in launch environments, IIS Express and explicit container host ports |
 | `appsettings.json` and `appsettings.*.json` | Server URLs, HTTP/HTTPS ports and Kestrel endpoint URLs |
-| `compose*.yml` and `docker-compose*.yml` (also `.yaml`) | Published host ports in short or long syntax. For `5353:53/udp` the local result is `5353/UDP`. |
+| `compose.yml` or `docker-compose.yml`, including `.yaml` and variants such as `compose.override.yaml` or `docker-compose-dev.yml` | Published host ports in short or long syntax. For `5353:53/udp` the local result is `5353/UDP`. |
 
 This is a one-time scan of explicit ports across configurations. It skips variable substitutions, port ranges, container-only ports, linked folders, common build folders and files larger than 1 MiB. Only the profile name, port settings and service labels are saved.
 
@@ -266,7 +272,7 @@ Dismissible warning bars appear above the evidence:
 
 Warnings with a fix include an action button (for example **Restart WinNAT**). **Abnormal TCP dynamic port range** and **Many Hyper-V exclusions** describe the whole computer, not the checked port, so they are grouped in a collapsed **System status** section above **Diagnostic details**.
 
-![Port Check evidence](screenshots/port-check-evidence.png)
+![Port Check evidence](screenshots/port-check-evidence.jpg)
 
 ### Evidence expanders
 
@@ -291,7 +297,7 @@ The **Export report** drop-down (shown after a diagnosis) offers **Copy as text*
 
 **All Ports** is a live, virtualized table of TCP and UDP sockets, for a system-wide overview.
 
-![All Ports](screenshots/all-ports.png)
+![All Ports](screenshots/all-ports.jpg)
 
 | Control | What it does |
 |---------|--------------|
@@ -348,14 +354,14 @@ If one source fails, the other remains available. Check that the Docker CLI is o
 
 **Range Scan** checks every port in a range and shows whether each is **In use** or **Excluded**. Quick mode reports every other port as **Not listed** (TIME_WAIT rows do not count as active sockets); **Deep probe (bind test)** confirms it as **Free**.
 
-![Range Scan](screenshots/range-scan.png)
+![Range Scan](screenshots/range-scan.jpg)
 
 | Control | What it does |
 |---------|--------------|
 | **From** / **To** | Start and end port (1–65535). `From` must not exceed `To`. `Enter` starts the scan. |
 | **Protocol** | TCP or UDP. |
 | **Scan** / **Cancel** | Start / stop. `Esc` also cancels. |
-| **Deep probe (bind test)** | Off (default): socket table plus exclusion ranges, fast. On: binds each port momentarily, slower but more accurate. The range is capped at 2000 ports while on, and a warning says so. |
+| **Deep probe (bind test)** | Off by default. When enabled, the scan covers at most the first 2,000 ports. It attempts a temporary bind only for ports that appear neither in use nor excluded. |
 | **Show only problems** | On by default: hides **Free** and **Not listed** tiles so only In use and Excluded ports remain. Turn it off to see every port. If nothing is left you see *No problems found in this range.* |
 
 A progress bar shows the scan; the summary reads **N not listed · N in use · N excluded** (**N free** with Deep probe). Each port is a colored tile; **click a tile** to open Port Check for that port. A run of adjacent excluded ports is shown as one range tile (for example `50000–50059`, *Excluded · 60 ports*); the counts still count every port, and clicking it opens the first port of the range.
@@ -373,7 +379,7 @@ A progress bar shows the scan; the summary reads **N not listed · N in use · N
 
 Open **Settings** from the gear at the bottom of the navigation pane (`Ctrl+,`).
 
-![Settings](screenshots/settings.png)
+![Settings](screenshots/settings.jpg)
 
 **Appearance**
 
@@ -398,7 +404,7 @@ Open **Settings** from the gear at the bottom of the navigation pane (`Ctrl+,`).
 
 The Persian UI uses the same layout, mirrored right-to-left:
 
-![Range Scan in Persian, dark theme](screenshots/range-scan-fa-dark.png)
+![Range Scan in Persian, dark theme](screenshots/range-scan-fa-dark.jpg)
 
 ---
 
@@ -416,7 +422,7 @@ The Persian UI uses the same layout, mirrored right-to-left:
 | `Ctrl+K` | Focus Smart Search on any page |
 | `Ctrl+M` | Toggle compact mode |
 | `Ctrl+Shift+C` | Port Check: copy the report as Markdown |
-| `Esc` | Range Scan: cancel the running scan |
+| `Esc` | Clear the focused Smart Search box and its temporary results, or cancel the current range scan |
 
 ---
 
@@ -458,7 +464,7 @@ Check the **Firewall** evidence and the *Firewall may block inbound connections*
 
 ### Check a project's ports in one click
 
-Create a **Profile** with the ports your project needs and use **Check all**.
+[Import your project](#import-a-project) or create a profile manually. Under **Set expectations**, mark the database port as **Must be listening** and your API port as **Must be free** before starting the API. Save and click **Check all**. To monitor the running API, change its expectation to **Must be listening**, add an optional [HTTP health check](#http-health-check) and choose [Watch project](#watch-a-project).
 
 ---
 
